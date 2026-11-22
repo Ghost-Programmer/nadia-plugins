@@ -399,7 +399,16 @@ public class MapWindowView extends BorderPane {
         Separator sep = new Separator(Orientation.VERTICAL);
         sep.setStyle("-fx-background-color: #283144; -fx-opacity: 0.6;");
 
-        clearMapBtn = new Button("🗑 Clear");
+        clearMapBtn = new Button("Clear");
+        Region clearTrashIcon = new Region();
+        clearTrashIcon.setPrefSize(9, 12);
+        clearTrashIcon.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        clearTrashIcon.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        clearTrashIcon.setMouseTransparent(true);
+        clearTrashIcon.setStyle("-fx-background-color: #ffffff; " +
+                "-fx-shape: \"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z\";");
+        clearMapBtn.setGraphic(clearTrashIcon);
+        clearMapBtn.setGraphicTextGap(5);
         clearMapBtn.setTooltip(new Tooltip("Clear all plotted objects and tracks from the map"));
         clearMapBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-cursor: hand; " +
                 "-fx-background-radius: 4; -fx-padding: 5 10;");
