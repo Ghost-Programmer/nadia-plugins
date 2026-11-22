@@ -401,7 +401,7 @@ public class MapWindowView extends BorderPane {
 
         clearMapBtn = new Button("🗑 Clear");
         clearMapBtn.setTooltip(new Tooltip("Clear all plotted objects and tracks from the map"));
-        clearMapBtn.setStyle("-fx-background-color: #27272a; -fx-text-fill: #cbd5e1; -fx-cursor: hand; " +
+        clearMapBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-cursor: hand; " +
                 "-fx-background-radius: 4; -fx-padding: 5 10;");
         clearMapBtn.setOnAction(e -> mapService.clearMap());
 

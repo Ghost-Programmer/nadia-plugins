@@ -233,7 +233,7 @@ public final class WebInterfaceSettingsTab {
         });
 
         Button clearKeystoreBtn = new Button(tr(context, "settings.web.clear_btn", "Clear"));
-        clearKeystoreBtn.getStyleClass().add("settings-btn");
+        clearKeystoreBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
         clearKeystoreBtn.setOnAction(e -> keystorePathField.setText(""));
 
         HBox keystorePathRow = new HBox(8, new Label(tr(context, "settings.web.keystore_path", "Keystore Path:")), keystorePathField, browseKeystoreBtn, clearKeystoreBtn);
@@ -324,7 +324,7 @@ public final class WebInterfaceSettingsTab {
         });
 
         Button clearTokenBtn = new Button(tr(context, "settings.web.clear_btn", "Clear"));
-        clearTokenBtn.getStyleClass().add("settings-btn");
+        clearTokenBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
         clearTokenBtn.setOnAction(e -> tokenMaskField.setText(""));
 
         HBox tokenRow = new HBox(8, tokenMaskField, tokenPlainField, showTokenCheck, generateTokenBtn, clearTokenBtn);

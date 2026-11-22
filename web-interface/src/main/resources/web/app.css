@@ -198,16 +198,16 @@ html, body {
 }
 .session-tab-close {
     border: none;
-    background: transparent;
-    color: var(--text-muted);
+    background: #ef4444;
+    color: #ffffff;
     font-size: 12px;
-    padding: 0 2px;
+    padding: 0 5px;
     cursor: pointer;
     border-radius: 4px;
 }
 .session-tab-close:hover {
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.15);
+    color: #ffffff;
+    background: #dc2626;
 }
 
 /* Messages Stream */
@@ -445,14 +445,18 @@ html, body {
     font-size: 12.5px;
 }
 .chip-remove {
-    background: transparent;
+    background: #ef4444;
     border: none;
-    color: var(--text-muted);
+    color: #ffffff;
     cursor: pointer;
-    font-size: 13px;
-    padding: 0 2px;
+    font-size: 12px;
+    padding: 0 5px;
+    border-radius: 999px;
 }
-.chip-remove:hover { color: #ef4444; }
+.chip-remove:hover {
+    background: #dc2626;
+    color: #ffffff;
+}
 
 .composer-row {
     max-width: 1060px;
