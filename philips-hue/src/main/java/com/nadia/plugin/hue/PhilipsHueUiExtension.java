@@ -15,12 +15,18 @@ import java.util.Optional;
 @Extension
 public class PhilipsHueUiExtension implements NadiaUiExtension {
 
+    private static String tr(NadiaPluginContext ctx, String key, String fallback) {
+        if (ctx == null) return fallback;
+        String resolved = ctx.translate(key);
+        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
+    }
+
     @Override
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
         PhilipsHueRuntime runtime = PhilipsHueRuntime.getOrCreate(context);
         return Optional.of(new PluginDockableDescriptor(
                 PhilipsHueRuntime.DOCKABLE_ID,
-                "💡 Philips Hue",
+                tr(context, "plugin.hue.title", "💡 Philips Hue"),
                 "center-right",
                 () -> {
                     PhilipsHuePanel panel = new PhilipsHuePanel(runtime.getHueService());

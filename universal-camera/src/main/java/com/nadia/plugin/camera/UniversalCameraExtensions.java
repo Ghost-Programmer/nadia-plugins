@@ -19,12 +19,18 @@ import java.util.Optional;
 @Extension
 public class UniversalCameraExtensions implements NadiaUiExtension, NadiaDiagnosticExtension {
 
+    private static String tr(NadiaPluginContext ctx, String key, String fallback) {
+        if (ctx == null) return fallback;
+        String resolved = ctx.translate(key);
+        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
+    }
+
     @Override
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
         UniversalCameraRuntime rt = UniversalCameraRuntime.getOrCreate(context);
         return Optional.of(new PluginDockableDescriptor(
                 UniversalCameraRuntime.DOCKABLE_ID,
-                "📷 Universal Camera",
+                tr(context, "plugin.camera.title", "📷 Universal Camera"),
                 "center-right",
                 () -> new CameraWindowView(rt.getCameraService(), rt.getEmeetPixyService())));
     }

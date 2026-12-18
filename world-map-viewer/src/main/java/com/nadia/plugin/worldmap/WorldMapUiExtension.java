@@ -23,12 +23,18 @@ public class WorldMapUiExtension implements NadiaUiExtension {
     public WorldMapUiExtension() {
     }
 
+    private static String tr(NadiaPluginContext ctx, String key, String fallback) {
+        if (ctx == null) return fallback;
+        String resolved = ctx.translate(key);
+        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
+    }
+
     @Override
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
         WorldMapRuntime runtime = WorldMapRuntime.getOrCreate(context);
         return Optional.of(new PluginDockableDescriptor(
                 WorldMapRuntime.DOCKABLE_ID,
-                "🗺️ World Map Viewer",
+                tr(context, "plugin.map.title", "🗺️ World Map Viewer"),
                 "left-top",
                 () -> new MapWindowView(
                         runtime.getMapService(),

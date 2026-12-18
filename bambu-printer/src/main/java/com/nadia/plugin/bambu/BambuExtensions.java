@@ -22,12 +22,18 @@ import java.util.Optional;
 @Extension
 public class BambuExtensions implements NadiaUiExtension, NadiaDiagnosticExtension, NadiaBackgroundServiceExtension {
 
+    private static String tr(NadiaPluginContext ctx, String key, String fallback) {
+        if (ctx == null) return fallback;
+        String resolved = ctx.translate(key);
+        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
+    }
+
     @Override
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
         BambuRuntime rt = BambuRuntime.getOrCreate(context);
         return Optional.of(new PluginDockableDescriptor(
                 BambuRuntime.DOCKABLE_ID,
-                "🖨️ Bambu 3D Printer Hub",
+                tr(context, "plugin.bambu.title", "🖨️ Bambu 3D Printer Hub"),
                 "center-right",
                 () -> {
                     var printers = rt.getPrinterStore().findByIgnoredFalse();

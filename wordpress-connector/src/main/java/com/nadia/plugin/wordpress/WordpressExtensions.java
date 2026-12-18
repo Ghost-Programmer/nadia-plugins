@@ -26,13 +26,19 @@ import java.util.Optional;
 @Extension
 public class WordpressExtensions implements NadiaUiExtension, NadiaDiagnosticExtension {
 
+    private static String tr(NadiaPluginContext ctx, String key, String fallback, Object... args) {
+        if (ctx == null) return fallback;
+        String resolved = ctx.translate(key, args);
+        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
+    }
+
     @Override
     public Optional<Tab> createSettingsTab(NadiaPluginContext context) {
         WordpressConnectionService service = WordpressRuntime.getOrCreate(context).getConnectionService();
         VBox root = new VBox(10);
         root.setPadding(new Insets(12));
 
-        Label header = new Label("📝 WordPress Site Connections");
+        Label header = new Label(tr(context, "plugin.wp.header", "📝 WordPress Site Connections"));
         header.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
 
         ListView<String> listView = new ListView<>();
@@ -46,44 +52,45 @@ public class WordpressExtensions implements NadiaUiExtension, NadiaDiagnosticExt
         refresh.run();
 
         TextField nameField = new TextField();
-        nameField.setPromptText("Site Name (e.g., Main Blog)");
+        nameField.setPromptText(tr(context, "plugin.wp.site_name", "Site Name (e.g., Main Blog)"));
         TextField urlField = new TextField();
-        urlField.setPromptText("Site URL (e.g., https://example.com)");
+        urlField.setPromptText(tr(context, "plugin.wp.site_url", "Site URL (e.g., https://example.com)"));
         TextField userField = new TextField();
-        userField.setPromptText("Username");
+        userField.setPromptText(tr(context, "plugin.wp.username", "Username"));
         PasswordField passField = new PasswordField();
-        passField.setPromptText("Application Password");
+        passField.setPromptText(tr(context, "plugin.wp.app_password", "Application Password"));
         TextField noteField = new TextField();
-        noteField.setPromptText("Notes / Description");
+        noteField.setPromptText(tr(context, "plugin.wp.notes", "Notes / Description"));
         Label statusLabel = new Label();
 
-        Button saveBtn = new Button("Save Site");
+        Button saveBtn = new Button(tr(context, "plugin.wp.save_btn", "Save Site"));
         saveBtn.setOnAction(e -> {
             try {
                 service.saveConnection(new WordpressConnectionService.WordpressConnection(
                         nameField.getText().trim(), urlField.getText().trim(),
                         userField.getText().trim(), passField.getText(), noteField.getText().trim()));
                 refresh.run();
-                statusLabel.setText("✅ Saved " + nameField.getText().trim());
+                String savedName = nameField.getText().trim();
+                statusLabel.setText(tr(context, "plugin.wp.saved", "✅ Saved " + savedName, savedName));
             } catch (Exception ex) {
                 statusLabel.setText("❌ " + ex.getMessage());
             }
         });
 
-        Button deleteBtn = new Button("Delete Selected");
+        Button deleteBtn = new Button(tr(context, "plugin.wp.delete_btn", "Delete Selected"));
         deleteBtn.setOnAction(e -> {
             String sel = listView.getSelectionModel().getSelectedItem();
             if (sel != null && sel.contains(" — ")) {
                 String name = sel.substring(0, sel.indexOf(" — "));
                 service.deleteConnection(name);
                 refresh.run();
-                statusLabel.setText("Deleted " + name);
+                statusLabel.setText(tr(context, "plugin.wp.deleted", "Deleted " + name, name));
             }
         });
 
         root.getChildren().addAll(header, listView, nameField, urlField, userField, passField, noteField,
                 new HBox(8, saveBtn, deleteBtn), statusLabel);
-        Tab tab = new Tab("📝 WordPress", root);
+        Tab tab = new Tab(tr(context, "plugin.wp.tab_title", "📝 WordPress"), root);
         tab.setClosable(false);
         return Optional.of(tab);
     }

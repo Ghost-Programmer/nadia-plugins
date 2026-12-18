@@ -18,12 +18,18 @@ import java.util.Optional;
 @Extension
 public class PersonalAssistantExtensions implements NadiaUiExtension, NadiaDiagnosticExtension {
 
+    private static String tr(NadiaPluginContext ctx, String key, String fallback) {
+        if (ctx == null) return fallback;
+        String resolved = ctx.translate(key);
+        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
+    }
+
     @Override
     public Optional<com.nadia.app.plugin.api.PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
         PersonalAssistantRuntime runtime = PersonalAssistantRuntime.getOrCreate(context);
         return Optional.of(new com.nadia.app.plugin.api.PluginDockableDescriptor(
                 PersonalAssistantRuntime.DOCKABLE_ID,
-                "👩‍💼 Personal Assistant",
+                tr(context, "plugin.pa.title", "👩‍💼 Personal Assistant"),
                 "center-right",
                 () -> new PersonalAssistantWindowView(runtime.getPersonalAssistantService())));
     }
