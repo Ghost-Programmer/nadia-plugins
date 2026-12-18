@@ -15,9 +15,19 @@ import java.util.Optional;
 @Extension
 public class PhilipsHueUiExtension implements NadiaUiExtension {
 
+    /**
+     * Resolves a localized string via {@link NadiaPluginContext#translate(String, Object...)},
+     * falling back to {@code fallback} when no context is bound or the key is undefined.
+     *
+     * @param ctx      optional host plugin context
+     * @param key      i18n message key
+     * @param fallback default English label when translation is unavailable
+     * @return localized string or fallback
+     */
     private static String tr(NadiaPluginContext ctx, String key, String fallback) {
         if (ctx == null) return fallback;
         String resolved = ctx.translate(key);
+        // NadiaPluginContext.translate returns the raw key when unresolved
         return (resolved == null || resolved.equals(key)) ? fallback : resolved;
     }
 
