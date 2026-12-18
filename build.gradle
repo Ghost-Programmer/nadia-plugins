@@ -40,6 +40,10 @@ subprojects { subproject ->
 
     configurations {
         testImplementation.extendsFrom compileOnly
+        runtimeClasspath {
+            // Host Nadia always provides SLF4J; excluding it prevents fat-JAR LinkageErrors
+            exclude group: 'org.slf4j', module: 'slf4j-api'
+        }
     }
 
     dependencies {
