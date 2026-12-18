@@ -1,0 +1,32 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Universal Camera (USB/ONVIF/RTSP/MJPEG/HTTP) and Emeet Pixy 4K PTZ / OpenCV Room Person Tracker PF4J plugin for Nadia.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls', 'javafx.fxml' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    implementation 'org.bytedeco:javacv:1.5.11'
+    implementation 'org.bytedeco:opencv-platform:4.10.0-1.5.11'
+    implementation 'org.hid4java:hid4java:0.8.0'
+}
+
+tasks.named('jar') {
+    archiveBaseName = 'universal-camera'
+    manifest {
+        attributes(
+            'Plugin-Id': 'universal-camera',
+            'Plugin-Version': project.version.toString(),
+            'Plugin-Provider': 'Miller Software Solutions LLC',
+            'Plugin-Description': project.description,
+            'Plugin-License': 'Apache-2.0',
+            'Plugin-Class': 'com.nadia.plugin.camera.UniversalCameraPlugin'
+        )
+    }
+}

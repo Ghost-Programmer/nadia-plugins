@@ -1,0 +1,116 @@
+package com.nadia.plugin.database;
+
+import com.nadia.app.plugin.api.NadiaDiagnosticExtension;
+import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.NadiaUiExtension;
+import com.nadia.app.plugin.api.PluginDiagnosticCategory;
+import com.nadia.app.plugin.api.PluginDiagnosticProbe;
+import com.nadia.app.plugin.api.PluginDiagnosticResult;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import org.pf4j.Extension;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * PF4J UI &amp; Diagnostic extension for {@code database-query}.
+ */
+@Extension
+public class DatabaseQueryExtensions implements NadiaUiExtension, NadiaDiagnosticExtension {
+
+    @Override
+    public Optional<Tab> createSettingsTab(NadiaPluginContext context) {
+        DatabaseConnectionService svc = DatabaseQueryRuntime.getOrCreate(context).getConnectionService();
+        VBox root = new VBox(8);
+        root.setPadding(new Insets(12));
+
+        Label header = new Label("🗄️ External Database Connections");
+        header.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
+
+        ListView<String> listView = new ListView<>();
+        listView.setPrefHeight(140);
+        Runnable refresh = () -> {
+            listView.getItems().clear();
+            for (var c : svc.getAllConnections()) {
+                listView.getItems().add(c.name() + " (" + c.driver() + ") — " + c.dbName());
+            }
+        };
+        refresh.run();
+
+        TextField nameField = new TextField();
+        nameField.setPromptText("Profile Name");
+        ComboBox<String> driverBox = new ComboBox<>();
+        driverBox.getItems().addAll("postgresql", "mysql", "mariadb", "sqlite", "h2");
+        driverBox.setValue("postgresql");
+        TextField hostField = new TextField("localhost");
+        TextField portField = new TextField("5432");
+        TextField dbField = new TextField();
+        dbField.setPromptText("Database Name or File Path");
+        TextField userField = new TextField();
+        userField.setPromptText("Username");
+        PasswordField passField = new PasswordField();
+        passField.setPromptText("Password");
+        TextField noteField = new TextField();
+        noteField.setPromptText("Notes");
+        Label statusLabel = new Label();
+
+        Button saveBtn = new Button("Save Profile");
+        saveBtn.setOnAction(e -> {
+            try {
+                svc.saveConnection(new DatabaseConnectionService.DatabaseConnection(
+                        nameField.getText().trim(), driverBox.getValue(), hostField.getText().trim(),
+                        portField.getText().trim(), dbField.getText().trim(), userField.getText().trim(),
+                        passField.getText(), noteField.getText().trim()));
+                refresh.run();
+                statusLabel.setText("✅ Saved " + nameField.getText().trim());
+            } catch (Exception ex) {
+                statusLabel.setText("❌ " + ex.getMessage());
+            }
+        });
+
+        Button deleteBtn = new Button("Delete Selected");
+        deleteBtn.setOnAction(e -> {
+            String sel = listView.getSelectionModel().getSelectedItem();
+            if (sel != null && sel.contains(" (")) {
+                String name = sel.substring(0, sel.indexOf(" ("));
+                svc.deleteConnection(name);
+                refresh.run();
+                statusLabel.setText("Deleted " + name);
+            }
+        });
+
+        root.getChildren().addAll(header, listView, nameField, driverBox,
+                new HBox(8, hostField, portField), dbField, userField, passField, noteField,
+                new HBox(8, saveBtn, deleteBtn), statusLabel);
+        Tab tab = new Tab("🗄️ Databases", root);
+        tab.setClosable(false);
+        return Optional.of(tab);
+    }
+
+    @Override
+    public List<PluginDiagnosticProbe> getDiagnosticProbes(NadiaPluginContext context) {
+        return List.of(
+                PluginDiagnosticProbe.of(
+                        "database_profiles",
+                        "Database Query: Configured Profiles",
+                        PluginDiagnosticCategory.EXTERNAL,
+                        "Verifies plugin-local external database connection profiles",
+                        ctx -> {
+                            int count = DatabaseQueryRuntime.getOrCreate(ctx).getConnectionService().getAllConnections().size();
+                            return count > 0
+                                    ? PluginDiagnosticResult.passed(count + " external database profile(s) configured")
+                                    : PluginDiagnosticResult.warning("No external database profiles configured yet");
+                        }
+                )
+        );
+    }
+}

@@ -1,0 +1,37 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Bambu Lab 3D Printer Hub (MQTT telemetry, AMS, TLS chamber camera, 1-minute vision inspection, HMS fault analysis, and monitor UI) PF4J plugin for Nadia.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls', 'javafx.fxml' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    compileOnly 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2'
+    compileOnly 'eu.hansolo:tilesfx:21.0.9'
+    implementation 'pl.grzeslowski:JBambuAPI:1.6.0'
+}
+
+tasks.named('jar') {
+    archiveBaseName = 'bambu-printer'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF'
+    manifest {
+        attributes(
+            'Plugin-Id': 'bambu-printer',
+            'Plugin-Version': project.version.toString(),
+            'Plugin-Provider': 'Miller Software Solutions LLC',
+            'Plugin-Description': project.description,
+            'Plugin-License': 'Apache-2.0',
+            'Plugin-Class': 'com.nadia.plugin.bambu.BambuPlugin'
+        )
+    }
+}

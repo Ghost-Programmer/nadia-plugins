@@ -1,0 +1,33 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Executive Personal Assistant dashboard, Gmail IMAP IDLE push listener, Google Drive sync, and Calendar alarm scheduler PF4J plugin for Nadia.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls', 'javafx.fxml', 'javafx.web' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    compileOnly 'org.jsoup:jsoup:1.18.3'
+    compileOnly 'org.commonmark:commonmark:0.24.0'
+    compileOnly 'org.commonmark:commonmark-ext-gfm-strikethrough:0.24.0'
+    compileOnly 'org.commonmark:commonmark-ext-gfm-tables:0.24.0'
+}
+
+tasks.named('jar') {
+    archiveBaseName = 'personal-assistant'
+    manifest {
+        attributes(
+            'Plugin-Id': 'personal-assistant',
+            'Plugin-Version': project.version.toString(),
+            'Plugin-Provider': 'Miller Software Solutions LLC',
+            'Plugin-Description': project.description,
+            'Plugin-License': 'Apache-2.0',
+            'Plugin-Class': 'com.nadia.plugin.pa.PersonalAssistantPlugin'
+        )
+    }
+}

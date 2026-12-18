@@ -1,0 +1,49 @@
+package com.nadia.plugin.camera;
+
+import com.nadia.app.plugin.api.NadiaDiagnosticExtension;
+import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.NadiaUiExtension;
+import com.nadia.app.plugin.api.PluginDiagnosticCategory;
+import com.nadia.app.plugin.api.PluginDiagnosticProbe;
+import com.nadia.app.plugin.api.PluginDiagnosticResult;
+import com.nadia.app.plugin.api.PluginDockableDescriptor;
+import com.nadia.plugin.camera.ui.CameraWindowView;
+import org.pf4j.Extension;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * PF4J UI &amp; Diagnostic extensions for {@code universal-camera}.
+ */
+@Extension
+public class UniversalCameraExtensions implements NadiaUiExtension, NadiaDiagnosticExtension {
+
+    @Override
+    public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
+        UniversalCameraRuntime rt = UniversalCameraRuntime.getOrCreate(context);
+        return Optional.of(new PluginDockableDescriptor(
+                UniversalCameraRuntime.DOCKABLE_ID,
+                "📷 Universal Camera",
+                "center-right",
+                () -> new CameraWindowView(rt.getCameraService(), rt.getEmeetPixyService())));
+    }
+
+    @Override
+    public List<PluginDiagnosticProbe> getDiagnosticProbes(NadiaPluginContext context) {
+        return List.of(
+                PluginDiagnosticProbe.of(
+                        "camera_runtime",
+                        "Universal Camera: Camera & Emeet Pixy Runtime",
+                        PluginDiagnosticCategory.EXTERNAL,
+                        "Verifies Universal Camera and Emeet Pixy PTZ services are initialized",
+                        ctx -> {
+                            UniversalCameraRuntime rt = UniversalCameraRuntime.getOrCreate(ctx);
+                            int count = rt.getCameraService().getAllCameras().size();
+                            return PluginDiagnosticResult.passed(
+                                    "Universal Camera & Emeet Pixy services ready (" + count + " camera(s) cached)");
+                        }
+                )
+        );
+    }
+}
