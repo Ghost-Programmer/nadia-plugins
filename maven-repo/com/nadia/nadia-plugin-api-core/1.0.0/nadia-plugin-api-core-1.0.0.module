@@ -1,0 +1,306 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.nadia",
+    "module": "nadia-plugin-api-core",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.8.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 23,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.springframework.ai",
+          "module": "spring-ai-bom",
+          "version": {
+            "requires": "1.0.0-M6"
+          },
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ],
+          "attributes": {
+            "org.gradle.category": "platform"
+          },
+          "endorseStrictVersions": true
+        },
+        {
+          "group": "org.pf4j",
+          "module": "pf4j",
+          "version": {
+            "requires": "3.12.0"
+          },
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        },
+        {
+          "group": "org.springframework.ai",
+          "module": "spring-ai-core",
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.16"
+          },
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        }
+      ],
+      "files": [
+        {
+          "name": "nadia-plugin-api-core-1.0.0.jar",
+          "url": "nadia-plugin-api-core-1.0.0.jar",
+          "size": 23619,
+          "sha512": "3ee02082a054c755146e37792533efcfff50be7bc6b34e41324db86b399f3b9189e6fa7563f6f2d1fe9052eb4deb82560a827a820c34cb496765c7f7c69f1976",
+          "sha256": "c60d1c9819b0f673b938f81237a316bfb32ba637a5fedfb315fb36421086c16c",
+          "sha1": "238ac043b85af63f21e12035ec4b8bd66fa0c760",
+          "md5": "78c15d246d3360eee01483ed0bc22415"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 23,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "org.springframework.ai",
+          "module": "spring-ai-bom",
+          "version": {
+            "requires": "1.0.0-M6"
+          },
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ],
+          "attributes": {
+            "org.gradle.category": "platform"
+          },
+          "endorseStrictVersions": true
+        },
+        {
+          "group": "org.pf4j",
+          "module": "pf4j",
+          "version": {
+            "requires": "3.12.0"
+          },
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        },
+        {
+          "group": "org.springframework.ai",
+          "module": "spring-ai-core",
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.16"
+          },
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        }
+      ],
+      "files": [
+        {
+          "name": "nadia-plugin-api-core-1.0.0.jar",
+          "url": "nadia-plugin-api-core-1.0.0.jar",
+          "size": 23619,
+          "sha512": "3ee02082a054c755146e37792533efcfff50be7bc6b34e41324db86b399f3b9189e6fa7563f6f2d1fe9052eb4deb82560a827a820c34cb496765c7f7c69f1976",
+          "sha256": "c60d1c9819b0f673b938f81237a316bfb32ba637a5fedfb315fb36421086c16c",
+          "sha1": "238ac043b85af63f21e12035ec4b8bd66fa0c760",
+          "md5": "78c15d246d3360eee01483ed0bc22415"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "nadia-plugin-api-core-1.0.0-sources.jar",
+          "url": "nadia-plugin-api-core-1.0.0-sources.jar",
+          "size": 21599,
+          "sha512": "7dc7a0c8d6f9becb4d241354028106ed680a169472aea078d58eca73402e65f79a7d0c35752dc935c96d6c059bb3d78081e156bbdeb93cd354b0142bdf948b15",
+          "sha256": "0cb6f0498b52040896a1bc84dd2d51a1f34fe8e6a65b2235317160881637cc98",
+          "sha1": "58c2a49d1655c6a3ec4735a18e811aaaf749d6d8",
+          "md5": "49d4cb13dfb501989a0dd04c4336071a"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "nadia-plugin-api-core-1.0.0-javadoc.jar",
+          "url": "nadia-plugin-api-core-1.0.0-javadoc.jar",
+          "size": 4241798,
+          "sha512": "c0e07483ed3fbf6414ccea2e314c7fe02682068c7cadcfa8a7c401dd5f1253e20ddbab1002b16c9d3a21e7dd5554f0aea70caa3526d8363406ec0813a6b69d2b",
+          "sha256": "356659278fbe38eedfb848ee5f1e27d515d84ccaa11f97903822ddaee1a65618",
+          "sha1": "537a99f34dcc531db3ac297a081a77e95721426a",
+          "md5": "7b91ef3cc698fddf51f99e35b57cd535"
+        }
+      ]
+    }
+  ]
+}

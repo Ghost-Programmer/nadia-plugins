@@ -1,14 +1,22 @@
 package com.nadia.plugin.lang.es;
 
 import com.nadia.app.plugin.api.LanguagePackDescriptor;
+import com.nadia.app.plugin.api.NadiaDiagnosticExtension;
 import com.nadia.app.plugin.api.NadiaLanguageExtension;
+import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.PluginDiagnosticCategory;
+import com.nadia.app.plugin.api.PluginDiagnosticProbe;
+import com.nadia.app.plugin.api.PluginDiagnosticResult;
 import org.pf4j.Extension;
 
+import java.util.List;
+
 /**
- * PF4J {@link NadiaLanguageExtension} providing Spanish ({@code es}) UI and AI localization.
+ * PF4J {@link NadiaLanguageExtension} and {@link NadiaDiagnosticExtension} providing Spanish
+ * ({@code es}) UI and AI localization.
  */
 @Extension
-public class SpanishLanguageExtension implements NadiaLanguageExtension {
+public class SpanishLanguageExtension implements NadiaLanguageExtension, NadiaDiagnosticExtension {
 
     private static final String RESOURCE_PATH = "i18n/messages_es.properties";
     private volatile LanguagePackDescriptor cached;
@@ -32,6 +40,28 @@ public class SpanishLanguageExtension implements NadiaLanguageExtension {
             }
         }
         return result;
+    }
+
+    @Override
+    public List<PluginDiagnosticProbe> getDiagnosticProbes(NadiaPluginContext context) {
+        return List.of(PluginDiagnosticProbe.of(
+                "language_pack",
+                "Language Pack: Spanish (es)",
+                PluginDiagnosticCategory.PLUGINS,
+                "Verifies the bundled Spanish UTF-8 localization bundle loads with translation keys",
+                ctx -> {
+                    LanguagePackDescriptor pack = getLanguagePack();
+                    int keyCount = pack.translations() != null ? pack.translations().size() : 0;
+                    if (keyCount > 0) {
+                        return PluginDiagnosticResult.passed(
+                                "Loaded " + pack.formatSelectorLabel() + " (" + keyCount + " translation keys)",
+                                "Resource: " + RESOURCE_PATH + "\nLocale Code: " + pack.localeCode());
+                    }
+                    return PluginDiagnosticResult.failed(
+                            "Spanish language pack loaded with zero translation keys",
+                            "Resource: " + RESOURCE_PATH);
+                }
+        ));
     }
 }
 

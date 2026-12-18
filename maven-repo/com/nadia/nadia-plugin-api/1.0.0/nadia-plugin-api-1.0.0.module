@@ -25,86 +25,10 @@
       },
       "dependencies": [
         {
-          "group": "org.springframework.ai",
-          "module": "spring-ai-bom",
+          "group": "com.nadia",
+          "module": "nadia-plugin-api-core",
           "version": {
-            "requires": "1.0.0-M6"
-          },
-          "excludes": [
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-reload4j"
-            },
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-log4j12"
-            },
-            {
-              "group": "ch.qos.reload4j",
-              "module": "reload4j"
-            },
-            {
-              "group": "log4j",
-              "module": "log4j"
-            }
-          ],
-          "attributes": {
-            "org.gradle.category": "platform"
-          },
-          "endorseStrictVersions": true
-        },
-        {
-          "group": "org.pf4j",
-          "module": "pf4j",
-          "version": {
-            "requires": "3.12.0"
-          },
-          "excludes": [
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-reload4j"
-            },
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-log4j12"
-            },
-            {
-              "group": "ch.qos.reload4j",
-              "module": "reload4j"
-            },
-            {
-              "group": "log4j",
-              "module": "log4j"
-            }
-          ]
-        },
-        {
-          "group": "org.springframework.ai",
-          "module": "spring-ai-core",
-          "excludes": [
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-reload4j"
-            },
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-log4j12"
-            },
-            {
-              "group": "ch.qos.reload4j",
-              "module": "reload4j"
-            },
-            {
-              "group": "log4j",
-              "module": "log4j"
-            }
-          ]
-        },
-        {
-          "group": "org.slf4j",
-          "module": "slf4j-api",
-          "version": {
-            "requires": "2.0.16"
+            "requires": "1.0.0"
           },
           "excludes": [
             {
@@ -130,11 +54,11 @@
         {
           "name": "nadia-plugin-api-1.0.0.jar",
           "url": "nadia-plugin-api-1.0.0.jar",
-          "size": 18181,
-          "sha512": "59d99c1b6e419fab8001e6efb6ccd4ea24d5ec3cd2d34ecfe704703f941b4bff8a3e46d3444ba32b77ba4668ca4dde12aef8a39596d292ea7d5667cdde933dce",
-          "sha256": "d09cd328f342ae782aef0b64a2f18cad41397c698c2d64fe9c36241df6f1d19f",
-          "sha1": "8c6bc517dea8bb78088280bcd366c1809bd47779",
-          "md5": "59b511c034c346cc668b223eee87fa74"
+          "size": 2509,
+          "sha512": "2b1876b4302659e005a6ee6b1cec4ad4e573c43c5f01aebbed8dbd2d97f771d07eab18daaac27e1b685f532654fd30f833c4d0382b11aa7f65830df83315b39f",
+          "sha256": "575b8178f89efba7be5ff2cb50d5a752d35265d671b82d2223a34346fa0ce4a3",
+          "sha1": "79650e8b23cdd7aa14f4f7b01ec1cb303f5039a9",
+          "md5": "e705014e071ab2cb24a855a9f69be98c"
         }
       ]
     },
@@ -224,86 +148,10 @@
           ]
         },
         {
-          "group": "org.springframework.ai",
-          "module": "spring-ai-bom",
+          "group": "com.nadia",
+          "module": "nadia-plugin-api-core",
           "version": {
-            "requires": "1.0.0-M6"
-          },
-          "excludes": [
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-reload4j"
-            },
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-log4j12"
-            },
-            {
-              "group": "ch.qos.reload4j",
-              "module": "reload4j"
-            },
-            {
-              "group": "log4j",
-              "module": "log4j"
-            }
-          ],
-          "attributes": {
-            "org.gradle.category": "platform"
-          },
-          "endorseStrictVersions": true
-        },
-        {
-          "group": "org.pf4j",
-          "module": "pf4j",
-          "version": {
-            "requires": "3.12.0"
-          },
-          "excludes": [
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-reload4j"
-            },
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-log4j12"
-            },
-            {
-              "group": "ch.qos.reload4j",
-              "module": "reload4j"
-            },
-            {
-              "group": "log4j",
-              "module": "log4j"
-            }
-          ]
-        },
-        {
-          "group": "org.springframework.ai",
-          "module": "spring-ai-core",
-          "excludes": [
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-reload4j"
-            },
-            {
-              "group": "org.slf4j",
-              "module": "slf4j-log4j12"
-            },
-            {
-              "group": "ch.qos.reload4j",
-              "module": "reload4j"
-            },
-            {
-              "group": "log4j",
-              "module": "log4j"
-            }
-          ]
-        },
-        {
-          "group": "org.slf4j",
-          "module": "slf4j-api",
-          "version": {
-            "requires": "2.0.16"
+            "requires": "1.0.0"
           },
           "excludes": [
             {
@@ -329,11 +177,11 @@
         {
           "name": "nadia-plugin-api-1.0.0.jar",
           "url": "nadia-plugin-api-1.0.0.jar",
-          "size": 18181,
-          "sha512": "59d99c1b6e419fab8001e6efb6ccd4ea24d5ec3cd2d34ecfe704703f941b4bff8a3e46d3444ba32b77ba4668ca4dde12aef8a39596d292ea7d5667cdde933dce",
-          "sha256": "d09cd328f342ae782aef0b64a2f18cad41397c698c2d64fe9c36241df6f1d19f",
-          "sha1": "8c6bc517dea8bb78088280bcd366c1809bd47779",
-          "md5": "59b511c034c346cc668b223eee87fa74"
+          "size": 2509,
+          "sha512": "2b1876b4302659e005a6ee6b1cec4ad4e573c43c5f01aebbed8dbd2d97f771d07eab18daaac27e1b685f532654fd30f833c4d0382b11aa7f65830df83315b39f",
+          "sha256": "575b8178f89efba7be5ff2cb50d5a752d35265d671b82d2223a34346fa0ce4a3",
+          "sha1": "79650e8b23cdd7aa14f4f7b01ec1cb303f5039a9",
+          "md5": "e705014e071ab2cb24a855a9f69be98c"
         }
       ]
     },
@@ -349,11 +197,11 @@
         {
           "name": "nadia-plugin-api-1.0.0-sources.jar",
           "url": "nadia-plugin-api-1.0.0-sources.jar",
-          "size": 16313,
-          "sha512": "aff4c5dfe5ecf931c350c9c5eee97a65f4db13282b2bd112d9f1096dafc83b57d09227fc863067088622f4a65505016f0aede8a0d5445302ddcf2948868dcf58",
-          "sha256": "62f6e114d8de2f465d3687090a7ac5c48a42c598010c774bd7d37d1fada3be61",
-          "sha1": "910fc5927fe18cc8f61abe1097aace8660406e50",
-          "md5": "f97d0f26dea38c87559314b0cf4b7923"
+          "size": 2327,
+          "sha512": "ca167200ffc1bc612b4c44186ce8ec51008a3774cb8e0e7cffa01e58048b270fda14473113f9c6d37fc4817ff8b1355b7774292eb1bfb3a6e196ebe1824bb59f",
+          "sha256": "3be7c60d4cd8a0191156959ce74f9b2a9add5143a6b4f8f6ac3af2d1e27a9d50",
+          "sha1": "3336dc80e577736efffde3652cf7bff8c9b337d9",
+          "md5": "bec4eac76ef9a6d30389943ff34d5f89"
         }
       ]
     },
@@ -369,11 +217,11 @@
         {
           "name": "nadia-plugin-api-1.0.0-javadoc.jar",
           "url": "nadia-plugin-api-1.0.0-javadoc.jar",
-          "size": 4220145,
-          "sha512": "bee2e93371ca6b35b44b543325d828725fa36267eed44cafd565cdc5122beba88d9629ae590ea60b7243af97dada58c127862267c4eedae09d80357ac4f4a1dc",
-          "sha256": "33ec7257314e020858c7ec5544604d9fb3a31224ddb3c0b36d47f921fc0cf9a4",
-          "sha1": "70b7d2d2ecbcb2453331ce352a2ed7bb5fe31244",
-          "md5": "6f96b6f4793ff73b5110042e71afccee"
+          "size": 4147266,
+          "sha512": "10e92048aba34e82d0b7d950d035c6e31804af73f0dd9b742b9a0e5daf608ff11318aa7e80614691f9e1cef36ccc0cd58c5532171c144da971cda15c655cc5a7",
+          "sha256": "7c07cbd563806afc963cdd40eefc1451b6082dea6a11b29a97587390a9eecde0",
+          "sha1": "ed35121cbd76fb4d3538a08f1dada658b9161dfd",
+          "md5": "10e81b0b3fc50e45c4bfdb55f7b76ed9"
         }
       ]
     }
