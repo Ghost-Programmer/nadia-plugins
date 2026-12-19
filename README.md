@@ -25,16 +25,61 @@ Plugins in this repository can extend Nadia at runtime with new **AI agent tools
 
 ## 1. Available Plugins
 
+> See [`AGENTS.md`](./AGENTS.md) for mandatory coding, Javadoc, plugin-local i18n, ADR, and `STAFF.md` synchronization rules.
+
+### UI, Hardware & Core Integration Plugins
+
+| Subproject | Plugin ID | Localization | Description |
+| :--- | :--- | :---: | :--- |
+| [`world-map-viewer`](./world-map-viewer) | `world-map-viewer` | `i18n/` (5 locales) | Interactive Leaflet.js World Map Viewer (`MapWindowView`), GIS plotting (`MapTool`), OpenSky ADS-B, FAA registry, N2YO satellites, and USGS earthquakes. |
+| [`web-interface`](./web-interface) | `web-interface` | `i18n/` (5 locales) | Browser-accessible HTTP/HTTPS Web Chat Interface (`WebInterfaceServer`) with `@Staff` autocomplete, uploads, RAG ingestion, cron stream, and `🌐 Web Interface` Settings tab. |
+| [`slack-integration`](./slack-integration) | `slack-integration` | `i18n/` (5 locales) | Slack Socket Mode bot, `sendSlackNotification` / `getSlackNotificationChannel` tools, debounced alerting, and `💬 Slack Integration` Settings tab. |
+| [`bambu-printer`](./bambu-printer) | `bambu-printer` | `i18n/` (5 locales) | Bambu Lab 3D printer MQTT telemetry, print job control, 1-min camera defect inspection, HMS diagnostics, and `🖨️ Bambu 3D Printer Hub` dockable. |
+| [`universal-camera`](./universal-camera) | `universal-camera` | `i18n/` (5 locales) | Local USB/IP/ONVIF camera discovery, snapshots/recording, Emeet Pixy PTZ & occupancy control, and `📷 Universal Camera` dockable. |
+| [`philips-hue`](./philips-hue) | `philips-hue` | `i18n/` (5 locales) | Philips Hue Bridge discovery/pairing, room/light scene control, visual flash alerts, and `💡 Philips Hue` dockable. |
+| [`network-ops-center`](./network-ops-center) | `network-ops-center` | `i18n/` (5 locales) | Zero-trust subnet authorization, Nmap topology discovery, DNS/WHOIS/MAC lookup, printer discovery, and `🌐 Network Operations Center` dockable. |
+| [`personal-assistant`](./personal-assistant) | `personal-assistant` | `i18n/` (5 locales) | Executive dashboard, Gmail IMAP IDLE push, Google Drive/Calendar alarms, and `👩‍💼 Personal Assistant` dockable. |
+| [`database-query`](./database-query) | `database-query` | `i18n/` (5 locales) | External SQL database connection profiles, schema inspection, read/query tools, and `🗄️ Databases` Settings tab. |
+| [`wordpress-connector`](./wordpress-connector) | `wordpress-connector` | `i18n/` (5 locales) | WordPress site connection manager (`getWordpressSitesList`) and `📝 WordPress` Settings tab. |
+| [`chrome-devtools`](./chrome-devtools) | `chrome-devtools` | — | Headless Chrome DevTools browser automation, DOM snapshots, screenshots, `web_search`, and `web_scrape`. |
+| [`docker-manager`](./docker-manager) | `docker-manager` | — | Docker container & image lifecycle management (`dockerListContainers`, logs, start/stop/restart/run). |
+| [`blog-watcher`](./blog-watcher) | `blog-watcher` | — | RSS/Atom blog monitoring (`checkBlog`). |
+
+### Intelligence, Security, Finance & Hazard MCP Plugins (17)
+
+| Subproject | Plugin ID | Capabilities |
+| :--- | :--- | :--- |
+| [`acled-mcp`](./acled-mcp) | `acled-mcp` | ACLED armed conflict/protest events, country summaries, and CAST conflict forecasts. |
+| [`aviation-notam-mcp`](./aviation-notam-mcp) | `aviation-notam-mcp` | FAA airport delays, airspace NOTAMs, and military ADS-B flight tracking. |
+| [`cisa-kev-mcp`](./cisa-kev-mcp) | `cisa-kev-mcp` | CISA Known Exploited Vulnerabilities (KEV) search, CVE lookup, summaries, and advisories. |
+| [`cloudflare-radar-mcp`](./cloudflare-radar-mcp) | `cloudflare-radar-mcp` | Cloudflare Radar Internet outages, traffic anomalies, Layer 3/7 DDoS, and BGP events. |
+| [`energy-grid-mcp`](./energy-grid-mcp) | `energy-grid-mcp` | U.S. EIA energy series, EU GIE AGSI+ gas storage, and ENTSO-E grid load. |
+| [`eurepoc-mcp`](./eurepoc-mcp) | `eurepoc-mcp` | European Repository of Cyber Incidents (EuRepoC) search and summaries. |
+| [`factcheck-mcp`](./factcheck-mcp) | `factcheck-mcp` | Google Fact Check Tools claim verification (`factCheckSearchClaims`). |
+| [`gdelt-mcp`](./gdelt-mcp) | `gdelt-mcp` | GDELT global news articles, tone/volume timelines, and GEO 2.0 events. |
+| [`macro-trade-mcp`](./macro-trade-mcp) | `macro-trade-mcp` | FRED macroeconomic series, IMF indicators, and WTO bilateral tariffs. |
+| [`maritime-chokepoint-mcp`](./maritime-chokepoint-mcp) | `maritime-chokepoint-mcp` | Strategic maritime chokepoints and NGA navigation disruption warnings. |
+| [`nasa-firms-mcp`](./nasa-firms-mcp) | `nasa-firms-mcp` | NASA FIRMS active fire hotspots and EONET natural event tracking. |
+| [`polymarket-mcp`](./polymarket-mcp) | `polymarket-mcp` | Polymarket prediction markets and Metaculus forecasting questions. |
+| [`radiation-health-mcp`](./radiation-health-mcp) | `radiation-health-mcp` | Environmental radiation readings and WHO Disease Outbreak News (DON). |
+| [`reliefweb-mcp`](./reliefweb-mcp) | `reliefweb-mcp` | ReliefWeb humanitarian reports, active disasters, and country profiles. |
+| [`sanctions-mcp`](./sanctions-mcp) | `sanctions-mcp` | OpenSanctions/OFAC SDN entity screening and vessel/aircraft shadow-fleet checks. |
+| [`threat-intel-mcp`](./threat-intel-mcp) | `threat-intel-mcp` | NIST NVD CVEs, AbuseIPDB reputation, AlienVault OTX indicators, and URLhaus lookups. |
+| [`ucdp-displacement-mcp`](./ucdp-displacement-mcp) | `ucdp-displacement-mcp` | UCDP Georeferenced Event Dataset (GED) and UNHCR forced displacement statistics. |
+
+### Language Pack Plugins (5)
+
 | Subproject | Plugin ID | Description |
 | :--- | :--- | :--- |
-| [`world-map-viewer`](./world-map-viewer) | `world-map-viewer` | Interactive Leaflet.js World Map Viewer (`MapWindowView`) with GIS plotting tools (`MapTool`), live OpenSky Network flight tracking (`AviationTool`), FAA Civil Aviation Registry lookup (`FaaRegistryService`), N2YO orbital satellite tracking (`SatelliteTool`), and live USGS earthquake tracking with 1–7 day lookback (`EarthquakeTool`). |
-| [`web-interface`](./web-interface) | `web-interface` | Browser-accessible Web Chat Interface (`WebInterfaceServer`) with HTTP/HTTPS TLS support, multi-session chat, `@Staff` autocomplete, drag-and-drop file attachments, Markdown/Mermaid rendering, `🧠 Send to RAG` ingestion, live Scheduled Tasks cron streaming, and a dedicated `🌐 Web Interface` Settings tab (`WebInterfaceSettingsTab`). |
-| [`slack-integration`](./slack-integration) | `slack-integration` | Slack Socket Mode Bot & Alerting plugin (`SlackSocketClient`) with inbound DM/`@mention`/`@Staff` multi-agent chat, CommonMark-to-Slack `mrkdwn` formatting, `sendSlackNotification` / `getSlackNotificationChannel` agent tools, debounced automated system/printer/network/weather alerting (`SlackAlertBackgroundService`), and a localized `💬 Slack Integration` Settings tab (`SlackSettingsTab`). |
-| [`lang-en-us`](./lang-en-us) | `lang-en-us` | 🇺🇸 **English (US)** [`en-US`] UI & AI language pack plugin (`NadiaLanguageExtension`). |
+| [`lang-en-us`](./lang-en-us) | `lang-en-us` | 🇺🇸 **English (US)** [`en-US`] UI & AI language pack plugin (`NadiaLanguageExtension`, 682 keys). |
 | [`lang-en-gb`](./lang-en-gb) | `lang-en-gb` | 🇬🇧 **English (UK)** [`en-GB`] British English UI & AI language pack plugin (*Colour*, *Localisation*, *Customise*, *Authorise*, *Control Centre*). |
 | [`lang-es`](./lang-es) | `lang-es` | 🇪🇸 **Español (Spanish)** [`es`] UI & AI language pack plugin (`NadiaLanguageExtension`). |
 | [`lang-de`](./lang-de) | `lang-de` | 🇩🇪 **Deutsch (German)** [`de`] UI & AI language pack plugin (`NadiaLanguageExtension`). |
 | [`lang-fr`](./lang-fr) | `lang-fr` | 🇫🇷 **Français (French)** [`fr`] UI & AI language pack plugin (`NadiaLanguageExtension`). |
+
+### Plugin-Scoped Localization (`i18n/messages_*.properties`)
+
+Every feature or UI plugin can bundle its own UTF-8 localization files under `src/main/resources/i18n/` (`messages_en_US.properties`, `messages_en_GB.properties`, `messages_es.properties`, `messages_de.properties`, `messages_fr.properties`). When Nadia starts the plugin, `NadiaPluginService` automatically loads those bundles into `I18n.registerPluginTranslations(...)` so `context.translate("plugin.<name>.<key>")` resolves cleanly in every active locale without polluting the `View ▸ Language` selector.
 
 ---
 
