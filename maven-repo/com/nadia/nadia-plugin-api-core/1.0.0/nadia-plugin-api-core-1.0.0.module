@@ -130,11 +130,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0.jar",
           "url": "nadia-plugin-api-core-1.0.0.jar",
-          "size": 23619,
-          "sha512": "3ee02082a054c755146e37792533efcfff50be7bc6b34e41324db86b399f3b9189e6fa7563f6f2d1fe9052eb4deb82560a827a820c34cb496765c7f7c69f1976",
-          "sha256": "c60d1c9819b0f673b938f81237a316bfb32ba637a5fedfb315fb36421086c16c",
-          "sha1": "238ac043b85af63f21e12035ec4b8bd66fa0c760",
-          "md5": "78c15d246d3360eee01483ed0bc22415"
+          "size": 24881,
+          "sha512": "61fdc15dccd8fc28c855aadc129a99a2e6d7d8283433d4fa4e15aafee8e23fa94078740ae6c262c894b36caaf35a49dbd1d5e1b2dd9229da3c1e828cf8b2fb0a",
+          "sha256": "b01e152ee3858af56170677011cfab55397948be456d71e3246b10943cb1e51d",
+          "sha1": "187fd746c29645699f9885cffd54c70407fc2a3b",
+          "md5": "b923330b7460ab0d4f295533abc9f802"
         }
       ]
     },
@@ -254,11 +254,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0.jar",
           "url": "nadia-plugin-api-core-1.0.0.jar",
-          "size": 23619,
-          "sha512": "3ee02082a054c755146e37792533efcfff50be7bc6b34e41324db86b399f3b9189e6fa7563f6f2d1fe9052eb4deb82560a827a820c34cb496765c7f7c69f1976",
-          "sha256": "c60d1c9819b0f673b938f81237a316bfb32ba637a5fedfb315fb36421086c16c",
-          "sha1": "238ac043b85af63f21e12035ec4b8bd66fa0c760",
-          "md5": "78c15d246d3360eee01483ed0bc22415"
+          "size": 24881,
+          "sha512": "61fdc15dccd8fc28c855aadc129a99a2e6d7d8283433d4fa4e15aafee8e23fa94078740ae6c262c894b36caaf35a49dbd1d5e1b2dd9229da3c1e828cf8b2fb0a",
+          "sha256": "b01e152ee3858af56170677011cfab55397948be456d71e3246b10943cb1e51d",
+          "sha1": "187fd746c29645699f9885cffd54c70407fc2a3b",
+          "md5": "b923330b7460ab0d4f295533abc9f802"
         }
       ]
     },
@@ -274,11 +274,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0-sources.jar",
           "url": "nadia-plugin-api-core-1.0.0-sources.jar",
-          "size": 21599,
-          "sha512": "7dc7a0c8d6f9becb4d241354028106ed680a169472aea078d58eca73402e65f79a7d0c35752dc935c96d6c059bb3d78081e156bbdeb93cd354b0142bdf948b15",
-          "sha256": "0cb6f0498b52040896a1bc84dd2d51a1f34fe8e6a65b2235317160881637cc98",
-          "sha1": "58c2a49d1655c6a3ec4735a18e811aaaf749d6d8",
-          "md5": "49d4cb13dfb501989a0dd04c4336071a"
+          "size": 22707,
+          "sha512": "56b5dfb923961ed116663b09d279908a5de1ddfacbcc37c7cf40856b5e44b5fe6a9e799ca6d2db65fbcfdeafa45d19d929b521ec090b1456d3d9fb21b655e23c",
+          "sha256": "99c2d722de07d5003634f792c3cf34fc7f3e06f863fc6d87760cba664f096b3a",
+          "sha1": "3b297e5b4cbcb5f5a2a1bbd8591a7077247946af",
+          "md5": "33b9140e0681238d17d782e6e082421b"
         }
       ]
     },
@@ -294,11 +294,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0-javadoc.jar",
           "url": "nadia-plugin-api-core-1.0.0-javadoc.jar",
-          "size": 4241798,
-          "sha512": "c0e07483ed3fbf6414ccea2e314c7fe02682068c7cadcfa8a7c401dd5f1253e20ddbab1002b16c9d3a21e7dd5554f0aea70caa3526d8363406ec0813a6b69d2b",
-          "sha256": "356659278fbe38eedfb848ee5f1e27d515d84ccaa11f97903822ddaee1a65618",
-          "sha1": "537a99f34dcc531db3ac297a081a77e95721426a",
-          "md5": "7b91ef3cc698fddf51f99e35b57cd535"
+          "size": 4248042,
+          "sha512": "cb91320d96e17ab324b0419177ac64d2a2b154e0ed26022752077e133e8303fe038c64b5f06d7b1f770328b1ddd06e79bba57acf876459c46e546f170be67182",
+          "sha256": "bcc1929924ff7bab844c8d832c2f51e5e6c5408388f53d17736b02b63ed00fff",
+          "sha1": "780d9f88f32854aa2ad513692adc6775b5b9f282",
+          "md5": "a086ff85b7e7896fe8e7bff2531f17b7"
         }
       ]
     }

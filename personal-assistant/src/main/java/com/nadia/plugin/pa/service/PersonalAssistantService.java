@@ -534,4 +534,62 @@ public interface PersonalAssistantService {
      * @param val the value to save
      */
     void saveSetting(String key, String val);
+
+    /**
+     * DTO record representing a staff brief entry inserted by Nadia or specialist staff personas.
+     *
+     * @param id        unique persisted brief database identifier
+     * @param dateTime  timestamp when the brief entry was stored or last updated
+     * @param category  brief category (e.g., {@code "news"}, {@code "market"}, {@code "weather"}, {@code "todo"})
+     * @param text      brief content body
+     * @param staffName authoring staff persona name (may be {@code null} or blank)
+     * @param code      optional deduplication/tracking code
+     */
+    public record StaffBriefItem(
+            long id,
+            LocalDateTime dateTime,
+            String category,
+            String text,
+            String staffName,
+            String code
+    ) {}
+
+    /**
+     * Retrieves all active brief entries inserted by Nadia and specialist staff personas,
+     * ordered newest first.
+     *
+     * @return list of {@link StaffBriefItem} records
+     */
+    default List<StaffBriefItem> getStaffBriefEntries() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Dismisses and closes out a specific brief entry by its database ID so it is removed
+     * from the Personal Assistant view and persistent brief store.
+     *
+     * @param id unique database identifier of the brief entry
+     * @return {@code true} if the brief entry was found and closed out
+     */
+    default boolean dismissBriefEntry(long id) {
+        return false;
+    }
+
+    /**
+     * Clears and closes out all active brief entries from the persistent brief store.
+     */
+    default void clearAllBriefEntries() {
+        // Default no-op
+    }
+
+    /**
+     * Registers a listener notified whenever brief entries are added, updated, or dismissed
+     * by any staff persona or tool.
+     *
+     * @param listener callback invoked on brief store changes
+     * @return {@link AutoCloseable} handle to unregister the listener
+     */
+    default AutoCloseable onBriefsChanged(Runnable listener) {
+        return () -> {};
+    }
 }

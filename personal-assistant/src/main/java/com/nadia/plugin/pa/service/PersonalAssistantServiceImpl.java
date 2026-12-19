@@ -1,6 +1,7 @@
 package com.nadia.plugin.pa.service;
 
 import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.PluginBriefEntry;
 import com.nadia.app.plugin.api.PluginChatTurn;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -1338,6 +1339,91 @@ public class PersonalAssistantServiceImpl implements PersonalAssistantService {
      * @param args CLI arguments passed after the {@code gws} executable
      * @return extracted JSON payload or trimmed CLI output, or {@code null} on timeout or execution failure
      */
+    /**
+     * Retrieves all active brief entries inserted by Nadia and specialist staff personas,
+     * ordered newest first.
+     *
+     * @return list of {@link StaffBriefItem} records
+     */
+    @Override
+    public List<StaffBriefItem> getStaffBriefEntries() {
+        if (pluginContext == null) {
+            return Collections.emptyList();
+        }
+        try {
+            List<PluginBriefEntry> rawEntries = pluginContext.getBriefEntries("all");
+            if (rawEntries == null || rawEntries.isEmpty()) {
+                return Collections.emptyList();
+            }
+            List<StaffBriefItem> items = new ArrayList<>(rawEntries.size());
+            for (PluginBriefEntry entry : rawEntries) {
+                if (entry == null) {
+                    continue;
+                }
+                items.add(new StaffBriefItem(
+                        entry.id(),
+                        entry.dateTime(),
+                        entry.category() != null ? entry.category() : "general",
+                        entry.text() != null ? entry.text() : "",
+                        entry.staffName() != null && !entry.staffName().isBlank() ? entry.staffName() : "Staff",
+                        entry.code()
+                ));
+            }
+            return items;
+        } catch (Exception e) {
+            logger.warn("[PersonalAssistantService] Failed to load staff brief entries: {}", e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Dismisses and closes out a specific brief entry by its database ID.
+     *
+     * @param id unique database identifier of the brief entry
+     * @return {@code true} if the brief entry was found and closed out
+     */
+    @Override
+    public boolean dismissBriefEntry(long id) {
+        if (pluginContext == null) {
+            return false;
+        }
+        try {
+            return pluginContext.deleteBrief(id);
+        } catch (Exception e) {
+            logger.warn("[PersonalAssistantService] Failed to dismiss brief entry {}: {}", id, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Clears and closes out all active brief entries from the persistent brief store.
+     */
+    @Override
+    public void clearAllBriefEntries() {
+        if (pluginContext == null) {
+            return;
+        }
+        try {
+            pluginContext.clearBriefs("all");
+        } catch (Exception e) {
+            logger.warn("[PersonalAssistantService] Failed to clear brief entries: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Registers a listener notified whenever brief entries change in the host store.
+     *
+     * @param listener callback invoked on brief store mutations
+     * @return {@link AutoCloseable} handle to unregister the listener
+     */
+    @Override
+    public AutoCloseable onBriefsChanged(Runnable listener) {
+        if (pluginContext == null || listener == null) {
+            return () -> {};
+        }
+        return pluginContext.registerBriefChangeListener(listener);
+    }
+
     private String executeGwsCommand(String... args) {
         try {
             List<String> cmd = new ArrayList<>();

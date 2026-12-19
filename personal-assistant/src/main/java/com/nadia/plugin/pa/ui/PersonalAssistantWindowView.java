@@ -97,6 +97,12 @@ public class PersonalAssistantWindowView extends BorderPane {
     /** Cached articles fetched from tracked technology blogs. */
     private List<BlogArticleItem> blogArticles = new ArrayList<>();
 
+    /** Cached staff brief entries inserted by Nadia and specialist staff personas. */
+    private List<StaffBriefItem> staffBriefs = new ArrayList<>();
+
+    /** Subscription handle for live brief store change notifications. */
+    private AutoCloseable briefChangeSubscription;
+
     /** Latest weather conditions and hourly forecast snapshot, or {@code null} prior to first load. */
     private WeatherForecastData weatherData;
 
@@ -121,7 +127,7 @@ public class PersonalAssistantWindowView extends BorderPane {
     private final Map<String, Node> cardNodes = new LinkedHashMap<>();
 
     /** Ordered list of card IDs controlling layout placement and drag-and-drop persistence. */
-    private List<String> cardOrder = new ArrayList<>(List.of("card-calendar", "card-email", "card-tasks", "card-blogs", "card-weather"));
+    private List<String> cardOrder = new ArrayList<>(List.of("card-calendar", "card-briefs", "card-email", "card-tasks", "card-blogs", "card-weather"));
 
     // Calendar Specific UI
     /** Header label displaying the active month/year or full selected date. */
@@ -159,6 +165,16 @@ public class PersonalAssistantWindowView extends BorderPane {
     /** Vertical list container rendering tasks for the active task list. */
     private final VBox taskListContainer = new VBox(6);
 
+    // Staff Briefs Specific UI
+    /** Vertical list container rendering dismissible brief entries submitted by staff personas. */
+    private final VBox briefListContainer = new VBox(8);
+
+    /** Badge displaying the count of open staff brief entries in the card header. */
+    private final Label briefCountBadge = new Label("0");
+
+    /** Button closing out all active staff brief entries at once. */
+    private final Button clearAllBriefsBtn = new Button("Clear All");
+
     // Blogs Specific UI
     /** Vertical list container rendering tracked blog articles. */
     private final VBox blogListContainer = new VBox(8);
@@ -190,6 +206,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         // 3. Build Individual Cards
         buildCalendarCard();
+        buildBriefsCard();
         buildEmailCard();
         buildTasksCard();
         buildBlogsCard();
@@ -199,7 +216,12 @@ public class PersonalAssistantWindowView extends BorderPane {
         assembleLayout();
         setCenter(mainSplitPane);
 
-        // 5. Initial Asynchronous Data Fetch
+        // 5. Subscribe to live brief updates from other staff personas
+        if (paService != null) {
+            this.briefChangeSubscription = paService.onBriefsChanged(this::refreshBriefsData);
+        }
+
+        // 6. Initial Asynchronous Data Fetch
         refreshAllData();
     }
 
@@ -224,6 +246,11 @@ public class PersonalAssistantWindowView extends BorderPane {
                 }
                 // Guard against truncated or corrupted settings overriding the default card set
                 if (list.size() >= 3) {
+                    // Ensure newly introduced Staff Briefs card appears even for users with older saved card orders
+                    if (!list.contains("card-briefs")) {
+                        int insertIdx = list.contains("card-calendar") ? list.indexOf("card-calendar") + 1 : 0;
+                        list.add(insertIdx, "card-briefs");
+                    }
                     this.cardOrder = list;
                 }
             }
@@ -261,7 +288,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         Label titleLabel = new Label("Personal Assistant Operations Center");
         titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
 
-        Label subLabel = new Label("Multi-Calendar Synchronization, Communications, Google Tasks, Tech Blogs & Weather");
+        Label subLabel = new Label("Staff Briefs, Multi-Calendar Sync, Communications, Google Tasks, Tech Blogs & Weather");
         subLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
         titleBox.getChildren().addAll(titleLabel, subLabel);
 
@@ -840,6 +867,191 @@ public class PersonalAssistantWindowView extends BorderPane {
     }
 
     // =========================================================================
+    // 1b. STAFF BRIEFS & UPDATES CARD
+    // =========================================================================
+
+    /**
+     * Constructs the Staff Briefs &amp; Updates side card displaying brief entries inserted by
+     * Nadia and specialist staff personas, with per-item click-off checkboxes and close buttons.
+     */
+    private void buildBriefsCard() {
+        VBox content = new VBox(8);
+        VBox.setVgrow(content, Priority.ALWAYS);
+
+        HBox controls = new HBox(6);
+        controls.setAlignment(Pos.CENTER_RIGHT);
+
+        briefCountBadge.setStyle("-fx-background-color: #6366f1; -fx-text-fill: #ffffff; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2px 7px; -fx-background-radius: 10px;");
+        briefCountBadge.setVisible(false);
+        briefCountBadge.setManaged(false);
+
+        Button refreshBriefsBtn = new Button("🔄");
+        refreshBriefsBtn.getStyleClass().add("action-button");
+        refreshBriefsBtn.setTooltip(new Tooltip("Refresh staff briefs"));
+        refreshBriefsBtn.setOnAction(e -> refreshBriefsData());
+
+        clearAllBriefsBtn.getStyleClass().add("action-button");
+        clearAllBriefsBtn.setStyle("-fx-font-size: 11px;");
+        clearAllBriefsBtn.setTooltip(new Tooltip("Close and dismiss all brief entries"));
+        clearAllBriefsBtn.setDisable(true);
+        clearAllBriefsBtn.setOnAction(e -> clearAllBriefEntries());
+
+        controls.getChildren().addAll(briefCountBadge, refreshBriefsBtn, clearAllBriefsBtn);
+
+        briefListContainer.setFillWidth(true);
+        VBox.setVgrow(briefListContainer, Priority.ALWAYS);
+
+        ScrollPane sp = new ScrollPane(briefListContainer);
+        sp.setFitToWidth(true);
+        sp.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        sp.setPrefHeight(230);
+        VBox.setVgrow(sp, Priority.ALWAYS);
+
+        content.getChildren().add(sp);
+
+        Node wrapped = wrapInDraggableCard("card-briefs", "Staff Briefs & Updates", "📋", controls, content);
+        cardNodes.put("card-briefs", wrapped);
+    }
+
+    /**
+     * Renders {@link #staffBriefs} into {@link #briefListContainer}. Each entry includes a
+     * click-off {@link CheckBox} and close ({@code ✕}) button allowing the user to dismiss and
+     * remove the brief entry from the Personal Assistant view and persistent brief store.
+     */
+    private void renderStaffBriefs() {
+        briefListContainer.getChildren().clear();
+
+        int count = staffBriefs != null ? staffBriefs.size() : 0;
+        briefCountBadge.setText(String.valueOf(count));
+        briefCountBadge.setVisible(count > 0);
+        briefCountBadge.setManaged(count > 0);
+        clearAllBriefsBtn.setDisable(count == 0);
+
+        if (count == 0) {
+            Label empty = new Label("All caught up — no pending staff brief entries.");
+            empty.setStyle("-fx-text-fill: -text-muted; -fx-padding: 15px;");
+            briefListContainer.getChildren().add(empty);
+            return;
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM d, h:mm a");
+        for (StaffBriefItem item : staffBriefs) {
+            VBox row = new VBox(6);
+            row.getStyleClass().add("pa-brief-row");
+            row.setStyle("-fx-background-color: rgba(255, 255, 255, 0.04); -fx-background-radius: 6px; -fx-padding: 8px 10px; -fx-border-color: rgba(99, 102, 241, 0.25); -fx-border-width: 1px; -fx-border-radius: 6px;");
+
+            HBox top = new HBox(6);
+            top.setAlignment(Pos.CENTER_LEFT);
+
+            // Click-off checkbox to mark brief reviewed and close it out of the view
+            CheckBox checkOff = new CheckBox();
+            checkOff.setTooltip(new Tooltip("Check off to close this brief entry"));
+            checkOff.setCursor(Cursor.HAND);
+            checkOff.setOnAction(e -> {
+                if (checkOff.isSelected()) {
+                    dismissBriefEntry(item);
+                }
+            });
+
+            String staffLabelText = (item.staffName() != null && !item.staffName().isBlank()) ? item.staffName() : "Staff";
+            Label staffBadge = new Label("👤 " + staffLabelText);
+            staffBadge.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
+
+            String catText = (item.category() != null && !item.category().isBlank()) ? item.category().toUpperCase(Locale.ROOT) : "BRIEF";
+            Label categoryBadge = new Label(catText);
+            categoryBadge.setStyle("-fx-background-color: rgba(14, 165, 233, 0.22); -fx-text-fill: #38bdf8; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
+
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+
+            Label timeLbl = new Label(item.dateTime() != null ? item.dateTime().format(fmt) : "Recent");
+            timeLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
+
+            Button closeBtn = new Button("✕");
+            closeBtn.setTooltip(new Tooltip("Close and dismiss brief entry"));
+            closeBtn.setCursor(Cursor.HAND);
+            closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: -text-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 1px 5px;");
+            closeBtn.setOnAction(e -> dismissBriefEntry(item));
+
+            top.getChildren().addAll(checkOff, staffBadge, categoryBadge, spacer, timeLbl, closeBtn);
+
+            Label bodyLbl = new Label(item.text() != null ? item.text().trim() : "");
+            bodyLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: -title-color;");
+            bodyLbl.setWrapText(true);
+            bodyLbl.setMaxWidth(Double.MAX_VALUE);
+            bodyLbl.setPadding(new Insets(0, 0, 0, 24));
+
+            row.getChildren().addAll(top, bodyLbl);
+            briefListContainer.getChildren().add(row);
+        }
+    }
+
+    /**
+     * Dismisses a single brief entry: removes it immediately from the visible list for responsive UI
+     * feedback and deletes it asynchronously from the host brief store via {@link #paService}.
+     *
+     * @param item the brief entry to check off and close
+     */
+    private void dismissBriefEntry(StaffBriefItem item) {
+        if (item == null) {
+            return;
+        }
+        // Optimistically remove from UI list so the card updates immediately on click
+        this.staffBriefs = this.staffBriefs.stream()
+                .filter(b -> b.id() != item.id())
+                .toList();
+        renderStaffBriefs();
+
+        if (paService != null) {
+            Thread.ofVirtual().name("pa-brief-dismiss").start(() -> {
+                try {
+                    paService.dismissBriefEntry(item.id());
+                } catch (Exception e) {
+                    logger.warn("[PersonalAssistantView] Failed to dismiss brief {}: {}", item.id(), e.getMessage());
+                    refreshBriefsData();
+                }
+            });
+        }
+    }
+
+    /**
+     * Clears and closes out all visible staff brief entries both in the UI and the persistent host store.
+     */
+    private void clearAllBriefEntries() {
+        this.staffBriefs = new ArrayList<>();
+        renderStaffBriefs();
+        if (paService != null) {
+            Thread.ofVirtual().name("pa-brief-clear").start(() -> {
+                try {
+                    paService.clearAllBriefEntries();
+                } catch (Exception e) {
+                    logger.warn("[PersonalAssistantView] Failed to clear brief entries: {}", e.getMessage());
+                    refreshBriefsData();
+                }
+            });
+        }
+    }
+
+    /**
+     * Fetches all active staff brief entries on a virtual thread and re-renders {@link #briefListContainer}
+     * on the JavaFX Application Thread.
+     */
+    public void refreshBriefsData() {
+        if (paService == null) {
+            return;
+        }
+        Thread.ofVirtual().name("pa-briefs-sync").start(() -> {
+            try {
+                List<StaffBriefItem> fetched = paService.getStaffBriefEntries();
+                this.staffBriefs = fetched != null ? new ArrayList<>(fetched) : new ArrayList<>();
+                Platform.runLater(this::renderStaffBriefs);
+            } catch (Exception e) {
+                logger.warn("[PersonalAssistantView] Briefs fetch error: {}", e.getMessage());
+            }
+        });
+    }
+
+    // =========================================================================
     // 2. EMAIL & DRAFTS CARD
     // =========================================================================
 
@@ -1353,6 +1565,7 @@ public class PersonalAssistantWindowView extends BorderPane {
      * Triggers concurrent asynchronous refreshes across calendar, email, tasks, blogs, and weather feeds.
      */
     private void refreshAllData() {
+        refreshBriefsData();
         refreshCalendarData();
         refreshEmailData();
         refreshTasksData();
