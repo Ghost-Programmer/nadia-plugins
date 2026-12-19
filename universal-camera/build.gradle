@@ -12,13 +12,39 @@ javafx {
 
 dependencies {
     compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
-    implementation 'org.bytedeco:javacv:1.5.11'
+    implementation('org.bytedeco:javacv:1.5.11') {
+        // Exclude unused native wrapper bindings; universal-camera only uses OpenCVFrameGrabber + Java2DFrameConverter
+        exclude group: 'org.bytedeco', module: 'ffmpeg'
+        exclude group: 'org.bytedeco', module: 'flycapture'
+        exclude group: 'org.bytedeco', module: 'libdc1394'
+        exclude group: 'org.bytedeco', module: 'libfreenect'
+        exclude group: 'org.bytedeco', module: 'libfreenect2'
+        exclude group: 'org.bytedeco', module: 'librealsense'
+        exclude group: 'org.bytedeco', module: 'librealsense2'
+        exclude group: 'org.bytedeco', module: 'videoinput'
+        exclude group: 'org.bytedeco', module: 'artoolkitplus'
+        exclude group: 'org.bytedeco', module: 'flandmark'
+        exclude group: 'org.bytedeco', module: 'leptonica'
+        exclude group: 'org.bytedeco', module: 'tesseract'
+    }
     implementation 'org.bytedeco:opencv-platform:4.10.0-1.5.11'
     implementation 'org.hid4java:hid4java:0.8.0'
 }
 
 tasks.named('jar') {
     archiveBaseName = 'universal-camera'
+    zip64 = true
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from {
+        // Bundle JavaCV, OpenCV (desktop natives only), and hid4java so PF4J resolves OpenCVFrameGrabber at runtime
+        configurations.runtimeClasspath
+                .findAll { file ->
+                    def name = file.name.toLowerCase()
+                    !name.contains('-android-') && !name.contains('-ios-') && !name.contains('-ppc64le') && !name.contains('-armhf') && !name.contains('-x86.jar')
+                }
+                .collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF'
     manifest {
         attributes(
             'Plugin-Id': 'universal-camera',

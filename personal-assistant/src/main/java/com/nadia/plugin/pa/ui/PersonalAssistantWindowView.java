@@ -992,13 +992,12 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             top.getChildren().addAll(checkOff, staffBadge, categoryBadge, spacer, timeLbl, closeBtn);
 
-            Label bodyLbl = new Label(item.text() != null ? item.text().trim() : "");
-            bodyLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: -title-color;");
-            bodyLbl.setWrapText(true);
-            bodyLbl.setMaxWidth(Double.MAX_VALUE);
-            bodyLbl.setPadding(new Insets(0, 0, 0, 24));
+            VBox bodyMarkdown = MarkdownCardRenderer.render(
+                    item.text() != null ? item.text().trim() : "",
+                    this::openUrlInBrowser);
+            bodyMarkdown.setPadding(new Insets(2, 0, 0, 24));
 
-            row.getChildren().addAll(top, bodyLbl);
+            row.getChildren().addAll(top, bodyMarkdown);
             briefListContainer.getChildren().add(row);
         }
     }
@@ -2145,12 +2144,28 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void openUrlInBrowser(String url) {
         if (url == null || url.isBlank()) return;
+        String trimmed = url.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("javascript:") || lower.startsWith("vbscript:") || lower.startsWith("data:")) {
+            return;
+        }
+        if (lower.startsWith("www.")) {
+            trimmed = "https://" + trimmed;
+        }
         try {
+            URI uri = new URI(trimmed);
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(new URI(url));
+                Desktop.getDesktop().browse(uri);
             } else {
-                // Fallback for environments where AWT Desktop browsing is unavailable
-                new ProcessBuilder("cmd", "/c", "start", url).start();
+                // Cross-platform fallback when AWT Desktop browsing is unavailable
+                String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+                if (os.contains("win")) {
+                    new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", uri.toASCIIString()).start();
+                } else if (os.contains("mac")) {
+                    new ProcessBuilder("open", uri.toASCIIString()).start();
+                } else {
+                    new ProcessBuilder("xdg-open", uri.toASCIIString()).start();
+                }
             }
         } catch (Exception e) {
             logger.warn("[PersonalAssistantView] Error opening browser URL '{}': {}", url, e.getMessage());
