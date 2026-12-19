@@ -591,8 +591,8 @@ public class GoogleDriveServiceImpl implements GoogleDriveService {
      */
     private static void showErrorAlert(String errorMessage, Window ownerWindow) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Google Drive Export Error");
-        alert.setHeaderText("Could Not Save to Google Drive");
+        alert.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.google_drive_export_error", "Google Drive Export Error"));
+        alert.setHeaderText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.could_not_save_to_google_drive", "Could Not Save to Google Drive"));
 
         String displayMsg = (errorMessage != null && !errorMessage.isBlank())
                 ? errorMessage

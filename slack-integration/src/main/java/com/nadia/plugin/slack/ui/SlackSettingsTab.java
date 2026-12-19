@@ -14,6 +14,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -94,7 +95,7 @@ public final class SlackSettingsTab {
         botTokenLabel.getStyleClass().add("info-grid-key");
         PasswordField botTokenField = new PasswordField();
         botTokenField.getStyleClass().add("settings-input");
-        botTokenField.setPromptText("xoxb-xxxxxxxxxxxx-xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxx");
+        botTokenField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.slack.ui.xoxb_xxxxxxxxxxxx_xxxxxxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxx", "xoxb-xxxxxxxxxxxx-xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxx"));
         botTokenField.setText(current.botToken());
 
         // 4. App Token
@@ -102,7 +103,7 @@ public final class SlackSettingsTab {
         appTokenLabel.getStyleClass().add("info-grid-key");
         PasswordField appTokenField = new PasswordField();
         appTokenField.getStyleClass().add("settings-input");
-        appTokenField.setPromptText("xapp-xxxxxxxxxxxx-xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxx");
+        appTokenField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.slack.ui.xapp_xxxxxxxxxxxx_xxxxxxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxx", "xapp-xxxxxxxxxxxx-xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxx"));
         appTokenField.setText(current.appToken());
 
         // 5. Allowed Users
@@ -197,6 +198,7 @@ public final class SlackSettingsTab {
 
         Button saveBtn = new Button(tr(context, "settings.slack.save_btn", "Save & Apply Connection"));
         saveBtn.getStyleClass().addAll("settings-btn", "settings-save-btn");
+        saveBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.slack.tooltip.save_slack_settings_and_apply_the", "Save Slack settings and apply the Socket Mode connection")));
         saveBtn.setOnAction(e -> {
             SlackConfig updated = new SlackConfig(
                     enableSlackCheck.isSelected(),

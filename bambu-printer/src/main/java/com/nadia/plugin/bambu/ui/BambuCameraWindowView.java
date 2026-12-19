@@ -58,13 +58,13 @@ public class BambuCameraWindowView extends VBox {
     /** Fixed-size JavaFX canvas onto which live JPEG frames or fallback chamber graphics are drawn. */
     private final Canvas streamCanvas = new Canvas(640, 360);
     /** Top-left HUD badge indicating connection state (connecting, live, standby, unapproved). */
-    private final Label statusOverlayLabel = new Label("🟡 CONNECTING");
+    private final Label statusOverlayLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.connecting", "🟡 CONNECTING"));
     /** Top-right HUD badge displaying live measured FPS or standby stream info. */
-    private final Label telemetryOverlayLabel = new Label("JBambuAPI TLS @ 30 FPS");
+    private final Label telemetryOverlayLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.jbambuapi_tls_30_fps", "JBambuAPI TLS @ 30 FPS"));
     /** Bottom-left HUD label showing print state, layer progress, and completion percentage. */
-    private final Label hudBottomLeft = new Label("Layer: -- | Progress: --");
+    private final Label hudBottomLeft = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.layer_progress", "Layer: -- | Progress: --"));
     /** Bottom-right HUD label showing nozzle, bed, and chamber temperatures. */
-    private final Label hudBottomRight = new Label("Nozzle: -- | Bed: --");
+    private final Label hudBottomRight = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.nozzle_bed", "Nozzle: -- | Bed: --"));
     /** Centered transient toast label for user action feedback. */
     private final Label notificationLabel = new Label("");
 
@@ -148,7 +148,8 @@ public class BambuCameraWindowView extends VBox {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button copyUrlBtn = new Button("📋 Copy Stream URI");
+        Button copyUrlBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.copy_stream_uri", "📋 Copy Stream URI"));
+        copyUrlBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.copy_the_printer_s_tls_camera", "Copy the printer's TLS camera stream URI to clipboard")));
         copyUrlBtn.getStyleClass().add("btn-secondary");
         copyUrlBtn.setStyle("-fx-font-size: 11px; -fx-cursor: hand;");
         copyUrlBtn.setOnAction(e -> {
@@ -201,12 +202,14 @@ public class BambuCameraWindowView extends VBox {
         controlsToolbar.setAlignment(Pos.CENTER);
         controlsToolbar.setMaxWidth(640);
 
-        Button snapshotBtn = new Button("📸 Capture Snapshot");
+        Button snapshotBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.capture_snapshot", "📸 Capture Snapshot"));
+        snapshotBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.save_a_png_snapshot_of_the", "Save a PNG snapshot of the current camera frame")));
         snapshotBtn.getStyleClass().add("btn-primary");
         snapshotBtn.setStyle("-fx-font-size: 11px; -fx-cursor: hand; -fx-padding: 6 12;");
         snapshotBtn.setOnAction(e -> handleCaptureSnapshot());
 
-        Button lightBtn = new Button("💡 Chamber Light: ON");
+        Button lightBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.chamber_light_on", "💡 Chamber Light: ON"));
+        lightBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.toggle_the_printer_chamber_led_light", "Toggle the printer chamber LED light")));
         lightBtn.getStyleClass().add("btn-secondary");
         lightBtn.setStyle("-fx-font-size: 11px; -fx-cursor: hand; -fx-padding: 6 12;");
         lightBtn.setOnAction(e -> {
@@ -218,7 +221,8 @@ public class BambuCameraWindowView extends VBox {
             showNotification(chamberLightOn ? "💡 Chamber LED illumination activated" : "💡 Chamber LED illumination dimmed");
         });
 
-        Button reconnectBtn = new Button("🔄 Reconnect Stream");
+        Button reconnectBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.reconnect_stream", "🔄 Reconnect Stream"));
+        reconnectBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.reconnect_the_tls_camera_stream_and", "Reconnect the TLS camera stream and refresh telemetry")));
         reconnectBtn.getStyleClass().add("btn-secondary");
         reconnectBtn.setStyle("-fx-font-size: 11px; -fx-cursor: hand; -fx-padding: 6 12;");
         reconnectBtn.setOnAction(e -> {
@@ -230,7 +234,7 @@ public class BambuCameraWindowView extends VBox {
         Region toolSpacer = new Region();
         HBox.setHgrow(toolSpacer, Priority.ALWAYS);
 
-        Label resolutionTag = new Label("JBambuAPI TLS Stream | Port 6000");
+        Label resolutionTag = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.jbambuapi_tls_stream_port_6000", "JBambuAPI TLS Stream | Port 6000"));
         resolutionTag.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
 
         controlsToolbar.getChildren().addAll(snapshotBtn, lightBtn, reconnectBtn, toolSpacer, resolutionTag);

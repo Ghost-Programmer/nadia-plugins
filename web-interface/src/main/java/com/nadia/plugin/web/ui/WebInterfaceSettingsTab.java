@@ -129,20 +129,23 @@ public final class WebInterfaceSettingsTab {
 
         Button startBtn = new Button(tr(context, "settings.web.start_btn", "▶ Start"));
         startBtn.getStyleClass().add("settings-btn");
+        startBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.start_the_embedded_web_interface_server", "Start the embedded Web Interface server")));
 
         Button stopBtn = new Button(tr(context, "settings.web.stop_btn", "⏹ Stop"));
         stopBtn.getStyleClass().add("settings-btn");
+        stopBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.stop_the_running_web_interface_server", "Stop the running Web Interface server")));
 
         Button restartBtn = new Button(tr(context, "settings.web.restart_btn", "↻ Restart"));
         restartBtn.getStyleClass().add("settings-btn");
+        restartBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.restart_the_web_interface_server", "Restart the Web Interface server")));
 
         Button openBrowserBtn = new Button(tr(context, "settings.web.open_browser_btn", "🌐 Open in Browser"));
         openBrowserBtn.getStyleClass().add("chat-send-btn");
-        openBrowserBtn.setTooltip(new Tooltip("Launch the Web Chat Interface in your default system browser"));
+        openBrowserBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.launch_the_web_chat_interface_in", "Launch the Web Chat Interface in your default system browser")));
 
         Button copyUrlBtn = new Button(tr(context, "settings.web.copy_url_btn", "📋 Copy URL"));
         copyUrlBtn.getStyleClass().add("settings-btn");
-        copyUrlBtn.setTooltip(new Tooltip("Copy the active Web Interface URL to clipboard"));
+        copyUrlBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.copy_the_active_web_interface_url", "Copy the active Web Interface URL to clipboard")));
 
         HBox actionRow = new HBox(8, startBtn, stopBtn, restartBtn, new Region(), copyUrlBtn, openBrowserBtn);
         HBox.setHgrow(actionRow.getChildren().get(3), Priority.ALWAYS);
@@ -214,14 +217,15 @@ public final class WebInterfaceSettingsTab {
         tlsHint.setWrapText(true);
 
         TextField keystorePathField = new TextField(initial.keystorePath());
-        keystorePathField.setPromptText("Optional: path to custom .p12 / .pfx / .jks keystore (blank = auto self-signed)");
+        keystorePathField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.optional_path_to_custom_p12_pfx", "Optional: path to custom .p12 / .pfx / .jks keystore (blank = auto self-signed)"));
         HBox.setHgrow(keystorePathField, Priority.ALWAYS);
 
         Button browseKeystoreBtn = new Button(tr(context, "settings.web.browse_btn", "📂 Browse..."));
         browseKeystoreBtn.getStyleClass().add("settings-btn");
+        browseKeystoreBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.browse_for_a_custom_pkcs_12", "Browse for a custom PKCS#12 or JKS TLS keystore file")));
         browseKeystoreBtn.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
-            chooser.setTitle("Select PKCS#12 or JKS Keystore");
+            chooser.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.select_pkcs_12_or_jks_keystore", "Select PKCS#12 or JKS Keystore"));
             chooser.getExtensionFilters().addAll(
                     new FileChooser.ExtensionFilter("TLS Keystores (*.p12, *.pfx, *.jks)", "*.p12", "*.pfx", "*.jks"),
                     new FileChooser.ExtensionFilter("All Files (*.*)", "*.*")
@@ -234,6 +238,7 @@ public final class WebInterfaceSettingsTab {
 
         Button clearKeystoreBtn = new Button(tr(context, "settings.web.clear_btn", "Clear"));
         clearKeystoreBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
+        clearKeystoreBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.clear_the_custom_keystore_path_and", "Clear the custom keystore path and use the auto self-signed certificate")));
         clearKeystoreBtn.setOnAction(e -> keystorePathField.setText(""));
 
         HBox keystorePathRow = new HBox(8, new Label(tr(context, "settings.web.keystore_path", "Keystore Path:")), keystorePathField, browseKeystoreBtn, clearKeystoreBtn);
@@ -241,11 +246,11 @@ public final class WebInterfaceSettingsTab {
 
         PasswordField ksPassMask = new PasswordField();
         ksPassMask.setText(initial.keystorePassword());
-        ksPassMask.setPromptText("Custom keystore password (if using custom keystore)");
+        ksPassMask.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.custom_keystore_password_if_using_custom", "Custom keystore password (if using custom keystore)"));
         HBox.setHgrow(ksPassMask, Priority.ALWAYS);
 
         TextField ksPassPlain = new TextField(initial.keystorePassword());
-        ksPassPlain.setPromptText("Custom keystore password (if using custom keystore)");
+        ksPassPlain.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.custom_keystore_password_if_using_custom", "Custom keystore password (if using custom keystore)"));
         ksPassPlain.setVisible(false);
         ksPassPlain.setManaged(false);
         HBox.setHgrow(ksPassPlain, Priority.ALWAYS);
@@ -262,7 +267,7 @@ public final class WebInterfaceSettingsTab {
 
         Button regenCertBtn = new Button(tr(context, "settings.web.regen_cert_btn", "🔄 Regenerate Self-Signed Cert"));
         regenCertBtn.getStyleClass().add("settings-btn");
-        regenCertBtn.setTooltip(new Tooltip("Generate a fresh RSA-2048 self-signed certificate in ~/.nadia/plugins/data/web-interface/tls/"));
+        regenCertBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.generate_a_fresh_rsa_2048_self", "Generate a fresh RSA-2048 self-signed certificate in ~/.nadia/plugins/data/web-interface/tls/")));
 
         HBox keystorePassRow = new HBox(8, new Label(tr(context, "settings.web.keystore_pass", "Keystore Password:")), ksPassMask, ksPassPlain, showKsPassCheck, regenCertBtn);
         keystorePassRow.setAlignment(Pos.CENTER_LEFT);
@@ -314,6 +319,7 @@ public final class WebInterfaceSettingsTab {
 
         Button generateTokenBtn = new Button(tr(context, "settings.web.gen_token_btn", "🎲 Generate Token"));
         generateTokenBtn.getStyleClass().add("settings-btn");
+        generateTokenBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.generate_a_new_random_access_token", "Generate a new random access token")));
         generateTokenBtn.setOnAction(e -> {
             tokenMaskField.setText(WebInterfaceConfig.generateRandomToken());
             showTokenCheck.setSelected(true);
@@ -325,6 +331,7 @@ public final class WebInterfaceSettingsTab {
 
         Button clearTokenBtn = new Button(tr(context, "settings.web.clear_btn", "Clear"));
         clearTokenBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
+        clearTokenBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.clear_the_access_token", "Clear the access token")));
         clearTokenBtn.setOnAction(e -> tokenMaskField.setText(""));
 
         HBox tokenRow = new HBox(8, tokenMaskField, tokenPlainField, showTokenCheck, generateTokenBtn, clearTokenBtn);
@@ -355,6 +362,7 @@ public final class WebInterfaceSettingsTab {
 
         Button saveApplyBtn = new Button(tr(context, "settings.web.save_btn", "💾 Save & Apply Web Interface Settings"));
         saveApplyBtn.getStyleClass().add("chat-send-btn");
+        saveApplyBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.save_web_interface_settings_and_apply", "Save Web Interface settings and apply them live")));
 
         HBox saveBar = new HBox(12, saveApplyBtn, feedbackLabel);
         saveBar.setAlignment(Pos.CENTER_LEFT);

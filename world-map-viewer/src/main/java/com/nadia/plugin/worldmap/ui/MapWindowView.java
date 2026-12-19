@@ -247,12 +247,11 @@ public class MapWindowView extends BorderPane {
         bar.setPadding(new Insets(8, 14, 8, 14));
         bar.setStyle("-fx-background-color: #181b24; -fx-border-color: #283144; -fx-border-width: 0 0 1 0;");
 
-        Label titleLabel = new Label("🗺 World Map:");
+        Label titleLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.ui.world_map", "🗺 World Map:"));
         titleLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-weight: bold; -fx-font-size: 12px;");
 
-        layersMenuBtn = new MenuButton("🗺 Layers & Tracking");
-        layersMenuBtn.setTooltip(new Tooltip(
-                "Configure live trackers, map layers, overlays, environmental feeds, and nautical navigation"));
+        layersMenuBtn = new MenuButton(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.ui.layers_tracking", "🗺 Layers & Tracking"));
+        layersMenuBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.tooltip.configure_live_trackers_map_layers_overlays", "Configure live trackers, map layers, overlays, environmental feeds, and nautical navigation")));
         layersMenuBtn.setStyle("-fx-background-color: #27272a; -fx-text-fill: #cbd5e1; -fx-cursor: hand; " +
                 "-fx-background-radius: 4; -fx-padding: 5 12; -fx-font-weight: bold; -fx-font-size: 12px;");
 
@@ -371,7 +370,7 @@ public class MapWindowView extends BorderPane {
         earthquakeDaysCombo = new ComboBox<>();
         earthquakeDaysCombo.getItems().addAll(1, 2, 3, 4, 5, 6, 7);
         earthquakeDaysCombo.setValue(initialQuakeDays);
-        earthquakeDaysCombo.setTooltip(new Tooltip("Select USGS earthquake history window (past 1 to 7 days)"));
+        earthquakeDaysCombo.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.tooltip.select_usgs_earthquake_history_window_past", "Select USGS earthquake history window (past 1 to 7 days)")));
         earthquakeDaysCombo.setConverter(new StringConverter<>() {
             @Override
             public String toString(Integer days) {
@@ -399,7 +398,7 @@ public class MapWindowView extends BorderPane {
         Separator sep = new Separator(Orientation.VERTICAL);
         sep.setStyle("-fx-background-color: #283144; -fx-opacity: 0.6;");
 
-        clearMapBtn = new Button("Clear");
+        clearMapBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.ui.clear", "Clear"));
         Region clearTrashIcon = new Region();
         clearTrashIcon.setPrefSize(9, 12);
         clearTrashIcon.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
@@ -409,7 +408,7 @@ public class MapWindowView extends BorderPane {
                 "-fx-shape: \"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z\";");
         clearMapBtn.setGraphic(clearTrashIcon);
         clearMapBtn.setGraphicTextGap(5);
-        clearMapBtn.setTooltip(new Tooltip("Clear all plotted objects and tracks from the map"));
+        clearMapBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.tooltip.clear_all_plotted_objects_and_tracks", "Clear all plotted objects and tracks from the map")));
         clearMapBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-cursor: hand; " +
                 "-fx-background-radius: 4; -fx-padding: 5 10;");
         clearMapBtn.setOnAction(e -> mapService.clearMap());
@@ -417,7 +416,7 @@ public class MapWindowView extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        statusBadge = new Label("● Standby");
+        statusBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.ui.standby", "● Standby"));
         statusBadge.setStyle("-fx-background-color: #27272a; -fx-text-fill: #94a3b8; -fx-font-size: 11px; " +
                 "-fx-padding: 4 10; -fx-background-radius: 12; -fx-font-weight: bold;");
 
@@ -537,7 +536,7 @@ public class MapWindowView extends BorderPane {
         int initDays = earthquakeService != null ? earthquakeService.getLookbackDays() : 1;
 
         Button minusBtn = new Button("−");
-        minusBtn.setTooltip(new Tooltip("Show fewer past days of earthquakes (min 1 day)"));
+        minusBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.tooltip.show_fewer_past_days_of_earthquakes", "Show fewer past days of earthquakes (min 1 day)")));
         minusBtn.setStyle("-fx-background-color: #334155; -fx-text-fill: #e2e8f0; -fx-font-size: 10px; " +
                 "-fx-font-weight: bold; -fx-padding: 1 6; -fx-background-radius: 3; -fx-cursor: hand;");
         minusBtn.setOnAction(e -> {
@@ -555,7 +554,7 @@ public class MapWindowView extends BorderPane {
         earthquakeDaysMenuLabel.setStyle("-fx-text-fill: #fdba74; -fx-font-size: 11px; -fx-font-weight: bold;");
 
         Button plusBtn = new Button("+");
-        plusBtn.setTooltip(new Tooltip("Show more past days of earthquakes (up to 7 days)"));
+        plusBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.worldmap.tooltip.show_more_past_days_of_earthquakes", "Show more past days of earthquakes (up to 7 days)")));
         plusBtn.setStyle("-fx-background-color: #334155; -fx-text-fill: #e2e8f0; -fx-font-size: 10px; " +
                 "-fx-font-weight: bold; -fx-padding: 1 6; -fx-background-radius: 3; -fx-cursor: hand;");
         plusBtn.setOnAction(e -> {

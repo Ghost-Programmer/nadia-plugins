@@ -42,11 +42,11 @@ public class PhilipsHuePanel extends VBox {
 
     // Header & Status
     /** Header title label displaying the panel name. */
-    private final Label titleLabel = new Label("💡 Philips Hue Smart Lighting");
+    private final Label titleLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.philips_hue_smart_lighting", "💡 Philips Hue Smart Lighting"));
     /** Live connection status badge showing pairing state, bridge IP, and light count. */
-    private final Label statusBadge = new Label("⚪ Not Configured");
+    private final Label statusBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.not_configured", "⚪ Not Configured"));
     /** Button that triggers local network discovery and bridge link-button pairing. */
-    private final Button scanPairBtn = new Button("🔗 Pair Bridge");
+    private final Button scanPairBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.pair_bridge", "🔗 Pair Bridge"));
     /** Button that manually reloads bridge status, rooms, and light states. */
     private final Button refreshBtn = new Button("🔄");
 
@@ -191,19 +191,21 @@ public class PhilipsHuePanel extends VBox {
 
         scanPairBtn.getStyleClass().add("btn-secondary");
         scanPairBtn.setStyle("-fx-font-size: 11px; -fx-cursor: hand;");
+        scanPairBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.tooltip.discover_and_pair_with_a_philips", "Discover and pair with a Philips Hue Bridge on the local network")));
         scanPairBtn.setOnAction(e -> triggerDiscoveryAndPairing());
 
         refreshBtn.getStyleClass().add("btn-secondary");
         refreshBtn.setStyle("-fx-font-size: 11px; -fx-cursor: hand;");
+        refreshBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.tooltip.refresh_philips_hue_bridge_status_rooms", "Refresh Philips Hue bridge status, rooms, and lights")));
         refreshBtn.setOnAction(e -> refreshStatusAsync());
 
         header.getChildren().addAll(titleLabel, statusBadge, spacer, scanPairBtn, refreshBtn);
 
         // 2. Onboarding / Unpaired Assistant Card
         onboardingBox.setStyle("-fx-background-color: rgba(15, 23, 42, 0.6); -fx-border-color: rgba(99, 102, 241, 0.3); -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 12;");
-        Label helpTitle = new Label("👋 Connect Your Philips Hue Bridge");
+        Label helpTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.connect_your_philips_hue_bridge", "👋 Connect Your Philips Hue Bridge"));
         helpTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #38bdf8;");
-        Label helpDesc = new Label("1. Ensure your Hue Bridge is powered on and connected to the same local network.\n2. Press the big circular link button on top of the bridge.\n3. Click 'Pair Bridge' to establish local API communication.");
+        Label helpDesc = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.1_ensure_your_hue_bridge_is", "1. Ensure your Hue Bridge is powered on and connected to the same local network.\n2. Press the big circular link button on top of the bridge.\n3. Click 'Pair Bridge' to establish local API communication."));
         helpDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
         onboardingBox.getChildren().addAll(helpTitle, helpDesc);
 
@@ -212,21 +214,23 @@ public class PhilipsHuePanel extends VBox {
         quickActionsBar.setVisible(false);
         quickActionsBar.setManaged(false);
 
-        Label presetsLabel = new Label("⚡ Quick Ambience:");
+        Label presetsLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.quick_ambience", "⚡ Quick Ambience:"));
         presetsLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-muted;");
 
         Button daylightBtn = createPresetBtn("☀️ Daylight", "daylight", 100);
         Button warmBtn = createPresetBtn("☕ Relax Warm", "warm white", 70);
         Button nightBtn = createPresetBtn("🌙 Nightlight", "candlelight", 15);
-        Button flashAlertBtn = new Button("🚨 Flash Alert");
+        Button flashAlertBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.flash_alert", "🚨 Flash Alert"));
         flashAlertBtn.setStyle("-fx-font-size: 10px; -fx-cursor: hand; -fx-background-color: rgba(239, 68, 68, 0.2); -fx-text-fill: #ef4444; -fx-border-color: #ef4444; -fx-border-radius: 4;");
+        flashAlertBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.tooltip.briefly_flash_all_philips_hue_lights", "Briefly flash all Philips Hue lights as an alert")));
         flashAlertBtn.setOnAction(e -> {
             // Dispatch alert blink off the FX thread so network I/O never stalls the UI
             Thread.ofVirtual().start(() -> hueService.flashAlert("all", "short"));
         });
 
-        Button allOffBtn = new Button("⏹ All Off");
+        Button allOffBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.all_off", "⏹ All Off"));
         allOffBtn.setStyle("-fx-font-size: 10px; -fx-cursor: hand; -fx-background-color: rgba(100, 116, 139, 0.2); -fx-text-fill: #94a3b8; -fx-border-color: #64748b; -fx-border-radius: 4;");
+        allOffBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.tooltip.turn_off_all_philips_hue_lights", "Turn off all Philips Hue lights")));
         allOffBtn.setOnAction(e -> {
             // Group "0" targets every light registered on the Hue Bridge
             Thread.ofVirtual().start(() -> {
@@ -255,6 +259,9 @@ public class PhilipsHuePanel extends VBox {
     private Button createPresetBtn(String label, String color, int brightness) {
         Button btn = new Button(label);
         btn.setStyle("-fx-font-size: 10px; -fx-cursor: hand; -fx-background-color: rgba(30, 41, 59, 0.8); -fx-text-fill: -text-color; -fx-border-color: -window-border; -fx-border-radius: 4;");
+        btn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t(
+                "plugin.hue.tooltip.set_preset_color",
+                "Set all Hue lights to {0} at {1}% brightness", color, brightness)));
         btn.setOnAction(e -> {
             // Apply global scene on group "0" asynchronously, then reload UI state on FX thread
             Thread.ofVirtual().start(() -> {
@@ -320,7 +327,7 @@ public class PhilipsHuePanel extends VBox {
         groupsContainer.getChildren().clear();
 
         if (lights == null || lights.isEmpty()) {
-            Label noLights = new Label("No lights reported by Philips Hue Bridge.");
+            Label noLights = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.no_lights_reported_by_philips_hue", "No lights reported by Philips Hue Bridge."));
             noLights.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted; -fx-font-style: italic;");
             groupsContainer.getChildren().add(noLights);
             return;
@@ -411,6 +418,9 @@ public class PhilipsHuePanel extends VBox {
         // Room Master Power Switch
         ToggleButton roomToggle = new ToggleButton(room.anyOn() ? "ROOM ON" : "ROOM OFF");
         roomToggle.setSelected(room.anyOn());
+        roomToggle.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t(
+                "plugin.hue.tooltip.toggle_room_power",
+                "Toggle power for all lights in {0}", room.name())));
         roomToggle.setStyle(room.anyOn()
                 ? "-fx-background-color: rgba(16, 185, 129, 0.25); -fx-text-fill: #10b981; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 3 8; -fx-cursor: hand; -fx-border-color: #10b981; -fx-border-radius: 4;"
                 : "-fx-background-color: rgba(100, 116, 139, 0.2); -fx-text-fill: #94a3b8; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 3 8; -fx-cursor: hand; -fx-border-color: #64748b; -fx-border-radius: 4;");
@@ -435,7 +445,7 @@ public class PhilipsHuePanel extends VBox {
         lightCardsGrid.setMaxWidth(Double.MAX_VALUE);
 
         if (roomLights.isEmpty()) {
-            Label emptyMsg = new Label("No lights currently assigned to this room.");
+            Label emptyMsg = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.hue.ui.no_lights_currently_assigned_to_this", "No lights currently assigned to this room."));
             emptyMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted; -fx-font-style: italic;");
             lightCardsGrid.getChildren().add(emptyMsg);
         } else {
@@ -527,6 +537,9 @@ public class PhilipsHuePanel extends VBox {
 
         ToggleButton powerToggle = new ToggleButton(light.on() ? "ON" : "OFF");
         powerToggle.setSelected(light.on());
+        powerToggle.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t(
+                "plugin.hue.tooltip.toggle_light_power",
+                "Toggle power for {0}", light.name())));
         powerToggle.setStyle(light.on()
                 ? "-fx-background-color: rgba(16, 185, 129, 0.25); -fx-text-fill: #10b981; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2 6; -fx-cursor: hand; -fx-border-color: #10b981; -fx-border-radius: 3;"
                 : "-fx-background-color: rgba(100, 116, 139, 0.2); -fx-text-fill: #94a3b8; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2 6; -fx-cursor: hand; -fx-border-color: #64748b; -fx-border-radius: 3;");

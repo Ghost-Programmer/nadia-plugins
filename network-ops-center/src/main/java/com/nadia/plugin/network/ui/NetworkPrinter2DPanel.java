@@ -51,13 +51,13 @@ public class NetworkPrinter2DPanel extends VBox {
     private final List<String> protocols;
 
     /** Badge displaying the normalized printer state (e.g., {@code IDLE}, {@code PRINTING}, {@code ERROR}). */
-    private final Label stateBadge = new Label("Idle");
+    private final Label stateBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.idle", "Idle"));
 
     /** Label displaying the detailed status or readiness message from the printer. */
-    private final Label statusMessageLabel = new Label("Ready to print");
+    private final Label statusMessageLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.ready_to_print", "Ready to print"));
 
     /** Label displaying the current count of queued print jobs. */
-    private final Label queuedJobsLabel = new Label("Queued Jobs: 0");
+    private final Label queuedJobsLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.queued_jobs_0", "Queued Jobs: 0"));
 
     /** Button triggering an immediate asynchronous telemetry refresh. */
     private final Button refreshBtn = new Button("🔄");
@@ -78,13 +78,13 @@ public class NetworkPrinter2DPanel extends VBox {
     private final Label alertText = new Label();
 
     /** Button opening the printer's embedded HTTP web administration interface. */
-    private final Button webAdminBtn = new Button("🌐 Web Admin");
+    private final Button webAdminBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.web_admin", "🌐 Web Admin"));
 
     /** Button initiating an ICMP/reachability latency check against the printer IP. */
-    private final Button pingBtn = new Button("⚡ Ping");
+    private final Button pingBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.ping", "⚡ Ping"));
 
     /** Button probing the printer's IPP endpoint to verify print-queue readiness. */
-    private final Button testPrintBtn = new Button("📄 Test Print");
+    private final Button testPrintBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.test_print", "📄 Test Print"));
 
     /** Label showing the latest ping latency result or timeout state. */
     private final Label pingResultLabel = new Label();
@@ -172,7 +172,7 @@ public class NetworkPrinter2DPanel extends VBox {
         HBox.setHgrow(topSpacer, Priority.ALWAYS);
 
         refreshBtn.getStyleClass().add("btn-secondary");
-        refreshBtn.setTooltip(new Tooltip("Refresh printer status & supplies"));
+        refreshBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.refresh_printer_status_supplies", "Refresh printer status & supplies")));
         refreshBtn.setStyle("-fx-font-size: 10px; -fx-padding: 3 6; -fx-cursor: hand;");
 
         topTitleRow.getChildren().addAll(modelLabel, topSpacer, refreshBtn);
@@ -203,7 +203,7 @@ public class NetworkPrinter2DPanel extends VBox {
 
         HBox stateHeader = new HBox(8);
         stateHeader.setAlignment(Pos.CENTER_LEFT);
-        Label stateTitle = new Label("Status:");
+        Label stateTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.status", "Status:"));
         stateTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
         stateBadge.setStyle("-fx-background-color: rgba(16, 185, 129, 0.2); -fx-text-fill: #10b981; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 6; -fx-background-radius: 4; -fx-border-color: #10b981; -fx-border-radius: 4;");
@@ -236,7 +236,7 @@ public class NetworkPrinter2DPanel extends VBox {
 
         // 4. Ink & Toner Supply Meters
         suppliesCard.setStyle("-fx-background-color: rgba(30, 41, 59, 0.6); -fx-border-color: -window-border; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 8;");
-        Label suppliesTitle = new Label("📊 Toner & Ink Supplies");
+        Label suppliesTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.toner_ink_supplies", "📊 Toner & Ink Supplies"));
         suppliesTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
 
         supplyMetersBox.setSpacing(5);
@@ -249,12 +249,15 @@ public class NetworkPrinter2DPanel extends VBox {
 
         webAdminBtn.getStyleClass().add("btn-secondary");
         webAdminBtn.setStyle("-fx-font-size: 10px; -fx-cursor: hand;");
+        webAdminBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.open_the_printer_s_web_administration", "Open the printer's web administration page in your browser")));
 
         pingBtn.getStyleClass().add("btn-secondary");
         pingBtn.setStyle("-fx-font-size: 10px; -fx-cursor: hand;");
+        pingBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.measure_network_ping_latency_to_this", "Measure network ping latency to this printer")));
 
         testPrintBtn.getStyleClass().add("btn-primary");
         testPrintBtn.setStyle("-fx-font-size: 10px; -fx-cursor: hand;");
+        testPrintBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.send_an_ipp_readiness_probe_to", "Send an IPP readiness probe to verify printer connectivity")));
 
         pingResultLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #38bdf8; -fx-font-family: monospace;");
 

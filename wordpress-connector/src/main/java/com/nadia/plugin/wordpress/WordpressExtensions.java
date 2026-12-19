@@ -13,6 +13,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.pf4j.Extension;
@@ -75,6 +76,7 @@ public class WordpressExtensions implements NadiaUiExtension, NadiaDiagnosticExt
         Label statusLabel = new Label();
 
         Button saveBtn = new Button(tr(context, "plugin.wp.save_btn", "Save Site"));
+        saveBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.wordpress.tooltip.save_this_wordpress_site_connection_profile", "Save this WordPress site connection profile")));
         saveBtn.setOnAction(e -> {
             try {
                 service.saveConnection(new WordpressConnectionService.WordpressConnection(
@@ -89,6 +91,7 @@ public class WordpressExtensions implements NadiaUiExtension, NadiaDiagnosticExt
         });
 
         Button deleteBtn = new Button(tr(context, "plugin.wp.delete_btn", "Delete Selected"));
+        deleteBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.wordpress.tooltip.delete_the_selected_wordpress_site_connection", "Delete the selected WordPress site connection")));
         deleteBtn.setOnAction(e -> {
             String sel = listView.getSelectionModel().getSelectedItem();
             if (sel != null && sel.contains(" — ")) {

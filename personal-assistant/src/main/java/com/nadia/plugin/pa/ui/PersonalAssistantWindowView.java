@@ -134,10 +134,10 @@ public class PersonalAssistantWindowView extends BorderPane {
     private final Label monthYearLabel = new Label();
 
     /** Toggle button switching the calendar card to monthly grid mode. */
-    private final Button monthViewBtn = new Button("📅 Month Grid");
+    private final Button monthViewBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.month_grid", "📅 Month Grid"));
 
     /** Toggle button switching the calendar card to daily agenda mode. */
-    private final Button dayViewBtn = new Button("📋 Day Agenda");
+    private final Button dayViewBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.day_agenda", "📋 Day Agenda"));
 
     /** Seven-column grid rendering day cells and event chips in {@code "MONTH"} mode. */
     private final GridPane monthGrid = new GridPane();
@@ -156,7 +156,7 @@ public class PersonalAssistantWindowView extends BorderPane {
     private final VBox emailListContainer = new VBox(8);
 
     /** Toggle button switching between important/draft emails and all emails from today. */
-    private final ToggleButton emailFilterToggle = new ToggleButton("⭐ Important & Drafts");
+    private final ToggleButton emailFilterToggle = new ToggleButton(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.important_drafts", "⭐ Important & Drafts"));
 
     // Tasks Specific UI
     /** Selector allowing the user to switch between Google Task lists. */
@@ -173,7 +173,7 @@ public class PersonalAssistantWindowView extends BorderPane {
     private final Label briefCountBadge = new Label("0");
 
     /** Button closing out all active staff brief entries at once. */
-    private final Button clearAllBriefsBtn = new Button("Clear All");
+    private final Button clearAllBriefsBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.clear_all", "Clear All"));
 
     // Blogs Specific UI
     /** Vertical list container rendering tracked blog articles. */
@@ -285,30 +285,34 @@ public class PersonalAssistantWindowView extends BorderPane {
         titleEmoji.setStyle("-fx-font-size: 24px;");
 
         VBox titleBox = new VBox(2);
-        Label titleLabel = new Label("Personal Assistant Operations Center");
+        Label titleLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.personal_assistant_operations_center", "Personal Assistant Operations Center"));
         titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
 
-        Label subLabel = new Label("Staff Briefs, Multi-Calendar Sync, Communications, Google Tasks, Tech Blogs & Weather");
+        Label subLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.staff_briefs_multi_calendar_sync_communications", "Staff Briefs, Multi-Calendar Sync, Communications, Google Tasks, Tech Blogs & Weather"));
         subLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
         titleBox.getChildren().addAll(titleLabel, subLabel);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button refreshBtn = new Button("🔄 Refresh All");
+        Button refreshBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.refresh_all", "🔄 Refresh All"));
         refreshBtn.getStyleClass().add("action-button");
+        refreshBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.refresh_briefs_calendar_emails_tasks_blogs", "Refresh briefs, calendar, emails, tasks, blogs, and weather")));
         refreshBtn.setOnAction(e -> refreshAllData());
 
-        Button newEventBtn = new Button("➕ Event");
+        Button newEventBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.event", "➕ Event"));
         newEventBtn.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff; -fx-font-weight: bold;");
+        newEventBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.create_a_new_google_calendar_event", "Create a new Google Calendar event")));
         newEventBtn.setOnAction(e -> showCreateEventDialog());
 
-        Button composeEmailBtn = new Button("✉️ Compose");
+        Button composeEmailBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.compose", "✉️ Compose"));
         composeEmailBtn.setStyle("-fx-background-color: #2563eb; -fx-text-fill: #ffffff; -fx-font-weight: bold;");
+        composeEmailBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.compose_a_new_email_or_gmail", "Compose a new email or Gmail draft")));
         composeEmailBtn.setOnAction(e -> showComposeEmailDialog(null, null, null));
 
-        Button addTaskBtn = new Button("✅ Task");
+        Button addTaskBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.task", "✅ Task"));
         addTaskBtn.setStyle("-fx-background-color: #059669; -fx-text-fill: #ffffff; -fx-font-weight: bold;");
+        addTaskBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.add_a_new_google_task", "Add a new Google Task")));
         addTaskBtn.setOnAction(e -> showCreateTaskDialog());
 
         topRow.getChildren().addAll(titleEmoji, titleBox, spacer, refreshBtn, newEventBtn, composeEmailBtn, addTaskBtn);
@@ -475,6 +479,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         Button prevBtn = new Button("◀");
         prevBtn.getStyleClass().add("action-button");
+        prevBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.previous_month_or_day", "Previous month or day")));
         prevBtn.setOnAction(e -> {
             // Step by one day in agenda mode or one month in grid mode, keeping currentMonth aligned
             if ("DAY".equalsIgnoreCase(calendarViewMode)) {
@@ -490,6 +495,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         Button nextBtn = new Button("▶");
         nextBtn.getStyleClass().add("action-button");
+        nextBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.next_month_or_day", "Next month or day")));
         nextBtn.setOnAction(e -> {
             if ("DAY".equalsIgnoreCase(calendarViewMode)) {
                 selectedDate = selectedDate.plusDays(1);
@@ -500,8 +506,9 @@ public class PersonalAssistantWindowView extends BorderPane {
             refreshCalendarData();
         });
 
-        Button todayBtn = new Button("Today");
+        Button todayBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.today", "Today"));
         todayBtn.getStyleClass().add("action-button");
+        todayBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.jump_to_today_s_date", "Jump to today's date")));
         todayBtn.setOnAction(e -> {
             selectedDate = LocalDate.now();
             currentMonth = YearMonth.now();
@@ -509,6 +516,8 @@ public class PersonalAssistantWindowView extends BorderPane {
         });
 
         // Mode switch buttons
+        monthViewBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.switch_calendar_to_monthly_grid_view", "Switch calendar to monthly grid view")));
+        dayViewBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.switch_calendar_to_daily_agenda_view", "Switch calendar to daily agenda view")));
         monthViewBtn.setStyle(calendarViewMode.equals("MONTH") ? "-fx-background-color: -accent-color; -fx-text-fill: #ffffff;" : "");
         dayViewBtn.setStyle(calendarViewMode.equals("DAY") ? "-fx-background-color: -accent-color; -fx-text-fill: #ffffff;" : "");
 
@@ -528,9 +537,9 @@ public class PersonalAssistantWindowView extends BorderPane {
             refreshCalendarData();
         });
 
-        Button openBrowserCalBtn = new Button("🌐 Google");
+        Button openBrowserCalBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.google", "🌐 Google"));
         openBrowserCalBtn.getStyleClass().add("action-button");
-        openBrowserCalBtn.setTooltip(new Tooltip("Open in Google Calendar web"));
+        openBrowserCalBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.open_in_google_calendar_web", "Open in Google Calendar web")));
         openBrowserCalBtn.setOnAction(e -> openUrlInBrowser("https://calendar.google.com/calendar/r"));
 
         controls.getChildren().addAll(prevBtn, monthYearLabel, nextBtn, todayBtn, new Separator(javafx.geometry.Orientation.VERTICAL), monthViewBtn, dayViewBtn, openBrowserCalBtn);
@@ -756,6 +765,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         Button prevDayBtn = new Button("◀");
         prevDayBtn.getStyleClass().add("action-button");
+        prevDayBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.previous_day", "Previous day")));
         prevDayBtn.setOnAction(e -> {
             selectedDate = selectedDate.minusDays(1);
             currentMonth = YearMonth.from(selectedDate);
@@ -770,6 +780,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         Button nextDayBtn = new Button("▶");
         nextDayBtn.getStyleClass().add("action-button");
+        nextDayBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.next_day", "Next day")));
         nextDayBtn.setOnAction(e -> {
             selectedDate = selectedDate.plusDays(1);
             currentMonth = YearMonth.from(selectedDate);
@@ -779,8 +790,9 @@ public class PersonalAssistantWindowView extends BorderPane {
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
 
-        Button addEventBtn = new Button("➕ Add Event on This Day");
+        Button addEventBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.add_event_on_this_day", "➕ Add Event on This Day"));
         addEventBtn.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff; -fx-font-weight: bold;");
+        addEventBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.create_a_new_event_on_the", "Create a new event on the selected day")));
         addEventBtn.setOnAction(e -> showCreateEventDialog());
 
         dayHeader.getChildren().addAll(prevDayBtn, dayTitle, countBadge, nextDayBtn, sp, addEventBtn);
@@ -801,6 +813,9 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             Button quickAddBtn = new Button("➕ Create Event for " + selectedDate.format(DATE_CHIP_FMT));
             quickAddBtn.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff;");
+            quickAddBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t(
+                    "plugin.pa.tooltip.create_event_for_date",
+                    "Create a new event for {0}", selectedDate.format(DATE_CHIP_FMT))));
             quickAddBtn.setOnAction(e -> showCreateEventDialog());
 
             emptyBox.getChildren().addAll(emptyIcon, emptyLbl, quickAddBtn);
@@ -847,17 +862,19 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             Button editBtn = new Button();
             editBtn.setGraphic(UiIcons.edit(13, "-text-color"));
-            editBtn.setTooltip(new Tooltip("Edit event"));
+            editBtn.getStyleClass().add("action-button");
+            editBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.edit_event", "Edit event")));
             editBtn.setOnAction(e -> showEditEventDialog(ev));
 
             Button delBtn = new Button();
             delBtn.setGraphic(UiIcons.trash(13));
             delBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
-            delBtn.setTooltip(new Tooltip("Delete event"));
+            delBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.delete_event", "Delete event")));
             delBtn.setOnAction(e -> confirmDeleteEvent(ev));
 
             Button linkBtn = new Button("🌐");
-            linkBtn.setTooltip(new Tooltip("Open in Google Calendar"));
+            linkBtn.getStyleClass().add("action-button");
+            linkBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.open_in_google_calendar", "Open in Google Calendar")));
             linkBtn.setOnAction(e -> openUrlInBrowser(ev.htmlLink()));
 
             actions.getChildren().addAll(editBtn, delBtn, linkBtn);
@@ -887,12 +904,12 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         Button refreshBriefsBtn = new Button("🔄");
         refreshBriefsBtn.getStyleClass().add("action-button");
-        refreshBriefsBtn.setTooltip(new Tooltip("Refresh staff briefs"));
+        refreshBriefsBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.refresh_staff_briefs", "Refresh staff briefs")));
         refreshBriefsBtn.setOnAction(e -> refreshBriefsData());
 
         clearAllBriefsBtn.getStyleClass().add("action-button");
         clearAllBriefsBtn.setStyle("-fx-font-size: 11px;");
-        clearAllBriefsBtn.setTooltip(new Tooltip("Close and dismiss all brief entries"));
+        clearAllBriefsBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.close_and_dismiss_all_brief_entries", "Close and dismiss all brief entries")));
         clearAllBriefsBtn.setDisable(true);
         clearAllBriefsBtn.setOnAction(e -> clearAllBriefEntries());
 
@@ -928,7 +945,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         clearAllBriefsBtn.setDisable(count == 0);
 
         if (count == 0) {
-            Label empty = new Label("All caught up — no pending staff brief entries.");
+            Label empty = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.all_caught_up_no_pending_staff", "All caught up — no pending staff brief entries."));
             empty.setStyle("-fx-text-fill: -text-muted; -fx-padding: 15px;");
             briefListContainer.getChildren().add(empty);
             return;
@@ -945,7 +962,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             // Click-off checkbox to mark brief reviewed and close it out of the view
             CheckBox checkOff = new CheckBox();
-            checkOff.setTooltip(new Tooltip("Check off to close this brief entry"));
+            checkOff.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.check_off_to_close_this_brief", "Check off to close this brief entry")));
             checkOff.setCursor(Cursor.HAND);
             checkOff.setOnAction(e -> {
                 if (checkOff.isSelected()) {
@@ -968,9 +985,9 @@ public class PersonalAssistantWindowView extends BorderPane {
             timeLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
 
             Button closeBtn = new Button("✕");
-            closeBtn.setTooltip(new Tooltip("Close and dismiss brief entry"));
+            closeBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.close_and_dismiss_brief_entry", "Close and dismiss brief entry")));
             closeBtn.setCursor(Cursor.HAND);
-            closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: -text-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 1px 5px;");
+            closeBtn.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 2px 6px;");
             closeBtn.setOnAction(e -> dismissBriefEntry(item));
 
             top.getChildren().addAll(checkOff, staffBadge, categoryBadge, spacer, timeLbl, closeBtn);
@@ -1067,6 +1084,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         controls.setAlignment(Pos.CENTER_RIGHT);
 
         emailFilterToggle.setSelected(!showAllEmails);
+        emailFilterToggle.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.toggle_between_important_drafts_and_all", "Toggle between Important/Drafts and all emails from today")));
         emailFilterToggle.setOnAction(e -> {
             // Selected toggle corresponds to important/drafts mode; unselected shows all today's emails
             showAllEmails = !emailFilterToggle.isSelected();
@@ -1074,8 +1092,9 @@ public class PersonalAssistantWindowView extends BorderPane {
             refreshEmailData();
         });
 
-        Button composeBtn = new Button("➕ Compose");
+        Button composeBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.compose_2", "➕ Compose"));
         composeBtn.getStyleClass().add("action-button");
+        composeBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.compose_a_new_email_or_draft", "Compose a new email or draft")));
         composeBtn.setOnAction(e -> showComposeEmailDialog(null, null, null));
 
         controls.getChildren().addAll(emailFilterToggle, composeBtn);
@@ -1104,7 +1123,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         emailListContainer.getChildren().clear();
 
         if (emailsList.isEmpty()) {
-            Label empty = new Label("No emails found.");
+            Label empty = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.no_emails_found", "No emails found."));
             empty.setStyle("-fx-text-fill: -text-muted; -fx-padding: 20px;");
             emailListContainer.getChildren().add(empty);
             return;
@@ -1123,12 +1142,12 @@ public class PersonalAssistantWindowView extends BorderPane {
                 top.getChildren().add(draftBadge);
             }
             if (email.isAiDraft()) {
-                Label aiBadge = new Label("🤖 AI DRAFT");
+                Label aiBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.ai_draft", "🤖 AI DRAFT"));
                 aiBadge.setStyle("-fx-background-color: #8b5cf6; -fx-text-fill: #ffffff; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
                 top.getChildren().add(aiBadge);
             }
             if (email.isImportant()) {
-                Label impBadge = new Label("⭐ IMPORTANT");
+                Label impBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.important", "⭐ IMPORTANT"));
                 impBadge.setStyle("-fx-background-color: #f59e0b; -fx-text-fill: #000000; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
                 top.getChildren().add(impBadge);
             }
@@ -1170,41 +1189,49 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             // Branch available actions based on whether the item is a mutable draft or a received message
             if (email.isDraft()) {
-                Button viewBtn = new Button("👁️ View");
+                Button viewBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.view", "👁️ View"));
                 viewBtn.setStyle("-fx-font-size: 10px;");
+                viewBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.view_full_draft_email", "View full draft email")));
                 viewBtn.setOnAction(e -> showViewEmailDialog(email));
 
-                Button editBtn = new Button("Edit Draft");
+                Button editBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.edit_draft", "Edit Draft"));
                 editBtn.setGraphic(UiIcons.edit(11, "-title-color"));
                 editBtn.setGraphicTextGap(5);
                 editBtn.setStyle("-fx-font-size: 10px; -fx-background-color: rgba(99, 102, 241, 0.25); -fx-text-fill: -title-color; -fx-font-weight: bold;");
+                editBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.edit_this_gmail_draft", "Edit this Gmail draft")));
                 // Prefer Gmail's draftId when available, falling back to message id
                 editBtn.setOnAction(e -> showComposeEmailDialog(email.draftId() != null ? email.draftId() : email.id(), email.to(), email.subject(), email.snippet()));
 
-                Button sendBtn = new Button("📤 Send Now");
+                Button sendBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.send_now", "📤 Send Now"));
                 sendBtn.setStyle("-fx-font-size: 10px; -fx-background-color: rgba(34, 197, 94, 0.25); -fx-text-fill: #4ade80; -fx-font-weight: bold;");
+                sendBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.send_this_draft_email_immediately", "Send this draft email immediately")));
                 sendBtn.setOnAction(e -> handleSendDraft(email));
 
-                Button discardBtn = new Button("Discard");
+                Button discardBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.discard", "Discard"));
                 discardBtn.setGraphic(UiIcons.trash(11));
                 discardBtn.setGraphicTextGap(5);
                 discardBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
                 discardBtn.setStyle("-fx-font-size: 10px; -fx-text-fill: #ffffff;");
+                discardBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.delete_and_discard_this_draft", "Delete and discard this draft")));
                 discardBtn.setOnAction(e -> handleDeleteDraft(email));
 
                 actions.getChildren().addAll(viewBtn, editBtn, sendBtn, discardBtn);
             } else {
-                Button viewBtn = new Button("👁️ View");
+                Button viewBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.view", "👁️ View"));
                 viewBtn.setStyle("-fx-font-size: 10px;");
+                viewBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.view_full_email_message", "View full email message")));
                 viewBtn.setOnAction(e -> showViewEmailDialog(email));
 
-                Button draftBtn = new Button("✨ Draft Reply (@Personal Assistant)");
+                Button draftBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.draft_reply_personal_assistant", "✨ Draft Reply (@Personal Assistant)"));
                 draftBtn.setStyle("-fx-font-size: 10px; -fx-background-color: rgba(99, 102, 241, 0.28); -fx-text-fill: -title-color; -fx-font-weight: bold; -fx-padding: 3px 8px; -fx-background-radius: 4px;");
-                draftBtn.setTooltip(new Tooltip("Have @Personal Assistant staff formulate a draft reply and store it in Gmail with 'Draft' label"));
+                draftBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.have_personal_assistant_staff_formulate_a", "Have @Personal Assistant staff formulate a draft reply and store it in Gmail with 'Draft' label")));
                 draftBtn.setOnAction(e -> handleAiDraftResponse(email));
 
                 Button markBtn = new Button(email.isUnread() ? "Mark Read" : "Mark Unread");
                 markBtn.setStyle("-fx-font-size: 10px;");
+                markBtn.setTooltip(new Tooltip(email.isUnread()
+                        ? com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.mark_email_read", "Mark email as read")
+                        : com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.mark_email_unread", "Mark email as unread")));
                 markBtn.setOnAction(e -> {
                     paService.markEmailReadUnread(email.id(), !email.isUnread());
                     refreshEmailData();
@@ -1214,6 +1241,7 @@ public class PersonalAssistantWindowView extends BorderPane {
                 delBtn.setGraphic(UiIcons.trash(11));
                 delBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
                 delBtn.setStyle("-fx-padding: 4 7;");
+                delBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.move_email_to_trash", "Move email to Trash")));
                 delBtn.setOnAction(e -> {
                     paService.deleteEmail(email.id());
                     refreshEmailData();
@@ -1277,8 +1305,11 @@ public class PersonalAssistantWindowView extends BorderPane {
             }
         });
 
-        Button addTaskBtn = new Button("➕ Add");
+        taskListComboBox.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.select_a_google_tasks_list", "Select a Google Tasks list")));
+
+        Button addTaskBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.add", "➕ Add"));
         addTaskBtn.getStyleClass().add("action-button");
+        addTaskBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.add_a_new_task_to_the", "Add a new task to the selected list")));
         addTaskBtn.setOnAction(e -> showCreateTaskDialog());
 
         controls.getChildren().addAll(taskListComboBox, addTaskBtn);
@@ -1306,7 +1337,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         taskListContainer.getChildren().clear();
 
         if (tasksList.isEmpty()) {
-            Label empty = new Label("No active tasks in this list.");
+            Label empty = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.no_active_tasks_in_this_list", "No active tasks in this list."));
             empty.setStyle("-fx-text-fill: -text-muted; -fx-padding: 15px;");
             taskListContainer.getChildren().add(empty);
             return;
@@ -1342,12 +1373,14 @@ public class PersonalAssistantWindowView extends BorderPane {
             Button editBtn = new Button();
             editBtn.setGraphic(UiIcons.edit(11, "-text-color"));
             editBtn.setStyle("-fx-padding: 4 7;");
+            editBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.edit_task", "Edit task")));
             editBtn.setOnAction(e -> showEditTaskDialog(task));
 
             Button delBtn = new Button();
             delBtn.setGraphic(UiIcons.trash(11));
             delBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
             delBtn.setStyle("-fx-padding: 4 7;");
+            delBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.delete_task", "Delete task")));
             delBtn.setOnAction(e -> {
                 paService.deleteTask(task.taskListId(), task.id());
                 refreshTasksData();
@@ -1372,8 +1405,9 @@ public class PersonalAssistantWindowView extends BorderPane {
         HBox controls = new HBox(8);
         controls.setAlignment(Pos.CENTER_RIGHT);
 
-        Button scanBtn = new Button("🔄 Scan Blogs");
+        Button scanBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.scan_blogs", "🔄 Scan Blogs"));
         scanBtn.getStyleClass().add("action-button");
+        scanBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.scan_tracked_rss_atom_tech_blogs", "Scan tracked RSS/Atom tech blogs for new articles")));
         scanBtn.setOnAction(e -> {
             paService.refreshBlogFeeds();
             refreshBlogData();
@@ -1404,7 +1438,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         blogListContainer.getChildren().clear();
 
         if (blogArticles.isEmpty()) {
-            Label empty = new Label("No new tracked blog articles.");
+            Label empty = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.no_new_tracked_blog_articles", "No new tracked blog articles."));
             empty.setStyle("-fx-text-fill: -text-muted; -fx-padding: 15px;");
             blogListContainer.getChildren().add(empty);
             return;
@@ -1439,8 +1473,9 @@ public class PersonalAssistantWindowView extends BorderPane {
             HBox act = new HBox();
             act.setAlignment(Pos.CENTER_RIGHT);
             if (!art.url().isBlank()) {
-                Button openBtn = new Button("🌐 Read Article");
+                Button openBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.read_article", "🌐 Read Article"));
                 openBtn.setStyle("-fx-font-size: 10px;");
+                openBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.open_article_in_your_default_web", "Open article in your default web browser")));
                 openBtn.setOnAction(e -> openUrlInBrowser(art.url()));
                 act.getChildren().add(openBtn);
             }
@@ -1464,8 +1499,9 @@ public class PersonalAssistantWindowView extends BorderPane {
         HBox controls = new HBox(8);
         controls.setAlignment(Pos.CENTER_RIGHT);
 
-        Button refreshWeatherBtn = new Button("🔄 Refresh");
+        Button refreshWeatherBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.refresh", "🔄 Refresh"));
         refreshWeatherBtn.getStyleClass().add("action-button");
+        refreshWeatherBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.refresh_current_weather_and_hourly_forecast", "Refresh current weather and hourly forecast")));
         refreshWeatherBtn.setOnAction(e -> refreshWeatherData());
 
         controls.getChildren().add(refreshWeatherBtn);
@@ -1485,7 +1521,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         weatherCardContent.getChildren().clear();
 
         if (weatherData == null) {
-            Label loading = new Label("Loading weather conditions...");
+            Label loading = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.loading_weather_conditions", "Loading weather conditions..."));
             loading.setStyle("-fx-text-fill: -text-muted;");
             weatherCardContent.getChildren().add(loading);
             return;
@@ -1523,7 +1559,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         weatherCardContent.getChildren().add(hero);
 
         // Hourly Rest of Day Forecast Pills
-        Label hourlyHeader = new Label("Hourly Forecast for Rest of Today:");
+        Label hourlyHeader = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.hourly_forecast_for_rest_of_today", "Hourly Forecast for Rest of Today:"));
         hourlyHeader.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-muted; -fx-padding: 4px 0 0 0;");
         weatherCardContent.getChildren().add(hourlyHeader);
 
@@ -1672,8 +1708,8 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void showCreateEventDialog() {
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Create Google Calendar Event");
-        dialog.setHeaderText("Add a new event to your Google Calendar");
+        dialog.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.create_google_calendar_event", "Create Google Calendar Event"));
+        dialog.setHeaderText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.add_a_new_event_to_your", "Add a new event to your Google Calendar"));
         initDialogOwner(dialog);
 
         ButtonType saveBtnType = new ButtonType("Create Event", ButtonBar.ButtonData.OK_DONE);
@@ -1685,7 +1721,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         grid.setPadding(new Insets(15));
 
         TextField titleField = new TextField();
-        titleField.setPromptText("Event Title (e.g. Marching Band Practice)");
+        titleField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.event_title_e_g_marching_band", "Event Title (e.g. Marching Band Practice)"));
 
         ComboBox<CalendarInfo> calCombo = new ComboBox<>();
         calCombo.getItems().setAll(calendarList);
@@ -1721,24 +1757,24 @@ public class PersonalAssistantWindowView extends BorderPane {
         TextField startTimeField = new TextField("15:45");
         TextField endTimeField = new TextField("18:00");
         TextField locField = new TextField();
-        locField.setPromptText("Location (e.g. Bourbon County High Turf)");
+        locField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.location_e_g_bourbon_county_high", "Location (e.g. Bourbon County High Turf)"));
         TextArea descArea = new TextArea();
-        descArea.setPromptText("Description notes...");
+        descArea.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.description_notes", "Description notes..."));
         descArea.setPrefRowCount(3);
 
-        grid.add(new Label("Title:"), 0, 0);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.title", "Title:")), 0, 0);
         grid.add(titleField, 1, 0);
-        grid.add(new Label("Calendar:"), 0, 1);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.calendar", "Calendar:")), 0, 1);
         grid.add(calCombo, 1, 1);
-        grid.add(new Label("Date:"), 0, 2);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.date", "Date:")), 0, 2);
         grid.add(datePicker, 1, 2);
-        grid.add(new Label("Start Time (HH:mm):"), 0, 3);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.start_time_hh_mm", "Start Time (HH:mm):")), 0, 3);
         grid.add(startTimeField, 1, 3);
-        grid.add(new Label("End Time (HH:mm):"), 0, 4);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.end_time_hh_mm", "End Time (HH:mm):")), 0, 4);
         grid.add(endTimeField, 1, 4);
-        grid.add(new Label("Location:"), 0, 5);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.location", "Location:")), 0, 5);
         grid.add(locField, 1, 5);
-        grid.add(new Label("Description:"), 0, 6);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.description", "Description:")), 0, 6);
         grid.add(descArea, 1, 6);
 
         dialog.getDialogPane().setContent(grid);
@@ -1772,7 +1808,7 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void showEditEventDialog(CalendarEventItem event) {
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Edit Calendar Event");
+        dialog.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.edit_calendar_event", "Edit Calendar Event"));
         dialog.setHeaderText("Edit '" + event.summary() + "'");
         initDialogOwner(dialog);
 
@@ -1789,11 +1825,11 @@ public class PersonalAssistantWindowView extends BorderPane {
         TextArea descArea = new TextArea(event.description());
         descArea.setPrefRowCount(3);
 
-        grid.add(new Label("Title:"), 0, 0);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.title", "Title:")), 0, 0);
         grid.add(titleField, 1, 0);
-        grid.add(new Label("Location:"), 0, 1);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.location", "Location:")), 0, 1);
         grid.add(locField, 1, 1);
-        grid.add(new Label("Description:"), 0, 2);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.description", "Description:")), 0, 2);
         grid.add(descArea, 1, 2);
 
         dialog.getDialogPane().setContent(grid);
@@ -1815,9 +1851,9 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void confirmDeleteEvent(CalendarEventItem event) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Delete Calendar Event");
+        alert.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.delete_calendar_event", "Delete Calendar Event"));
         alert.setHeaderText("Delete '" + event.summary() + "'?");
-        alert.setContentText("This will permanently remove this event from your Google Calendar.");
+        alert.setContentText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.this_will_permanently_remove_this_event", "This will permanently remove this event from your Google Calendar."));
         initDialogOwner(alert);
 
         Optional<ButtonType> res = alert.showAndWait();
@@ -1865,18 +1901,18 @@ public class PersonalAssistantWindowView extends BorderPane {
         grid.setPadding(new Insets(15));
 
         TextField toField = new TextField(to != null ? to : "");
-        toField.setPromptText("Recipient email (e.g. director@bourbonband.org)");
+        toField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.recipient_email_e_g_director_bourbonband", "Recipient email (e.g. director@bourbonband.org)"));
         TextField subjField = new TextField(subject != null ? subject : "");
-        subjField.setPromptText("Subject line");
+        subjField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.subject_line", "Subject line"));
         TextArea bodyArea = new TextArea(body != null ? body : "");
-        bodyArea.setPromptText("Message body...");
+        bodyArea.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.message_body", "Message body..."));
         bodyArea.setPrefRowCount(8);
 
-        grid.add(new Label("To:"), 0, 0);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.to", "To:")), 0, 0);
         grid.add(toField, 1, 0);
-        grid.add(new Label("Subject:"), 0, 1);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.subject", "Subject:")), 0, 1);
         grid.add(subjField, 1, 1);
-        grid.add(new Label("Body:"), 0, 2);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.body", "Body:")), 0, 2);
         grid.add(bodyArea, 1, 2);
 
         dialog.getDialogPane().setContent(grid);
@@ -1960,9 +1996,9 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void handleAiDraftResponse(EmailItem email) {
         Alert progress = new Alert(Alert.AlertType.INFORMATION);
-        progress.setTitle("AI Assistant Drafting Reply");
-        progress.setHeaderText("Personal Assistant is drafting a response...");
-        progress.setContentText("Analyzing email content, generating response, and storing in Gmail with 'Draft' label...");
+        progress.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.ai_assistant_drafting_reply", "AI Assistant Drafting Reply"));
+        progress.setHeaderText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.personal_assistant_is_drafting_a_response", "Personal Assistant is drafting a response..."));
+        progress.setContentText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.analyzing_email_content_generating_response_and", "Analyzing email content, generating response, and storing in Gmail with 'Draft' label..."));
         initDialogOwner(progress);
         progress.show();
 
@@ -1983,9 +2019,9 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void handleSendDraft(EmailItem email) {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Send Draft Email");
+        confirm.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.send_draft_email", "Send Draft Email"));
         confirm.setHeaderText("Send Draft to " + (email.to().isBlank() ? "recipient" : email.to()) + "?");
-        confirm.setContentText("This will immediately send the draft message from your Gmail account.");
+        confirm.setContentText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.this_will_immediately_send_the_draft", "This will immediately send the draft message from your Gmail account."));
         initDialogOwner(confirm);
 
         Optional<ButtonType> res = confirm.showAndWait();
@@ -2006,9 +2042,9 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void handleDeleteDraft(EmailItem email) {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Discard Draft");
-        confirm.setHeaderText("Discard Draft Email?");
-        confirm.setContentText("Are you sure you want to permanently delete this draft from Gmail?");
+        confirm.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.discard_draft", "Discard Draft"));
+        confirm.setHeaderText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.discard_draft_email", "Discard Draft Email?"));
+        confirm.setContentText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.are_you_sure_you_want_to", "Are you sure you want to permanently delete this draft from Gmail?"));
         initDialogOwner(confirm);
 
         Optional<ButtonType> res = confirm.showAndWait();
@@ -2027,7 +2063,7 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void showCreateTaskDialog() {
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Create Google Task");
+        dialog.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.create_google_task", "Create Google Task"));
         dialog.setHeaderText("Add a new task to " + (taskListComboBox.getValue() != null ? taskListComboBox.getValue().title() : "My Tasks"));
         initDialogOwner(dialog);
 
@@ -2040,14 +2076,14 @@ public class PersonalAssistantWindowView extends BorderPane {
         grid.setPadding(new Insets(15));
 
         TextField titleField = new TextField();
-        titleField.setPromptText("Task Title");
+        titleField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.task_title", "Task Title"));
         TextArea notesArea = new TextArea();
-        notesArea.setPromptText("Notes / details...");
+        notesArea.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.notes_details", "Notes / details..."));
         notesArea.setPrefRowCount(3);
 
-        grid.add(new Label("Title:"), 0, 0);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.title", "Title:")), 0, 0);
         grid.add(titleField, 1, 0);
-        grid.add(new Label("Notes:"), 0, 1);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.notes", "Notes:")), 0, 1);
         grid.add(notesArea, 1, 1);
 
         dialog.getDialogPane().setContent(grid);
@@ -2069,8 +2105,8 @@ public class PersonalAssistantWindowView extends BorderPane {
      */
     private void showEditTaskDialog(TaskItem task) {
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Edit Task");
-        dialog.setHeaderText("Edit Task");
+        dialog.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.edit_task", "Edit Task"));
+        dialog.setHeaderText(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.edit_task", "Edit Task"));
         initDialogOwner(dialog);
 
         ButtonType saveBtn = new ButtonType("Save Changes", ButtonBar.ButtonData.OK_DONE);
@@ -2085,9 +2121,9 @@ public class PersonalAssistantWindowView extends BorderPane {
         TextArea notesArea = new TextArea(task.notes());
         notesArea.setPrefRowCount(3);
 
-        grid.add(new Label("Title:"), 0, 0);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.title", "Title:")), 0, 0);
         grid.add(titleField, 1, 0);
-        grid.add(new Label("Notes:"), 0, 1);
+        grid.add(new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.ui.notes", "Notes:")), 0, 1);
         grid.add(notesArea, 1, 1);
 
         dialog.getDialogPane().setContent(grid);

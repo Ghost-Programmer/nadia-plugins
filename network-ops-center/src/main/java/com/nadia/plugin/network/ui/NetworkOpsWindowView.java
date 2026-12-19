@@ -10,6 +10,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -26,9 +27,9 @@ public class NetworkOpsWindowView extends BorderPane {
 
     private final NetworkScannerService scannerService;
     private final PassiveNetworkListenerService passiveListener;
-    private final Label networkStatusLabel = new Label("Detecting network...");
-    private final Button approveBtn = new Button("✅ Approve Current Network");
-    private final Button scanBtn = new Button("🔍 Scan LAN");
+    private final Label networkStatusLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.detecting_network", "Detecting network..."));
+    private final Button approveBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.approve_current_network", "✅ Approve Current Network"));
+    private final Button scanBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.scan_lan", "🔍 Scan LAN"));
     private final NetworkTopologyGraphView topologyView;
     private final VBox printerPanel = new VBox(8);
 
@@ -43,12 +44,12 @@ public class NetworkOpsWindowView extends BorderPane {
         setTop(buildToolbar());
 
         TabPane tabs = new TabPane();
-        Tab topoTab = new Tab("🗺️ LAN Topology", topologyView);
+        Tab topoTab = new Tab(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.lan_topology", "🗺️ LAN Topology"), topologyView);
         topoTab.setClosable(false);
 
         ScrollPane printerScroll = new ScrollPane(printerPanel);
         printerScroll.setFitToWidth(true);
-        Tab printerTab = new Tab("🖨️ 2D Network Printers", printerScroll);
+        Tab printerTab = new Tab(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.2d_network_printers", "🖨️ 2D Network Printers"), printerScroll);
         printerTab.setClosable(false);
 
         tabs.getTabs().addAll(topoTab, printerTab);
@@ -62,12 +63,13 @@ public class NetworkOpsWindowView extends BorderPane {
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(0, 0, 10, 0));
 
-        Label title = new Label("🌐 Network Operations Center");
+        Label title = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.network_operations_center", "🌐 Network Operations Center"));
         title.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        approveBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.approve_the_current_network_for_trusted", "Approve the current network for trusted LAN discovery and device control")));
         approveBtn.setOnAction(e -> Thread.ofVirtual().start(() -> {
             NetworkScannerService.CurrentNetwork cur = scannerService.detectCurrentNetwork();
             if (cur != null && cur.isConnected()) {
@@ -77,6 +79,7 @@ public class NetworkOpsWindowView extends BorderPane {
             refreshCurrentNetwork();
         }));
 
+        scanBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.scan_the_local_network_for_connected", "Scan the local network for connected devices and update topology")));
         scanBtn.setOnAction(e -> {
             scanBtn.setDisable(true);
             scanBtn.setText("Scanning...");

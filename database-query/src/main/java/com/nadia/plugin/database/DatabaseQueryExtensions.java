@@ -14,6 +14,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.pf4j.Extension;
@@ -81,6 +82,7 @@ public class DatabaseQueryExtensions implements NadiaUiExtension, NadiaDiagnosti
         Label statusLabel = new Label();
 
         Button saveBtn = new Button(tr(context, "plugin.db.save_btn", "Save Profile"));
+        saveBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.database.tooltip.save_this_external_database_connection_profile", "Save this external database connection profile")));
         saveBtn.setOnAction(e -> {
             try {
                 svc.saveConnection(new DatabaseConnectionService.DatabaseConnection(
@@ -96,6 +98,7 @@ public class DatabaseQueryExtensions implements NadiaUiExtension, NadiaDiagnosti
         });
 
         Button deleteBtn = new Button(tr(context, "plugin.db.delete_btn", "Delete Selected"));
+        deleteBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.database.tooltip.delete_the_selected_database_connection_profile", "Delete the selected database connection profile")));
         deleteBtn.setOnAction(e -> {
             String sel = listView.getSelectionModel().getSelectedItem();
             if (sel != null && sel.contains(" (")) {

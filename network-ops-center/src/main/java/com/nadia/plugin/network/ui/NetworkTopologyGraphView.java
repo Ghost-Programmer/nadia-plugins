@@ -60,7 +60,7 @@ public class NetworkTopologyGraphView extends VBox {
     private final Pane nodesLayer = new Pane();
 
     /** Toolbar badge displaying the total number of rendered topology nodes. */
-    private final Label nodeCountLabel = new Label("0 Nodes");
+    private final Label nodeCountLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.0_nodes", "0 Nodes"));
 
     /** Selector allowing the user to switch between {@link LayoutMode} options. */
     private final ComboBox<String> layoutChoice = new ComboBox<>();
@@ -72,22 +72,22 @@ public class NetworkTopologyGraphView extends VBox {
     private final VBox inspectorCard = new VBox(6);
 
     /** Inspector label displaying the selected node's card title. */
-    private final Label inspectTitle = new Label("Node Inspection");
+    private final Label inspectTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.node_inspection", "Node Inspection"));
 
     /** Inspector label displaying the selected node's IP address. */
-    private final Label inspectIp = new Label("IP: --");
+    private final Label inspectIp = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.ip", "IP: --"));
 
     /** Inspector label displaying the selected node's resolved hostname. */
-    private final Label inspectName = new Label("Hostname: --");
+    private final Label inspectName = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.hostname", "Hostname: --"));
 
     /** Inspector label displaying the selected node's MAC address. */
-    private final Label inspectMac = new Label("MAC: --");
+    private final Label inspectMac = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.mac", "MAC: --"));
 
     /** Inspector label displaying the selected node's hardware vendor. */
-    private final Label inspectVendor = new Label("Vendor: --");
+    private final Label inspectVendor = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.vendor", "Vendor: --"));
 
     /** Inspector label displaying the selected node's device classification. */
-    private final Label inspectType = new Label("Type: --");
+    private final Label inspectType = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.type", "Type: --"));
 
     /** Current zoom scale factor applied uniformly to {@link #contentGroup} (clamped to {@code [0.3, 3.0]}). */
     private double scale = 1.0;
@@ -180,7 +180,7 @@ public class NetworkTopologyGraphView extends VBox {
         toolbar.setPadding(new Insets(4, 8, 4, 8));
         toolbar.getStyleClass().add("network-graph-toolbar");
 
-        Label title = new Label("🕸️ Network Topology Map");
+        Label title = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.network_topology_map", "🕸️ Network Topology Map"));
         title.setStyle("-fx-font-weight: bold; -fx-text-fill: -title-color; -fx-font-size: 13px;");
 
         nodeCountLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted; -fx-font-weight: bold;");
@@ -197,24 +197,24 @@ public class NetworkTopologyGraphView extends VBox {
             applyLayout();
         });
 
-        searchField.setPromptText("🔍 Filter Node...");
+        searchField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.filter_node", "🔍 Filter Node..."));
         searchField.setPrefWidth(160);
         searchField.getStyleClass().add("settings-input");
         searchField.setStyle("-fx-font-size: 11px;");
         searchField.textProperty().addListener((obs, oldV, newV) -> filterNodes(newV));
 
         Button zoomInBtn = new Button("➕");
-        zoomInBtn.setTooltip(new Tooltip("Zoom In"));
+        zoomInBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.zoom_in", "Zoom In")));
         zoomInBtn.getStyleClass().add("settings-btn");
         zoomInBtn.setOnAction(e -> applyZoom(1.15, graphCanvas.getWidth() / 2, graphCanvas.getHeight() / 2));
 
         Button zoomOutBtn = new Button("➖");
-        zoomOutBtn.setTooltip(new Tooltip("Zoom Out"));
+        zoomOutBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.zoom_out", "Zoom Out")));
         zoomOutBtn.getStyleClass().add("settings-btn");
         zoomOutBtn.setOnAction(e -> applyZoom(0.85, graphCanvas.getWidth() / 2, graphCanvas.getHeight() / 2));
 
-        Button resetBtn = new Button("🔄 Reset");
-        resetBtn.setTooltip(new Tooltip("Reset Pan and Zoom"));
+        Button resetBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.reset", "🔄 Reset"));
+        resetBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.reset_pan_and_zoom", "Reset Pan and Zoom")));
         resetBtn.getStyleClass().add("settings-btn");
         resetBtn.setOnAction(e -> resetView());
 
@@ -244,6 +244,7 @@ public class NetworkTopologyGraphView extends VBox {
         HBox closeBox = new HBox();
         closeBox.setAlignment(Pos.CENTER_RIGHT);
         Button closeBtn = new Button("✕");
+        closeBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.tooltip.close_node_inspector", "Close node inspector")));
         closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: -text-muted; -fx-cursor: hand; -fx-font-size: 10px;");
         closeBtn.setOnAction(e -> inspectorCard.setVisible(false));
         closeBox.getChildren().add(closeBtn);

@@ -70,40 +70,40 @@ public class CameraWindowView extends VBox {
     private final ComboBox<CameraDevice> cameraSelector = new ComboBox<>(cameraList);
 
     /** Button toggling connection/disconnection for the currently selected camera. */
-    private final Button connectToggleBtn = new Button("▶ Connect");
+    private final Button connectToggleBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.connect", "▶ Connect"));
     /** Shutter button capturing a still photo snapshot from the active camera. */
-    private final Button photoBtn = new Button("📸 Photo");
+    private final Button photoBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.photo", "📸 Photo"));
     /** Toggle button starting or stopping video recording on the active camera. */
-    private final Button recordBtn = new Button("⏺ Record");
+    private final Button recordBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.record", "⏺ Record"));
     /** Button opening the modal dialog to manually register a remote RTSP/HTTP/ONVIF camera. */
-    private final Button addRemoteBtn = new Button("+ Add IP");
+    private final Button addRemoteBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.add_ip", "+ Add IP"));
     /** Button triggering asynchronous camera discovery across local and network sources. */
-    private final Button scanBtn = new Button("🔄 Rescan");
+    private final Button scanBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.rescan", "🔄 Rescan"));
     /** Button toggling visibility of the optics and image-adjustment drawer. */
-    private final Button controlsToggleBtn = new Button("⚙ Controls");
+    private final Button controlsToggleBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.controls", "⚙ Controls"));
     /** Contextual button toggling the chamber light on Bambu 3D printer cameras. */
-    private final Button bambuLightBtn = new Button("💡 Light");
+    private final Button bambuLightBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.light", "💡 Light"));
     /** Tracks the locally toggled Bambu chamber light state for button labeling. */
     private boolean bambuLightOn = true;
     /** Optional service providing EMEET Pixy AI person tracking, PTZ gimbal, and audio controls. */
     private final EmeetPixyService emeetPixyService;
     /** Contextual button toggling the EMEET Pixy AI &amp; PTZ drawer when a Pixy camera is selected. */
-    private final Button pixyToggleBtn = new Button("🎯 Pixy PTZ");
+    private final Button pixyToggleBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.pixy_ptz", "🎯 Pixy PTZ"));
     /** Overlay drawer housing EMEET Pixy occupancy, tracking mode, D-pad PTZ, and audio controls. */
     private final VBox pixyDrawer = new VBox(8);
     /** Badge displaying the current room occupancy count reported by EMEET Pixy detection. */
-    private final Label occupancyBadge = new Label("👥 Occupancy: 0");
+    private final Label occupancyBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.occupancy_0", "👥 Occupancy: 0"));
     /** Selector for the EMEET Pixy AI subject-tracking mode. */
     private final ComboBox<EmeetPixyTrackingMode> trackingModeSelector = new ComboBox<>(FXCollections.observableArrayList(EmeetPixyTrackingMode.values()));
     /** Selector for the EMEET Pixy microphone noise-cancellation profile. */
     private final ComboBox<EmeetPixyAudioMode> audioModeSelector = new ComboBox<>(FXCollections.observableArrayList(EmeetPixyAudioMode.values()));
     /** Checkbox enabling/disabling person-tracking bounding-box HUD overlays on the video feed. */
-    private final CheckBox personTrackingHudCheckBox = new CheckBox("Person HUD");
+    private final CheckBox personTrackingHudCheckBox = new CheckBox(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.person_hud", "Person HUD"));
 
     /** Circular LED indicator colored by the selected camera's connection/recording state. */
     private final Label statusLedLabel = new Label("●");
     /** Status text readout accompanying {@link #statusLedLabel}. */
-    private final Label statusTextLabel = new Label("Disconnected");
+    private final Label statusTextLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.disconnected", "Disconnected"));
     /** Elapsed recording duration badge updated periodically while recording. */
     private final Label recordingTimerLabel = new Label("");
 
@@ -123,9 +123,9 @@ public class CameraWindowView extends VBox {
     /** Slider adjusting center-crop digital zoom factor in the range {@code [1.0, 4.0]}. */
     private final Slider zoomSlider = new Slider(1.0, 4.0, 1.0);
     /** Checkbox toggling horizontal mirror flip on the rendered video stream. */
-    private final CheckBox mirrorCheckBox = new CheckBox("Mirror / Flip Horizontal");
+    private final CheckBox mirrorCheckBox = new CheckBox(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.mirror_flip_horizontal", "Mirror / Flip Horizontal"));
     /** Checkbox toggling a 3x3 rule-of-thirds composition grid over the video frame. */
-    private final CheckBox gridCheckBox = new CheckBox("Show 3x3 Composition Grid");
+    private final CheckBox gridCheckBox = new CheckBox(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.show_3x3_composition_grid", "Show 3x3 Composition Grid"));
 
     /** Horizontal thumbnail strip displaying recent photo captures. */
     private final HBox galleryStrip = new HBox(8);
@@ -361,29 +361,37 @@ public class CameraWindowView extends VBox {
 
         // Buttons
         styleButton(connectToggleBtn, "#2563eb", "#1d4ed8");
+        connectToggleBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.connect_or_disconnect_the_selected_camera", "Connect or disconnect the selected camera")));
         connectToggleBtn.setOnAction(e -> handleToggleConnect());
 
         styleButton(photoBtn, "#059669", "#047857");
+        photoBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.capture_a_photo_snapshot_from_the", "Capture a photo snapshot from the active camera")));
         photoBtn.setOnAction(e -> handleTakePhoto());
 
         styleButton(recordBtn, "#dc2626", "#b91c1c");
+        recordBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.start_or_stop_video_recording_on", "Start or stop video recording on the active camera")));
         recordBtn.setOnAction(e -> handleToggleRecord());
 
         styleButton(addRemoteBtn, "#475569", "#334155");
+        addRemoteBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.register_a_remote_rtsp_mjpeg_http", "Register a remote RTSP, MJPEG, HTTP, or ONVIF IP camera")));
         addRemoteBtn.setOnAction(e -> showAddRemoteCameraDialog());
 
         styleButton(scanBtn, "#475569", "#334155");
+        scanBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.rescan_for_local_and_network_cameras", "Rescan for local and network cameras")));
         scanBtn.setOnAction(e -> handleRescan());
 
         styleButton(pixyToggleBtn, "#7c3aed", "#6d28d9");
+        pixyToggleBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.show_or_hide_emeet_pixy_ai", "Show or hide EMEET Pixy AI tracking and PTZ controls")));
         pixyToggleBtn.setOnAction(e -> pixyDrawer.setVisible(!pixyDrawer.isVisible()));
 
         styleButton(bambuLightBtn, "#ca8a04", "#a16207");
         bambuLightBtn.setVisible(false);
         bambuLightBtn.setManaged(false);
+        bambuLightBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.toggle_the_bambu_3d_printer_chamber", "Toggle the Bambu 3D printer chamber light")));
         bambuLightBtn.setOnAction(e -> handleToggleBambuChamberLight());
 
         styleButton(controlsToggleBtn, "#334155", "#1e293b");
+        controlsToggleBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.show_or_hide_video_and_optics", "Show or hide video and optics adjustment controls")));
         controlsToggleBtn.setOnAction(e -> controlsDrawer.setVisible(!controlsDrawer.isVisible()));
 
         // Status Indicators
@@ -468,20 +476,20 @@ public class CameraWindowView extends VBox {
         StackPane.setAlignment(controlsDrawer, Pos.TOP_RIGHT);
         StackPane.setMargin(controlsDrawer, new Insets(15, 12, 12, 12));
 
-        Label drawerTitle = new Label("🎛 Video & Optics Controls");
+        Label drawerTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.video_optics_controls", "🎛 Video & Optics Controls"));
         drawerTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: #f8fafc; -fx-font-size: 12px;");
 
-        Label brightLabel = new Label("Brightness:");
+        Label brightLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.brightness", "Brightness:"));
         brightLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
         brightnessSlider.setShowTickMarks(false);
         brightnessSlider.valueProperty().addListener((obs, o, n) -> renderVideoFrame());
 
-        Label contrastLabel = new Label("Contrast:");
+        Label contrastLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.contrast", "Contrast:"));
         contrastLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
         contrastSlider.setShowTickMarks(false);
         contrastSlider.valueProperty().addListener((obs, o, n) -> renderVideoFrame());
 
-        Label zoomLabel = new Label("Digital Zoom (1x - 4x):");
+        Label zoomLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.digital_zoom_1x_4x", "Digital Zoom (1x - 4x):"));
         zoomLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
         zoomSlider.setShowTickMarks(false);
         zoomSlider.valueProperty().addListener((obs, o, n) -> renderVideoFrame());
@@ -492,7 +500,8 @@ public class CameraWindowView extends VBox {
         gridCheckBox.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 11px;");
         gridCheckBox.selectedProperty().addListener((obs, o, n) -> renderVideoFrame());
 
-        Button resetControlsBtn = new Button("Reset Optics");
+        Button resetControlsBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.reset_optics", "Reset Optics"));
+        resetControlsBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.reset_brightness_contrast_zoom_mirror_and", "Reset brightness, contrast, zoom, mirror, and grid to defaults")));
         styleButton(resetControlsBtn, "#334155", "#1e293b");
         resetControlsBtn.setMaxWidth(Double.MAX_VALUE);
         resetControlsBtn.setOnAction(e -> {
@@ -526,13 +535,13 @@ public class CameraWindowView extends VBox {
         StackPane.setAlignment(pixyDrawer, Pos.TOP_LEFT);
         StackPane.setMargin(pixyDrawer, new Insets(15, 12, 12, 12));
 
-        Label drawerTitle = new Label("🤖 EMEET Pixy AI & PTZ Controls");
+        Label drawerTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.emeet_pixy_ai_ptz_controls", "🤖 EMEET Pixy AI & PTZ Controls"));
         drawerTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: #f8fafc; -fx-font-size: 13px;");
 
         // Occupancy & Tracking Mode
         occupancyBadge.setStyle("-fx-background-color: #064e3b; -fx-text-fill: #34d399; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 4 8; -fx-background-radius: 6;");
 
-        Label trackModeLabel = new Label("Tracking Mode:");
+        Label trackModeLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.tracking_mode", "Tracking Mode:"));
         trackModeLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
         trackingModeSelector.setValue(EmeetPixyTrackingMode.OFF);
         trackingModeSelector.setStyle("-fx-background-color: #1e293b; -fx-text-fill: white; -fx-background-radius: 6;");
@@ -560,7 +569,7 @@ public class CameraWindowView extends VBox {
         personTrackingHudCheckBox.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 11px;");
 
         // PTZ D-Pad
-        Label ptzLabel = new Label("Motorized Gimbal Pan/Tilt:");
+        Label ptzLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.motorized_gimbal_pan_tilt", "Motorized Gimbal Pan/Tilt:"));
         ptzLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
 
         GridPane dpad = new GridPane();
@@ -586,10 +595,15 @@ public class CameraWindowView extends VBox {
         rightBtn.setPrefWidth(44);
         centerBtn.setPrefWidth(44);
 
+        upBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.tilt_camera_up", "Tilt camera up")));
         upBtn.setOnAction(e -> { if (emeetPixyService != null) emeetPixyService.stepTilt(10.0); });
+        downBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.tilt_camera_down", "Tilt camera down")));
         downBtn.setOnAction(e -> { if (emeetPixyService != null) emeetPixyService.stepTilt(-10.0); });
+        leftBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.pan_camera_left", "Pan camera left")));
         leftBtn.setOnAction(e -> { if (emeetPixyService != null) emeetPixyService.stepPan(-10.0); });
+        rightBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.pan_camera_right", "Pan camera right")));
         rightBtn.setOnAction(e -> { if (emeetPixyService != null) emeetPixyService.stepPan(10.0); });
+        centerBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.center_camera_gimbal", "Center camera gimbal")));
         centerBtn.setOnAction(e -> { if (emeetPixyService != null) emeetPixyService.centerCamera(); });
 
         dpad.add(upBtn, 1, 0);
@@ -599,7 +613,7 @@ public class CameraWindowView extends VBox {
         dpad.add(downBtn, 1, 2);
 
         // Audio Mode
-        Label audioLabel = new Label("Mic Noise Profile:");
+        Label audioLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.mic_noise_profile", "Mic Noise Profile:"));
         audioLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
         audioModeSelector.setValue(EmeetPixyAudioMode.NOISE_CANCELLATION);
         audioModeSelector.setStyle("-fx-background-color: #1e293b; -fx-text-fill: white; -fx-background-radius: 6;");
@@ -1320,12 +1334,12 @@ public class CameraWindowView extends VBox {
                         iv.setStyle("-fx-background-radius: 4; -fx-cursor: hand; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.5), 4, 0, 0, 0);");
 
                         ContextMenu cm = new ContextMenu();
-                        MenuItem openItem = new MenuItem("🖼 Open Image");
+                        MenuItem openItem = new MenuItem(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.open_image", "🖼 Open Image"));
                         openItem.setOnAction(e -> {
                             try { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(f); } catch (Exception ignored) {}
                         });
 
-                        MenuItem copyItem = new MenuItem("📋 Copy to Clipboard");
+                        MenuItem copyItem = new MenuItem(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.copy_to_clipboard", "📋 Copy to Clipboard"));
                         copyItem.setOnAction(e -> {
                             ClipboardContent cc = new ClipboardContent();
                             cc.putImage(new Image(f.toURI().toString()));
@@ -1344,7 +1358,7 @@ public class CameraWindowView extends VBox {
             }
 
             if (galleryStrip.getChildren().isEmpty()) {
-                Label emptyLabel = new Label("📸 Recent Photo & Video Captures will appear here");
+                Label emptyLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.recent_photo_video_captures_will_appear", "📸 Recent Photo & Video Captures will appear here"));
                 emptyLabel.setStyle("-fx-text-fill: #64748b; -fx-font-size: 11px;");
                 galleryStrip.getChildren().add(emptyLabel);
             }
@@ -1358,24 +1372,24 @@ public class CameraWindowView extends VBox {
     private void showAddRemoteCameraDialog() {
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
-        dialog.setTitle("Add Remote / IP Camera");
+        dialog.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.add_remote_ip_camera", "Add Remote / IP Camera"));
         
 
         VBox root = new VBox(12);
         root.setPadding(new Insets(20));
         root.setStyle("-fx-background-color: #0f172a;");
 
-        Label heading = new Label("🌐 Register Remote IP Camera");
+        Label heading = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.register_remote_ip_camera", "🌐 Register Remote IP Camera"));
         heading.setStyle("-fx-text-fill: #38bdf8; -fx-font-size: 16px; -fx-font-weight: bold;");
 
         TextField nameField = new TextField();
-        nameField.setPromptText("Camera Display Name (e.g. Front Gate Tapo)");
+        nameField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.camera_display_name_e_g_front", "Camera Display Name (e.g. Front Gate Tapo)"));
 
         TextField hostField = new TextField();
-        hostField.setPromptText("IP Address or Hostname (e.g. 192.168.1.105 or cam.mywan.org)");
+        hostField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.ip_address_or_hostname_e_g", "IP Address or Hostname (e.g. 192.168.1.105 or cam.mywan.org)"));
 
         TextField portField = new TextField("554");
-        portField.setPromptText("Port (554 for RTSP, 8080 for MJPEG/HTTP)");
+        portField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.port_554_for_rtsp_8080_for", "Port (554 for RTSP, 8080 for MJPEG/HTTP)"));
 
         ComboBox<CameraType> protoCombo = new ComboBox<>(FXCollections.observableArrayList(
                 CameraType.IP_CAMERA_RTSP,
@@ -1386,13 +1400,13 @@ public class CameraWindowView extends VBox {
         protoCombo.getSelectionModel().select(CameraType.IP_CAMERA_RTSP);
 
         TextField pathField = new TextField("/live");
-        pathField.setPromptText("Stream Path (e.g. /live, /video.mjpg, /shot.jpg)");
+        pathField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.stream_path_e_g_live_video", "Stream Path (e.g. /live, /video.mjpg, /shot.jpg)"));
 
         TextField userField = new TextField();
-        userField.setPromptText("Username (optional)");
+        userField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.username_optional", "Username (optional)"));
 
         PasswordField passField = new PasswordField();
-        passField.setPromptText("Password (optional)");
+        passField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.password_optional", "Password (optional)"));
 
         String fieldStyle = "-fx-background-color: #1e293b; -fx-text-fill: #f8fafc; -fx-padding: 8; -fx-background-radius: 6;";
         nameField.setStyle(fieldStyle);
@@ -1406,11 +1420,13 @@ public class CameraWindowView extends VBox {
         HBox btnBox = new HBox(10);
         btnBox.setAlignment(Pos.CENTER_RIGHT);
 
-        Button cancelBtn = new Button("Cancel");
+        Button cancelBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.cancel", "Cancel"));
+        cancelBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.cancel_and_close_this_dialog", "Cancel and close this dialog")));
         styleButton(cancelBtn, "#475569", "#334155");
         cancelBtn.setOnAction(e -> dialog.close());
 
-        Button addBtn = new Button("Add & Connect");
+        Button addBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.add_connect", "Add & Connect"));
+        addBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.tooltip.register_and_connect_to_this_remote", "Register and connect to this remote IP camera")));
         styleButton(addBtn, "#2563eb", "#1d4ed8");
         addBtn.setOnAction(e -> {
             String name = nameField.getText();
@@ -1439,12 +1455,12 @@ public class CameraWindowView extends VBox {
 
         root.getChildren().addAll(
                 heading,
-                new Label("Camera Name:") {{ setStyle("-fx-text-fill: #94a3b8;"); }}, nameField,
-                new Label("Host / IP Address:") {{ setStyle("-fx-text-fill: #94a3b8;"); }}, hostField,
-                new Label("Port & Protocol:") {{ setStyle("-fx-text-fill: #94a3b8;"); }},
+                new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.camera_name", "Camera Name:")) {{ setStyle("-fx-text-fill: #94a3b8;"); }}, nameField,
+                new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.host_ip_address", "Host / IP Address:")) {{ setStyle("-fx-text-fill: #94a3b8;"); }}, hostField,
+                new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.port_protocol", "Port & Protocol:")) {{ setStyle("-fx-text-fill: #94a3b8;"); }},
                 new HBox(8, portField, protoCombo),
-                new Label("Stream Path:") {{ setStyle("-fx-text-fill: #94a3b8;"); }}, pathField,
-                new Label("Credentials (Optional):") {{ setStyle("-fx-text-fill: #94a3b8;"); }},
+                new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.stream_path", "Stream Path:")) {{ setStyle("-fx-text-fill: #94a3b8;"); }}, pathField,
+                new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.credentials_optional", "Credentials (Optional):")) {{ setStyle("-fx-text-fill: #94a3b8;"); }},
                 new HBox(8, userField, passField),
                 btnBox
         );

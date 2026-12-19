@@ -44,17 +44,17 @@ public class BambuPrinterPanel extends VBox {
     private final String serial;
 
     /** Pill badge showing the printer's normalized operational state. */
-    private final Label stateBadge = new Label("Idle");
+    private final Label stateBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.idle", "Idle"));
     /** Label showing the currently loaded or printing G-code filename. */
-    private final Label fileLabel = new Label("📄 standard_model.gcode");
+    private final Label fileLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.standard_model_gcode", "📄 standard_model.gcode"));
     /** Progress bar reflecting print completion from {@code 0.0} to {@code 1.0}. */
     private final ProgressBar progressBar = new ProgressBar(0);
     /** Percentage text readout accompanying {@link #progressBar}. */
     private final Label progressText = new Label("0.0%");
     /** Compact layer counter readout ({@code L: current/total}). */
-    private final Label layerLabel = new Label("Layer: 0/0");
+    private final Label layerLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.layer_0_0", "Layer: 0/0"));
     /** Estimated time remaining or completion status label. */
-    private final Label etaText = new Label("ETA: --");
+    private final Label etaText = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.eta", "ETA: --"));
 
     /** Collapsible alert banner displayed when active HMS hardware errors exist. */
     private final VBox hmsAlertCard = new VBox(3);
@@ -63,42 +63,42 @@ public class BambuPrinterPanel extends VBox {
     /** Wrapped human-readable description of the active HMS error. */
     private final Label hmsDescLabel = new Label();
     /** Badge indicating whether specialist AI diagnosis is pending or available to view. */
-    private final Label hmsStaffBadge = new Label("🤖 Dispatched to 3D Printer Specialist");
+    private final Label hmsStaffBadge = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.dispatched_to_3d_printer_specialist", "🤖 Dispatched to 3D Printer Specialist"));
 
     /** Container card holding the AMS filament hub header and tray chips. */
     private final VBox amsCard = new VBox(4);
     /** Title label displaying AMS status and chamber humidity classification. */
-    private final Label amsTitle = new Label("🧵 AMS 4-Color Hub");
+    private final Label amsTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.ams_4_color_hub", "🧵 AMS 4-Color Hub"));
     /** Horizontal row of filament tray chips populated dynamically from telemetry. */
     private final HBox amsTraysBox = new HBox(4);
 
     /** Current and target nozzle temperature readout ({@code actual / target}). */
-    private final Label nozzleTempLabel = new Label("0°C / 0°C");
+    private final Label nozzleTempLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.0_c_0_c", "0°C / 0°C"));
     /** Current and target heated bed temperature readout ({@code actual / target}). */
-    private final Label bedTempLabel = new Label("0°C / 0°C");
+    private final Label bedTempLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.0_c_0_c", "0°C / 0°C"));
     /** Current enclosure chamber temperature readout. */
     private final Label chamberTempLabel = new Label("0°C");
     /** Active print speed profile label (e.g., Silent, Standard, Sport, Ludicrous). */
-    private final Label speedModeLabel = new Label("Standard");
+    private final Label speedModeLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.standard", "Standard"));
     /** Formatted part, auxiliary, and chamber fan speed percentages. */
-    private final Label fansLabel = new Label("P: 0% | A: 0% | C: 0%");
+    private final Label fansLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.p_0_a_0_c_0", "P: 0% | A: 0% | C: 0%"));
     /** Formatted elapsed or total print duration readout. */
     private final Label totalTimeLabel = new Label("0m");
 
     /** Action button to initiate a print job on the printer. */
-    private final Button startBtn = new Button("▶ Start");
+    private final Button startBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.start", "▶ Start"));
     /** Action button to pause an actively printing job. */
-    private final Button pauseBtn = new Button("⏸ Pause");
+    private final Button pauseBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.pause", "⏸ Pause"));
     /** Action button to resume a paused print job. */
-    private final Button resumeBtn = new Button("⏯ Resume");
+    private final Button resumeBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.resume", "⏯ Resume"));
     /** Action button to abort and stop the active print job after confirmation. */
-    private final Button stopBtn = new Button("⏹ Stop");
+    private final Button stopBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.stop", "⏹ Stop"));
     /** Manual telemetry refresh button that bypasses offline backoff. */
     private final Button refreshBtn = new Button("🔄");
     /** Button that opens or focuses the dockable live TLS camera viewport. */
-    private final Button videoBtn = new Button("📹 Live Camera Stream");
+    private final Button videoBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.live_camera_stream", "📹 Live Camera Stream"));
     /** Button that marks this printer as ignored in fleet monitoring. */
-    private final Button ignoreBtn = new Button("🚫 Ignore");
+    private final Button ignoreBtn = new Button(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.ignore", "🚫 Ignore"));
 
     /** Background virtual thread executing the 10-second telemetry polling loop. */
     private Thread pollingThread;
@@ -160,7 +160,7 @@ public class BambuPrinterPanel extends VBox {
         HBox.setHgrow(headerSpacer, Priority.ALWAYS);
 
         ignoreBtn.getStyleClass().addAll("bambu-action-btn", "btn-ignore");
-        ignoreBtn.setTooltip(new Tooltip("Ignore printer (hides from network screen and fleet monitoring)"));
+        ignoreBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.ignore_printer_hides_from_network_screen", "Ignore printer (hides from network screen and fleet monitoring)")));
         ignoreBtn.setStyle("-fx-font-size: 10px; -fx-padding: 2 6; -fx-cursor: hand; -fx-background-color: rgba(239, 68, 68, 0.2); -fx-text-fill: #ef4444; -fx-border-color: #ef4444; -fx-border-radius: 4; -fx-background-radius: 4;");
 
         topRow.getChildren().addAll(modelLabel, headerSpacer, ignoreBtn);
@@ -203,7 +203,7 @@ public class BambuPrinterPanel extends VBox {
 
         HBox stateHeader = new HBox(6);
         stateHeader.setAlignment(Pos.CENTER_LEFT);
-        Label stateTitle = new Label("Status:");
+        Label stateTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.status", "Status:"));
         stateTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
         stateBadge.getStyleClass().add("bambu-state-badge");
@@ -213,7 +213,7 @@ public class BambuPrinterPanel extends VBox {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         refreshBtn.getStyleClass().add("bambu-btn-refresh");
-        refreshBtn.setTooltip(new Tooltip("Refresh telemetry"));
+        refreshBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.refresh_telemetry", "Refresh telemetry")));
         refreshBtn.setStyle("-fx-font-size: 10px; -fx-padding: 2 6; -fx-cursor: hand;");
 
         stateHeader.getChildren().addAll(stateTitle, stateBadge, spacer, refreshBtn);
@@ -262,27 +262,27 @@ public class BambuPrinterPanel extends VBox {
         col2.setHgrow(Priority.ALWAYS);
         telemGrid.getColumnConstraints().addAll(col1, col2);
 
-        Label nozzleTitle = new Label("🔥 Nozzle:");
+        Label nozzleTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.nozzle", "🔥 Nozzle:"));
         nozzleTitle.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
         nozzleTempLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
-        Label bedTitle = new Label("🛏️ Bed:");
+        Label bedTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.bed", "🛏️ Bed:"));
         bedTitle.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
         bedTempLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
-        Label chamberTitle = new Label("🌡️ Chamber:");
+        Label chamberTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.chamber", "🌡️ Chamber:"));
         chamberTitle.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
         chamberTempLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
-        Label speedTitle = new Label("⚡ Speed:");
+        Label speedTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.speed", "⚡ Speed:"));
         speedTitle.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
         speedModeLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
-        Label fansTitle = new Label("🌀 Fans:");
+        Label fansTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.fans", "🌀 Fans:"));
         fansTitle.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
         fansLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
-        Label durationTitle = new Label("⏱️ Duration:");
+        Label durationTitle = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.duration", "⏱️ Duration:"));
         durationTitle.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
         totalTimeLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
@@ -306,21 +306,25 @@ public class BambuPrinterPanel extends VBox {
         primaryButtons.setAlignment(Pos.CENTER);
 
         startBtn.getStyleClass().addAll("btn-primary", "bambu-action-btn", "btn-start");
+        startBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.start_a_new_3d_print_job", "Start a new 3D print job on this printer")));
         startBtn.setStyle("-fx-font-size: 11px; -fx-padding: 5 6; -fx-cursor: hand; -fx-background-color: #10b981; -fx-text-fill: white; -fx-font-weight: bold;");
         HBox.setHgrow(startBtn, Priority.ALWAYS);
         startBtn.setMaxWidth(Double.MAX_VALUE);
 
         pauseBtn.getStyleClass().addAll("bambu-action-btn", "btn-pause");
+        pauseBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.pause_the_active_3d_print_job", "Pause the active 3D print job")));
         pauseBtn.setStyle("-fx-font-size: 11px; -fx-padding: 5 6; -fx-cursor: hand; -fx-background-color: #f59e0b; -fx-text-fill: white; -fx-font-weight: bold;");
         HBox.setHgrow(pauseBtn, Priority.ALWAYS);
         pauseBtn.setMaxWidth(Double.MAX_VALUE);
 
         resumeBtn.getStyleClass().addAll("bambu-action-btn", "btn-resume");
+        resumeBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.resume_the_paused_3d_print_job", "Resume the paused 3D print job")));
         resumeBtn.setStyle("-fx-font-size: 11px; -fx-padding: 5 6; -fx-cursor: hand; -fx-background-color: #3b82f6; -fx-text-fill: white; -fx-font-weight: bold;");
         HBox.setHgrow(resumeBtn, Priority.ALWAYS);
         resumeBtn.setMaxWidth(Double.MAX_VALUE);
 
         stopBtn.getStyleClass().addAll("bambu-action-btn", "btn-stop");
+        stopBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.cancel_and_stop_the_active_3d", "Cancel and stop the active 3D print job")));
         stopBtn.setStyle("-fx-font-size: 11px; -fx-padding: 5 6; -fx-cursor: hand; -fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold;");
         HBox.setHgrow(stopBtn, Priority.ALWAYS);
         stopBtn.setMaxWidth(Double.MAX_VALUE);
@@ -331,7 +335,9 @@ public class BambuPrinterPanel extends VBox {
         videoBtn.getStyleClass().addAll("btn-secondary", "bambu-action-btn", "btn-camera-stream");
         videoBtn.setStyle("-fx-font-size: 11px; -fx-padding: 6 8; -fx-cursor: hand; -fx-background-color: #6366f1; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 4;");
         videoBtn.setMaxWidth(Double.MAX_VALUE);
-        videoBtn.setTooltip(new Tooltip("Open Live TLS Camera Stream Viewport (tls://" + ip + ":6000)"));
+        videoBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t(
+                "plugin.bambu.tooltip.open_tls_camera",
+                "Open Live TLS Camera Stream Viewport (tls://{0}:6000)", ip)));
 
         controlsBox.getChildren().addAll(primaryButtons, videoBtn);
 
@@ -359,7 +365,7 @@ public class BambuPrinterPanel extends VBox {
      */
     private void handleIgnorePrinter() {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Ignore Printer");
+        confirm.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.ignore_printer", "Ignore Printer"));
         confirm.setHeaderText("Ignore Bambu Printer (" + ip + ")?");
         confirm.setContentText("Are you sure you want to ignore this printer at IP " + ip + "?\n\nIt will no longer appear on the Network screen or in active fleet monitoring.\nYou can manage or unignore it at any time in Settings -> Bambu Printers.");
 
@@ -393,9 +399,9 @@ public class BambuPrinterPanel extends VBox {
      */
     private void handleStartJob() {
         TextInputDialog dialog = new TextInputDialog("gear_assembly.gcode");
-        dialog.setTitle("Start 3D Print Job");
+        dialog.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.start_3d_print_job", "Start 3D Print Job"));
         dialog.setHeaderText("Start Print on " + model + " (" + ip + ")");
-        dialog.setContentText("Enter G-code or model filename:");
+        dialog.setContentText(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.enter_g_code_or_model_filename", "Enter G-code or model filename:"));
 
         styleDialog(dialog.getDialogPane());
 
@@ -439,8 +445,8 @@ public class BambuPrinterPanel extends VBox {
      */
     private void handleStopJob() {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Confirm Stop Print Job");
-        alert.setHeaderText("Stop Active Print Job?");
+        alert.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.confirm_stop_print_job", "Confirm Stop Print Job"));
+        alert.setHeaderText(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.stop_active_print_job", "Stop Active Print Job?"));
         alert.setContentText("Are you sure you want to cancel and stop the active print on " + model + " (" + ip + ")?\n\nThis will immediately abort printing.");
 
         DialogPane dp = alert.getDialogPane();
@@ -672,7 +678,7 @@ public class BambuPrinterPanel extends VBox {
             }
         } else {
             // Default placeholder if no AMS connected
-            Label noAms = new Label("Single Spool External");
+            Label noAms = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.single_spool_external", "Single Spool External"));
             noAms.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
             amsTraysBox.getChildren().add(noAms);
         }
@@ -707,7 +713,7 @@ public class BambuPrinterPanel extends VBox {
                         String fullAnalysis = analysis.get().getAnalysisResponse();
                         hmsAlertCard.setOnMouseClicked(e -> {
                             Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                            alert.setTitle("3D Printer Hardware Diagnosis");
+                            alert.setTitle(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.ui.3d_printer_hardware_diagnosis", "3D Printer Hardware Diagnosis"));
                             alert.setHeaderText("Diagnostic Report for " + code + " on " + ip);
                             TextArea area = new TextArea(fullAnalysis);
                             area.setEditable(false);
@@ -716,7 +722,7 @@ public class BambuPrinterPanel extends VBox {
                             alert.getDialogPane().setContent(area);
                             alert.show();
                         });
-                        Tooltip.install(hmsAlertCard, new Tooltip("Click to view cached 3D printer specialist remediation steps"));
+                        Tooltip.install(hmsAlertCard, new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.bambu.tooltip.click_to_view_cached_3d_printer", "Click to view cached 3D printer specialist remediation steps")));
                     } else {
                         hmsStaffBadge.setText("🤖 Dispatched to 3D Printer Specialist");
                         hmsStaffBadge.setStyle("-fx-font-size: 9px; -fx-text-fill: #22c55e; -fx-font-weight: bold;");
