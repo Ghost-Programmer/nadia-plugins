@@ -131,6 +131,116 @@ public class MapTool implements NadiaToolExtension {
     }
 
     /**
+     * Places or updates a labeled, color-coded pin marker on the World Map with a rich clickable popup.
+     *
+     * @param title       concise pin title (required)
+     * @param latitude    latitude in decimal degrees
+     * @param longitude   longitude in decimal degrees
+     * @param description optional detailed description of the finding
+     * @param category    optional domain category (e.g. {@code "hazard"}, {@code "wildfire"}, {@code "earthquake"}, {@code "crisis"}, {@code "maritime"}, {@code "chokepoint"}, {@code "vessel"}, {@code "sanctions"})
+     * @param color       optional CSS color hex/name (defaults automatically by category)
+     * @param staffName   optional attributing staff persona name
+     * @param pinId       optional stable pin ID for deduplication or updating an existing pin
+     * @return JSON string confirming pin creation and returning its ID
+     */
+    @NadiaTool(
+            name = "addMapPin",
+            description = "Places or updates a labeled, color-coded pin marker on the World Map with a clickable popup showing title, description, category, coordinates, and attributing staff. Use to pin discovered hazards, disasters, maritime chokepoint disruptions, vessels, or sanctions findings."
+    )
+    public String addMapPin(
+            @NadiaToolParam(description = "Concise title for the pin (e.g. 'Strait of Hormuz Transit Advisory' or 'M6.2 Earthquake - Oaxaca')") String title,
+            @NadiaToolParam(description = "Latitude coordinate in decimal degrees (-90 to 90)") double latitude,
+            @NadiaToolParam(description = "Longitude coordinate in decimal degrees (-180 to 180)") double longitude,
+            @NadiaToolParam(description = "Detailed summary or findings shown when clicking the pin", required = false) String description,
+            @NadiaToolParam(description = "Category tag: hazard, crisis, wildfire, earthquake, outbreak, radiation, maritime, chokepoint, vessel, sanctions, trade, or general", required = false) String category,
+            @NadiaToolParam(description = "Optional hex or CSS color (defaults automatically by category)", required = false) String color,
+            @NadiaToolParam(description = "Optional attributing staff persona name (e.g. 'Crisis & Hazard Monitor' or 'Maritime & Trade Analyst')", required = false) String staffName,
+            @NadiaToolParam(description = "Optional unique pin ID to update/deduplicate an existing pin", required = false) String pinId) {
+        logger.info("[MapTool] addMapPin called: title='{}', lat={}, lon={}, category='{}', staff='{}'",
+                title, latitude, longitude, category, staffName);
+        if (title == null || title.isBlank()) {
+            return "{\"error\": \"Pin title is required.\"}";
+        }
+        if (latitude < -90.0 || latitude > 90.0 || longitude < -180.0 || longitude > 180.0) {
+            return "{\"error\": \"Coordinates out of range (latitude must be -90..90, longitude -180..180).\"}";
+        }
+        try {
+            MapService.MapPin pin = mapService.addPin(pinId, title.trim(), description, latitude, longitude, category, color, staffName);
+            openMapDockable();
+            return "{\"success\": true, \"id\": \"" + escapeJson(pin.id) + "\", \"title\": \"" + escapeJson(pin.title)
+                    + "\", \"category\": \"" + escapeJson(pin.category) + "\", \"color\": \"" + escapeJson(pin.color)
+                    + "\", \"latitude\": " + pin.latitude + ", \"longitude\": " + pin.longitude
+                    + ", \"message\": \"Pinned '" + escapeJson(pin.title) + "' on the World Map.\"}";
+        } catch (Exception e) {
+            logger.error("[MapTool] Error adding map pin", e);
+            return "{\"error\": \"Failed to add map pin: " + escapeJson(e.getMessage()) + "\"}";
+        }
+    }
+
+    /**
+     * Removes a specific pin marker from the World Map by its pin ID.
+     *
+     * @param pinId unique pin identifier returned by {@link #addMapPin}
+     * @return JSON string confirming removal
+     */
+    @NadiaTool(name = "removeMapPin", description = "Removes a specific pin marker from the World Map by its pin ID.")
+    public String removeMapPin(
+            @NadiaToolParam(description = "Unique pin ID to remove from the World Map") String pinId) {
+        logger.info("[MapTool] removeMapPin called for pinId='{}'", pinId);
+        if (pinId == null || pinId.isBlank()) {
+            return "{\"error\": \"pinId is required.\"}";
+        }
+        try {
+            boolean removed = mapService.removePin(pinId);
+            if (removed) {
+                return "{\"success\": true, \"message\": \"Removed map pin '" + escapeJson(pinId.trim()) + "'.\"}";
+            }
+            return "{\"success\": false, \"error\": \"No map pin found with ID '" + escapeJson(pinId.trim()) + "'.\"}";
+        } catch (Exception e) {
+            logger.error("[MapTool] Error removing map pin", e);
+            return "{\"error\": \"Failed to remove map pin: " + escapeJson(e.getMessage()) + "\"}";
+        }
+    }
+
+    /**
+     * Lists all pin markers currently placed on the World Map.
+     *
+     * @return JSON array of active pins with ID, title, description, coordinates, category, color, and staff attribution
+     */
+    @NadiaTool(name = "listMapPins", description = "Lists all labeled pin markers currently placed on the World Map.")
+    public String listMapPins() {
+        logger.info("[MapTool] listMapPins called");
+        try {
+            java.util.List<MapService.MapPin> allPins = mapService.getPins();
+            StringBuilder sb = new StringBuilder();
+            sb.append("{\"count\": ").append(allPins.size()).append(", \"pins\": [");
+            for (int i = 0; i < allPins.size(); i++) {
+                MapService.MapPin p = allPins.get(i);
+                if (i > 0) sb.append(", ");
+                sb.append("{\"id\": \"").append(escapeJson(p.id))
+                        .append("\", \"title\": \"").append(escapeJson(p.title))
+                        .append("\", \"description\": \"").append(escapeJson(p.description))
+                        .append("\", \"latitude\": ").append(p.latitude)
+                        .append(", \"longitude\": ").append(p.longitude)
+                        .append(", \"category\": \"").append(escapeJson(p.category))
+                        .append("\", \"color\": \"").append(escapeJson(p.color))
+                        .append("\", \"staffName\": \"").append(escapeJson(p.staffName))
+                        .append("\"}");
+            }
+            sb.append("]}");
+            return sb.toString();
+        } catch (Exception e) {
+            logger.error("[MapTool] Error listing map pins", e);
+            return "{\"error\": \"Failed to list map pins: " + escapeJson(e.getMessage()) + "\"}";
+        }
+    }
+
+    private static String escapeJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+    }
+
+    /**
      * Clears all plotted paths, objects, and marker flags from the World Map.
      *
      * @return JSON string indicating clear status

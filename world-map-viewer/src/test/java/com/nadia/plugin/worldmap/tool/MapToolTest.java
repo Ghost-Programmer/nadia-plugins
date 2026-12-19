@@ -59,6 +59,40 @@ public class MapToolTest {
     }
 
     @Test
+    public void testAddListAndRemoveMapPins() {
+        String hazardRes = mapTool.addMapPin(
+                "Wildfire Alert - Northern CA",
+                39.7596, -121.6219,
+                "Active thermal hotspot detected by NASA FIRMS",
+                "wildfire", null, "Crisis & Hazard Monitor", "haz-wf-1");
+        assertTrue(hazardRes.contains("\"success\": true"));
+        assertTrue(hazardRes.contains("\"id\": \"haz-wf-1\""));
+        assertTrue(hazardRes.contains("#ef4444"));
+
+        String maritimeRes = mapTool.addMapPin(
+                "Strait of Hormuz Advisory",
+                26.5667, 56.2500,
+                "Elevated transit disruption risk",
+                "chokepoint", null, "Maritime & Trade Analyst", "mar-hormuz");
+        assertTrue(maritimeRes.contains("\"success\": true"));
+        assertTrue(maritimeRes.contains("#0ea5e9"));
+
+        assertEquals(2, mapService.getPins().size());
+
+        String listRes = mapTool.listMapPins();
+        assertTrue(listRes.contains("\"count\": 2"));
+        assertTrue(listRes.contains("Crisis & Hazard Monitor"));
+        assertTrue(listRes.contains("Maritime & Trade Analyst"));
+
+        String removeRes = mapTool.removeMapPin("haz-wf-1");
+        assertTrue(removeRes.contains("\"success\": true"));
+        assertEquals(1, mapService.getPins().size());
+
+        mapTool.clearMap();
+        assertEquals(0, mapService.getPins().size());
+    }
+
+    @Test
     public void testSetMapSatelliteView() {
         assertFalse(mapService.isSatelliteView());
 

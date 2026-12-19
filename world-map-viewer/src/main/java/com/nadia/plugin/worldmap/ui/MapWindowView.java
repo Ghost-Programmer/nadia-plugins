@@ -1366,7 +1366,22 @@ public class MapWindowView extends BorderPane {
                     jsFlags.add(Map.of("lat", flag.latitude, "lon", flag.longitude, "color", flag.color));
                 }
 
-                String stateJson = objectMapper.writeValueAsString(Map.of("objects", jsObjects, "flags", jsFlags));
+                List<MapService.MapPin> mapPins = mapService.getPins();
+                List<Map<String, Object>> jsPins = new java.util.ArrayList<>(mapPins.size());
+                for (MapService.MapPin pin : mapPins) {
+                    Map<String, Object> pm = new java.util.LinkedHashMap<>();
+                    pm.put("id", pin.id);
+                    pm.put("title", pin.title);
+                    pm.put("description", pin.description);
+                    pm.put("lat", pin.latitude);
+                    pm.put("lon", pin.longitude);
+                    pm.put("category", pin.category);
+                    pm.put("color", pin.color);
+                    pm.put("staffName", pin.staffName);
+                    jsPins.add(pm);
+                }
+
+                String stateJson = objectMapper.writeValueAsString(Map.of("objects", jsObjects, "flags", jsFlags, "pins", jsPins));
                 webEngine.executeScript("syncMapState(" + stateJson + ");");
                 updateTrackingButtonsState();
             } catch (Exception e) {

@@ -184,8 +184,76 @@ public class MapService {
         }
     }
 
+    /**
+     * Labeled, color-coded pin marker plotted on the World Map with rich popup details
+     * (used by specialist staff such as Crisis &amp; Hazard Monitor and Maritime &amp; Trade Analyst).
+     */
+    public static class MapPin {
+        /** Unique pin identifier used for deduplication, updates, and removal. */
+        public final String id;
+        /** Concise headline shown in the marker tooltip and popup header. */
+        public final String title;
+        /** Detailed summary or situational notes displayed inside the clickable popup. */
+        public final String description;
+        /** Latitude in decimal degrees. */
+        public final double latitude;
+        /** Longitude in decimal degrees. */
+        public final double longitude;
+        /** Domain category (e.g., {@code "hazard"}, {@code "wildfire"}, {@code "maritime"}, {@code "chokepoint"}). */
+        public final String category;
+        /** CSS color hex code or named color for the pin marker. */
+        public final String color;
+        /** Optional attributing staff persona name (e.g., {@code "Crisis & Hazard Monitor"}). */
+        public final String staffName;
+        /** Epoch timestamp in milliseconds when the pin was created or updated. */
+        public final long timestamp;
+
+        /**
+         * Constructs a new {@code MapPin}.
+         *
+         * @param id          unique pin identifier
+         * @param title       headline label
+         * @param description detailed popup description
+         * @param latitude    latitude in decimal degrees
+         * @param longitude   longitude in decimal degrees
+         * @param category    domain category tag
+         * @param color       CSS color string
+         * @param staffName   attributing staff persona name
+         */
+        public MapPin(String id, String title, String description, double latitude, double longitude,
+                      String category, String color, String staffName) {
+            this.id = id;
+            this.title = title;
+            this.description = description != null ? description : "";
+            this.latitude = latitude;
+            this.longitude = longitude;
+            this.category = category != null && !category.isBlank() ? category.trim().toLowerCase() : "general";
+            this.color = (color != null && !color.isBlank()) ? color.trim() : defaultColorForCategory(this.category);
+            this.staffName = staffName != null ? staffName.trim() : "";
+            this.timestamp = System.currentTimeMillis();
+        }
+
+        /**
+         * Resolves a default high-contrast hex color based on the pin category.
+         *
+         * @param category normalized lowercase category
+         * @return hex color string
+         */
+        public static String defaultColorForCategory(String category) {
+            if (category == null) return "#6366f1";
+            return switch (category.toLowerCase()) {
+                case "hazard", "crisis", "disaster", "wildfire", "fire", "radiation", "outbreak", "emergency" -> "#ef4444";
+                case "earthquake", "seismic", "warning", "advisory", "alert" -> "#f59e0b";
+                case "maritime", "chokepoint", "shipping", "vessel", "port", "nautical" -> "#0ea5e9";
+                case "sanctions", "tariff", "trade", "compliance" -> "#8b5cf6";
+                default -> "#6366f1";
+            };
+        }
+    }
+
     private final Map<String, MapObject> objects = new LinkedHashMap<>();
     private final List<MapFlag> flags = new ArrayList<>();
+    private final Map<String, MapPin> pins = new LinkedHashMap<>();
     private Runnable onChangeCallback;
     private NadiaPluginContext pluginContext;
 
@@ -409,11 +477,62 @@ public class MapService {
     }
 
     /**
-     * Clears all plotted objects and flag markers from the map.
+     * Adds or updates a labeled pin marker on the World Map.
+     *
+     * @param id          optional unique pin identifier (generated automatically if {@code null} or blank)
+     * @param title       concise pin headline
+     * @param description detailed popup description
+     * @param latitude    latitude in decimal degrees
+     * @param longitude   longitude in decimal degrees
+     * @param category    domain category (e.g. {@code "hazard"}, {@code "maritime"}, {@code "chokepoint"})
+     * @param color       optional CSS color (defaults by category if blank)
+     * @param staffName   optional attributing staff persona name
+     * @return the stored {@link MapPin}
+     */
+    public synchronized MapPin addPin(String id, String title, String description, double latitude, double longitude,
+                                      String category, String color, String staffName) {
+        String resolvedId = (id != null && !id.isBlank())
+                ? id.trim()
+                : "pin-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        MapPin pin = new MapPin(resolvedId, title, description, latitude, longitude, category, color, staffName);
+        pins.put(resolvedId, pin);
+        notifyChange();
+        return pin;
+    }
+
+    /**
+     * Removes a single pin marker from the World Map by its unique identifier.
+     *
+     * @param id pin identifier
+     * @return {@code true} if a matching pin was found and removed
+     */
+    public synchronized boolean removePin(String id) {
+        if (id == null || id.isBlank()) {
+            return false;
+        }
+        boolean removed = pins.remove(id.trim()) != null;
+        if (removed) {
+            notifyChange();
+        }
+        return removed;
+    }
+
+    /**
+     * Returns a copy of all currently placed pin markers.
+     *
+     * @return list of {@link MapPin} entries
+     */
+    public synchronized List<MapPin> getPins() {
+        return new ArrayList<>(pins.values());
+    }
+
+    /**
+     * Clears all plotted objects, flag markers, and pins from the map.
      */
     public synchronized void clearMap() {
         objects.clear();
         flags.clear();
+        pins.clear();
         notifyChange();
     }
 
