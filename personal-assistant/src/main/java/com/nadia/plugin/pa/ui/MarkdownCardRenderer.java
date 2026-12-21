@@ -193,6 +193,7 @@ final class MarkdownCardRenderer {
         grid.setMaxWidth(Double.MAX_VALUE);
         grid.setStyle("-fx-border-color: -window-border; -fx-border-width: 1px; -fx-border-radius: 4px; -fx-background-radius: 4px;");
 
+        List<List<String>> rowTexts = new ArrayList<>();
         int rowIdx = 0;
         int maxCols = 0;
         for (org.commonmark.node.Node section = tableBlock.getFirstChild(); section != null; section = section.getNext()) {
@@ -204,13 +205,18 @@ final class MarkdownCardRenderer {
                 if (!(rowNode instanceof TableRow)) {
                     continue;
                 }
+                List<String> currentRowTexts = new ArrayList<>();
                 int colIdx = 0;
                 for (org.commonmark.node.Node cellNode = rowNode.getFirstChild(); cellNode != null; cellNode = cellNode.getNext()) {
                     if (!(cellNode instanceof TableCell)) {
                         continue;
                     }
+                    currentRowTexts.add(extractPlainText(cellNode));
                     TextFlow cellFlow = createInlineFlow(cellNode, urlOpener, isHeader, false, false, 11.5);
+                    cellFlow.setMinWidth(0);
                     VBox cellBox = new VBox(cellFlow);
+                    cellBox.setMinWidth(0);
+                    cellBox.setMaxWidth(Double.MAX_VALUE);
                     cellBox.setFillWidth(true);
                     String bg = isHeader
                             ? "rgba(99, 102, 241, 0.18)"
@@ -219,16 +225,102 @@ final class MarkdownCardRenderer {
                     grid.add(cellBox, colIdx, rowIdx);
                     colIdx++;
                 }
+                rowTexts.add(currentRowTexts);
                 maxCols = Math.max(maxCols, colIdx);
                 rowIdx++;
             }
         }
+        double[] colPercents = computeTableColumnPercentages(rowTexts, maxCols);
+        double minColPx = maxCols > 0 ? Math.min(40.0, 200.0 / maxCols) : 0.0;
         for (int c = 0; c < maxCols; c++) {
             ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(colPercents[c]);
+            cc.setMinWidth(minColPx);
             cc.setHgrow(Priority.ALWAYS);
+            cc.setFillWidth(true);
             grid.getColumnConstraints().add(cc);
         }
         return grid;
+    }
+
+    /**
+     * Computes proportional column percentage widths (summing to 100%) with a minimum floor so
+     * JavaFX {@link GridPane} never collapses narrower {@link TextFlow} columns to 1 character wide.
+     *
+     * @param rows    plain-text cell values per row
+     * @param maxCols number of columns
+     * @return percentage width array of length {@code maxCols}
+     */
+    static double[] computeTableColumnPercentages(List<List<String>> rows, int maxCols) {
+        if (maxCols <= 0) {
+            return new double[0];
+        }
+        if (maxCols == 1) {
+            return new double[]{100.0};
+        }
+        double[] weights = new double[maxCols];
+        for (int c = 0; c < maxCols; c++) {
+            int headerLen = 0;
+            int maxLen = 0;
+            int longestWord = 0;
+            long sumLen = 0;
+            int nonEmpty = 0;
+            for (int r = 0; r < rows.size(); r++) {
+                List<String> row = rows.get(r);
+                String text = (c < row.size() && row.get(c) != null) ? row.get(c).trim() : "";
+                int len = text.length();
+                if (r == 0) {
+                    headerLen = Math.min(len, 30);
+                }
+                if (len > 0) {
+                    nonEmpty++;
+                    sumLen += len;
+                    maxLen = Math.max(maxLen, len);
+                    for (String tok : text.split("\\s+")) {
+                        longestWord = Math.max(longestWord, tok.length());
+                    }
+                }
+            }
+            double avgLen = nonEmpty > 0 ? (double) sumLen / nonEmpty : 0.0;
+            double contentScore = Math.max(headerLen, avgLen * 0.65 + Math.min(maxLen, 120) * 0.35);
+            double effectiveLen = Math.max(4.0, Math.max(Math.min(longestWord, 18), contentScore));
+            weights[c] = Math.pow(effectiveLen, 0.7);
+        }
+
+        double minPct = Math.min(18.0, 50.0 / maxCols);
+        double[] percents = new double[maxCols];
+        boolean[] locked = new boolean[maxCols];
+        while (true) {
+            double lockedSum = 0.0;
+            double unlockedWeightSum = 0.0;
+            for (int c = 0; c < maxCols; c++) {
+                if (locked[c]) {
+                    lockedSum += percents[c];
+                } else {
+                    unlockedWeightSum += weights[c];
+                }
+            }
+            double remainingPct = Math.max(0.0, 100.0 - lockedSum);
+            boolean newlyLocked = false;
+            for (int c = 0; c < maxCols; c++) {
+                if (!locked[c]) {
+                    double pct = unlockedWeightSum > 0.0
+                            ? remainingPct * (weights[c] / unlockedWeightSum)
+                            : remainingPct / maxCols;
+                    if (pct < minPct) {
+                        percents[c] = minPct;
+                        locked[c] = true;
+                        newlyLocked = true;
+                    } else {
+                        percents[c] = pct;
+                    }
+                }
+            }
+            if (!newlyLocked) {
+                break;
+            }
+        }
+        return percents;
     }
 
     /**

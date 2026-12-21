@@ -4,6 +4,7 @@ import com.nadia.plugin.pa.service.PersonalAssistantService;
 import com.nadia.plugin.pa.service.PersonalAssistantService.*;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -113,8 +114,11 @@ public class PersonalAssistantWindowView extends BorderPane {
     /** Root split pane dividing the primary calendar pane (left) from secondary cards (right). */
     private final SplitPane mainSplitPane = new SplitPane();
 
-    /** Left split-pane container hosting the primary Google Calendar card. */
+    /** Left split-pane container hosting the primary Google Calendar card and Staff Briefs &amp; Updates below it. */
     private final VBox calendarCardContainer = new VBox();
+
+    /** Vertical split pane stacking Google Calendar (top) above Staff Briefs &amp; Updates (bottom). */
+    private final SplitPane leftSplitPane = new SplitPane();
 
     /** Right split-pane vertical stack holding reorderable secondary cards. */
     private final VBox sideCardsContainer = new VBox(14);
@@ -126,8 +130,8 @@ public class PersonalAssistantWindowView extends BorderPane {
     /** Registry mapping stable card IDs (e.g., {@code "card-email"}) to their wrapped card nodes. */
     private final Map<String, Node> cardNodes = new LinkedHashMap<>();
 
-    /** Ordered list of card IDs controlling layout placement and drag-and-drop persistence. */
-    private List<String> cardOrder = new ArrayList<>(List.of("card-calendar", "card-briefs", "card-email", "card-tasks", "card-blogs", "card-weather"));
+    /** Ordered list of side card IDs controlling right-column layout placement and drag-and-drop persistence. */
+    private List<String> cardOrder = new ArrayList<>(List.of("card-calendar", "card-email", "card-tasks", "card-blogs", "card-weather"));
 
     // Calendar Specific UI
     /** Header label displaying the active month/year or full selected date. */
@@ -246,11 +250,8 @@ public class PersonalAssistantWindowView extends BorderPane {
                 }
                 // Guard against truncated or corrupted settings overriding the default card set
                 if (list.size() >= 3) {
-                    // Ensure newly introduced Staff Briefs card appears even for users with older saved card orders
-                    if (!list.contains("card-briefs")) {
-                        int insertIdx = list.contains("card-calendar") ? list.indexOf("card-calendar") + 1 : 0;
-                        list.add(insertIdx, "card-briefs");
-                    }
+                    // Staff Briefs & Updates is pinned below Google Calendar in the left pane
+                    list.remove("card-briefs");
                     this.cardOrder = list;
                 }
             }
@@ -324,16 +325,22 @@ public class PersonalAssistantWindowView extends BorderPane {
     // =========================================================================
 
     /**
-     * Assembles the two-column {@link #mainSplitPane}, anchoring the Google Calendar card on the left
-     * and populating the scrollable right column with secondary cards in {@link #cardOrder}.
+     * Assembles the two-column {@link #mainSplitPane}, stacking Google Calendar (top) and
+     * Staff Briefs &amp; Updates (bottom) in the left pane and populating the scrollable
+     * right column with reorderable secondary cards in {@link #cardOrder}.
      */
     private void assembleLayout() {
         mainSplitPane.getItems().clear();
-        mainSplitPane.setDividerPositions(0.62); // 62% for Calendar, 38% for Side Widgets
+        mainSplitPane.setDividerPositions(0.62); // 62% for Calendar & Briefs, 38% for Side Widgets
 
         calendarCardContainer.getChildren().clear();
         calendarCardContainer.setFillWidth(true);
         VBox.setVgrow(calendarCardContainer, Priority.ALWAYS);
+
+        leftSplitPane.getItems().clear();
+        leftSplitPane.setOrientation(Orientation.VERTICAL);
+        leftSplitPane.setStyle("-fx-background-color: transparent;");
+        VBox.setVgrow(leftSplitPane, Priority.ALWAYS);
 
         sideCardsContainer.getChildren().clear();
         sideCardsContainer.setFillWidth(true);
@@ -343,15 +350,23 @@ public class PersonalAssistantWindowView extends BorderPane {
         sideScrollPane.setFitToWidth(true);
         sideScrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
 
-        // Primary Calendar Card on Left
+        // Primary Calendar Card on Top-Left, Staff Briefs & Updates directly underneath
         Node calCard = cardNodes.get("card-calendar");
         if (calCard != null) {
-            calendarCardContainer.getChildren().add(calCard);
+            leftSplitPane.getItems().add(calCard);
         }
+        Node briefsCard = cardNodes.get("card-briefs");
+        if (briefsCard != null) {
+            leftSplitPane.getItems().add(briefsCard);
+        }
+        if (leftSplitPane.getItems().size() == 2) {
+            leftSplitPane.setDividerPositions(0.60);
+        }
+        calendarCardContainer.getChildren().add(leftSplitPane);
 
-        // Secondary Cards on Right in Saved Order (calendar stays pinned on the left)
+        // Secondary Cards on Right in Saved Order (calendar and briefs stay pinned on the left)
         for (String cardId : cardOrder) {
-            if (!"card-calendar".equals(cardId)) {
+            if (!isLeftColumnCard(cardId)) {
                 Node node = cardNodes.get(cardId);
                 if (node != null) {
                     sideCardsContainer.getChildren().add(node);
@@ -360,6 +375,16 @@ public class PersonalAssistantWindowView extends BorderPane {
         }
 
         mainSplitPane.getItems().addAll(calendarCardContainer, sideScrollPane);
+    }
+
+    /**
+     * Returns whether the given card ID is pinned to the primary left column.
+     *
+     * @param cardId dashboard card identifier
+     * @return {@code true} for {@code card-calendar} and {@code card-briefs}
+     */
+    private static boolean isLeftColumnCard(String cardId) {
+        return "card-calendar".equals(cardId) || "card-briefs".equals(cardId);
     }
 
     /**
@@ -379,13 +404,18 @@ public class PersonalAssistantWindowView extends BorderPane {
         card.setStyle("-fx-background-color: -window-bg; -fx-background-radius: 8px; -fx-border-color: -window-border; -fx-border-radius: 8px; -fx-border-width: 1px; -fx-padding: 12px;");
 
         // Drag Handle & Header Bar
+        boolean draggable = !isLeftColumnCard(cardId);
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setCursor(Cursor.MOVE);
+        if (draggable) {
+            header.setCursor(Cursor.MOVE);
+        }
         header.setStyle("-fx-padding: 0 0 8px 0; -fx-border-color: -window-border; -fx-border-width: 0 0 1px 0;");
 
         Label dragHandle = new Label("⠿");
         dragHandle.setStyle("-fx-font-size: 16px; -fx-text-fill: -text-muted; -fx-cursor: move;");
+        dragHandle.setVisible(draggable);
+        dragHandle.setManaged(draggable);
 
         Label iconLbl = new Label(emoji);
         iconLbl.setStyle("-fx-font-size: 16px;");
@@ -401,8 +431,8 @@ public class PersonalAssistantWindowView extends BorderPane {
             header.getChildren().add(headerControls);
         }
 
-        // Setup Drag and Drop events for reordering side cards; calendar remains pinned to the left pane
-        if (!"card-calendar".equals(cardId)) {
+        // Setup Drag and Drop events for reordering side cards; calendar & briefs remain pinned to the left pane
+        if (draggable) {
             header.setOnDragDetected(event -> {
                 Dragboard db = card.startDragAndDrop(TransferMode.MOVE);
                 ClipboardContent contentMap = new ClipboardContent();
