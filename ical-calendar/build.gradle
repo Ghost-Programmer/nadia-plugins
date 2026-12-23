@@ -1,0 +1,32 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Interactive iCalendar (.ics/.ical) file viewer, editor, and AI scheduling tools PF4J plugin for Nadia with Day, Week, Month, and Year views and Project Files integration.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    testImplementation 'org.openjfx:javafx-controls:23:win'
+    testImplementation 'org.openjfx:javafx-graphics:23:win'
+    testImplementation 'org.openjfx:javafx-base:23:win'
+}
+
+tasks.named('jar') {
+    archiveBaseName = 'ical-calendar'
+    manifest {
+        attributes(
+            'Plugin-Id': 'ical-calendar',
+            'Plugin-Version': project.version.toString(),
+            'Plugin-Provider': 'Miller Software Solutions LLC',
+            'Plugin-Description': project.description,
+            'Plugin-License': 'Apache-2.0',
+            'Plugin-Class': 'com.nadia.plugin.ical.IcsCalendarPlugin'
+        )
+    }
+}
