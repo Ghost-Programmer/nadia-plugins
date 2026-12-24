@@ -1022,7 +1022,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             top.getChildren().addAll(checkOff, staffBadge, categoryBadge, spacer, timeLbl, closeBtn);
 
-            VBox bodyMarkdown = MarkdownCardRenderer.render(
+            VBox bodyMarkdown = com.nadia.app.plugin.api.ui.PluginMarkdownRenderer.render(
                     item.text() != null ? item.text().trim() : "",
                     this::openUrlInBrowser);
             bodyMarkdown.setPadding(new Insets(2, 0, 0, 24));

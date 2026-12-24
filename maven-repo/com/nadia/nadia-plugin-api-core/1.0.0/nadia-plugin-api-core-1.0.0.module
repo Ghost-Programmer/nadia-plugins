@@ -152,11 +152,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0.jar",
           "url": "nadia-plugin-api-core-1.0.0.jar",
-          "size": 33860,
-          "sha512": "5ecdb4c11bcd9e307c7b4153d67430878138a5f6e744ca13631c402efa31eb620181aa7a9b102906ad89d25efbcb6382d11d99503bd4957d0a34f5f9fa69a73a",
-          "sha256": "e4bf285ee77a77b6a7e1276912c23ba40f8b50dab42861213e6b0851dd4aa7e5",
-          "sha1": "a4232bbd7579eacfd107e567536c27f17551c68d",
-          "md5": "1a0fc8a96b7a2920edc5543558aa6fa4"
+          "size": 33782,
+          "sha512": "30678e3a64447d4bf638044f205f2b3929a27db9eaef6c1280716f6b7c686aca97a1bb10c68e32bf8eb9a04fabcc0ac32b526ec2c95df3ccd70550f7d0ab859a",
+          "sha256": "71eb6b1843d22f39de6b053a2b7e1b66b33ee67fab42be44fe25acb08de05406",
+          "sha1": "aef0c0c4017beca848bc56b5da7e35d6c91d5581",
+          "md5": "32a3f07727ade87ef95754b1493f3af3"
         }
       ]
     },
@@ -298,11 +298,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0.jar",
           "url": "nadia-plugin-api-core-1.0.0.jar",
-          "size": 33860,
-          "sha512": "5ecdb4c11bcd9e307c7b4153d67430878138a5f6e744ca13631c402efa31eb620181aa7a9b102906ad89d25efbcb6382d11d99503bd4957d0a34f5f9fa69a73a",
-          "sha256": "e4bf285ee77a77b6a7e1276912c23ba40f8b50dab42861213e6b0851dd4aa7e5",
-          "sha1": "a4232bbd7579eacfd107e567536c27f17551c68d",
-          "md5": "1a0fc8a96b7a2920edc5543558aa6fa4"
+          "size": 33782,
+          "sha512": "30678e3a64447d4bf638044f205f2b3929a27db9eaef6c1280716f6b7c686aca97a1bb10c68e32bf8eb9a04fabcc0ac32b526ec2c95df3ccd70550f7d0ab859a",
+          "sha256": "71eb6b1843d22f39de6b053a2b7e1b66b33ee67fab42be44fe25acb08de05406",
+          "sha1": "aef0c0c4017beca848bc56b5da7e35d6c91d5581",
+          "md5": "32a3f07727ade87ef95754b1493f3af3"
         }
       ]
     },
@@ -318,11 +318,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0-sources.jar",
           "url": "nadia-plugin-api-core-1.0.0-sources.jar",
-          "size": 28883,
-          "sha512": "d6ab8aac24ae868ab8267c9f5b34bc8f078134a26182c684c28ecae59103cbd8055c1b8a68f2adafacad6a3f8515c2c34f7a7ea2f336778b7aa34a05c02c833b",
-          "sha256": "9ce08d4ccd5f992baf23c6f587915b1df489efd4ce1a68d8f9fdcc53394b01ac",
-          "sha1": "24de0ee8aa7c96152e96a3333053bcf84b09403d",
-          "md5": "b653ef7a865344946df5434f72cd6746"
+          "size": 28936,
+          "sha512": "45624161fb4633a3fc851ce6e110dc33a8a31878dda9c318d46491625c74d285ccd04e0fdac3a9f0c1634383012fbdc595053d0a33251be10d008c8218fc5a49",
+          "sha256": "6dcc59145a7cf5f08d8f28f67d19d0b9904aa26a6b49fc972b53d40444648edc",
+          "sha1": "7266522adac36cd6e156449895c7d2f7dcd844de",
+          "md5": "bd6c91ef20eb01a7ccdb663935e47996"
         }
       ]
     },
