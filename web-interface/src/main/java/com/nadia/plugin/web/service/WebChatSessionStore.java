@@ -225,7 +225,7 @@ public class WebChatSessionStore {
                 isUser,
                 staffName,
                 markdown,
-                attachments != null ? List.copyOf(attachments) : Collections.emptyList()
+                attachments != null ? List.copyOf(attachments) : List.of()
         );
         data.addBounded(msg);
         return msg;

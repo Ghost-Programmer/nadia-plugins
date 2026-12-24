@@ -897,7 +897,7 @@ public final class IcsCalendarWindowView extends BorderPane {
         if (changeListenerHandle != null) {
             try {
                 changeListenerHandle.close();
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         }
     }
 }

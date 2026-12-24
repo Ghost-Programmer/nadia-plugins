@@ -1,5 +1,7 @@
 package com.nadia.plugin.camera.model;
 
+
+import lombok.Getter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,6 +13,7 @@ import java.util.List;
  * supported encoding codecs (MJPEG, H.264, RGB), and hardware features such as Pan-Tilt-Zoom (PTZ).
  * </p>
  */
+@Getter
 public class CameraCapabilities {
 
     /**
@@ -101,66 +104,12 @@ public class CameraCapabilities {
     }
 
     /**
-     * Returns the maximum frame rate in frames per second.
-     *
-     * @return max frame rate
-     */
-    public int getMaxFps() {
-        return maxFps;
-    }
-
-    /**
      * Returns supported media codecs and pixel formats.
      *
      * @return list of format names
      */
     public List<String> getSupportedFormats() {
         return Collections.unmodifiableList(supportedFormats);
-    }
-
-    /**
-     * Indicates if Pan-Tilt-Zoom (PTZ) commands are supported.
-     *
-     * @return {@code true} if PTZ is supported, {@code false} otherwise
-     */
-    public boolean isSupportsPanTiltZoom() {
-        return supportsPanTiltZoom;
-    }
-
-    /**
-     * Indicates if audio channel is supported.
-     *
-     * @return {@code true} if audio is supported, {@code false} otherwise
-     */
-    public boolean isSupportsAudio() {
-        return supportsAudio;
-    }
-
-    /**
-     * Indicates if still photo snapshot capture is supported.
-     *
-     * @return {@code true} if snapshots are supported
-     */
-    public boolean isSupportsSnapshots() {
-        return supportsSnapshots;
-    }
-
-    /**
-     * Indicates if video stream recording to disk is supported.
-     *
-     * @return {@code true} if recording is supported
-     */
-    public boolean isSupportsVideoRecording() {
-        return supportsVideoRecording;
-    }
-
-    /**
-     * Returns the maximum supported digital zoom multiplier factor.
-     *
-     * @return max digital zoom factor
-     */
-    public double getMaxDigitalZoom() {
-        return maxDigitalZoom;
     }
 
     /**

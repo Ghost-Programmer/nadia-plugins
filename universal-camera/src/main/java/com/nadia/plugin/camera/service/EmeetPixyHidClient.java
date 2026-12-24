@@ -373,7 +373,7 @@ public class EmeetPixyHidClient implements AutoCloseable {
             // Pause briefly so camera firmware applies the setting before receiving the follow-up report
             try {
                 Thread.sleep(150);
-            } catch (InterruptedException ignored) {}
+            } catch (InterruptedException _) {}
             sendRawReport(ackFollowUp);
         }
         return true;
@@ -450,7 +450,7 @@ public class EmeetPixyHidClient implements AutoCloseable {
                     }
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         return null;
     }
 
@@ -476,13 +476,13 @@ public class EmeetPixyHidClient implements AutoCloseable {
                 if (activeHidDevice.isOpen()) {
                     activeHidDevice.close();
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             activeHidDevice = null;
         }
         if (hidServices != null) {
             try {
                 hidServices.shutdown();
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             hidServices = null;
         }
         logger.info("[EmeetPixyHidClient] Released EMEET Pixy HID interface.");

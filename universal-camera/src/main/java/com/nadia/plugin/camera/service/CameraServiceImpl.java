@@ -126,7 +126,7 @@ public class CameraServiceImpl implements CameraService {
             try {
                 URI uri = URI.create(device.getSourceUri());
                 return uri.getHost();
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         }
         return null;
     }
@@ -628,7 +628,7 @@ public class CameraServiceImpl implements CameraService {
         if (device == null || device.getType() != CameraType.BAMBU_3D_PRINTER || device.getIpAddress() == null) {
             return false;
         }
-        Map<String, Object> result = java.util.Collections.emptyMap();
+        Map<String, Object> result = java.util.Map.of();
         return result != null && !"error".equalsIgnoreCase(String.valueOf(result.get("status")));
     }
 
@@ -1272,13 +1272,13 @@ public class CameraServiceImpl implements CameraService {
             String idxStr = slash != -1 ? rest.substring(0, slash) : rest;
             try {
                 return Integer.parseInt(idxStr);
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException _) {}
         }
         if (uri.startsWith("webcam://")) {
             String rest = uri.substring("webcam://".length());
             try {
                 return Integer.parseInt(rest);
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException _) {}
         }
         return 0;
     }
@@ -1575,13 +1575,13 @@ public class CameraServiceImpl implements CameraService {
                 if (converter != null) {
                     try {
                         converter.close();
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
                 if (grabber != null) {
                     try {
                         grabber.stop();
                         grabber.release();
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
                 this.activeGrabber = null;
             }

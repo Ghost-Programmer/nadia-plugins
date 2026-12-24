@@ -1,11 +1,16 @@
 package com.nadia.plugin.bambu.model;
 
+
+import lombok.Getter;
+import lombok.Setter;
 /**
  * JPA entity representing a Bambu Lab 3D printer configuration and status entry.
  *
  * <p>Stores network address, credentials (access code, serial), hardware model,
  * and user notes for automated discovery and telemetry polling.</p>
  */
+@Getter
+@Setter
 public class BambuPrinterEntity {
 
     /** Friendly user-assigned display name for the printer. */
@@ -81,69 +86,6 @@ public class BambuPrinterEntity {
     }
 
     /**
-     * Sets the custom display name for this printer.
-     *
-     * @param name the printer display name
-     */
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the network hostname or IP address of the printer.
-     *
-     * @return the network address
-     */
-    public String getHostname() {
-        return hostname;
-    }
-
-    /**
-     * Sets the network hostname or IP address of the printer.
-     *
-     * @param hostname the network address
-     */
-    public void setHostname(String hostname) {
-        this.hostname = hostname;
-    }
-
-    /**
-     * Returns the serial number of the printer.
-     *
-     * @return the device serial number
-     */
-    public String getSerial() {
-        return serial;
-    }
-
-    /**
-     * Sets the serial number of the printer.
-     *
-     * @param serial the device serial number
-     */
-    public void setSerial(String serial) {
-        this.serial = serial;
-    }
-
-    /**
-     * Returns the local MQTT access code used to authenticate with the printer.
-     *
-     * @return the access code
-     */
-    public String getAccessCode() {
-        return accessCode;
-    }
-
-    /**
-     * Sets the local MQTT access code used to authenticate with the printer.
-     *
-     * @param accessCode the access code
-     */
-    public void setAccessCode(String accessCode) {
-        this.accessCode = accessCode;
-    }
-
-    /**
      * Returns the printer model string, defaulting to generic model text if unset.
      *
      * @return the model name
@@ -154,34 +96,7 @@ public class BambuPrinterEntity {
     }
 
     /**
-     * Sets the printer model string.
-     *
-     * @param model the model name
-     */
-    public void setModel(String model) {
-        this.model = model;
-    }
-
-    /**
-     * Returns user-defined notes for this printer.
-     *
-     * @return the note content
-     */
-    public String getNote() {
-        return note;
-    }
-
-    /**
-     * Sets user-defined notes for this printer.
-     *
-     * @param note the note content
-     */
-    public void setNote(String note) {
-        this.note = note;
-    }
-
-    /**
-     * Checks if this printer is ignored from automated discovery and monitoring loops.
+     * Getter for boolean ignored flag for bean convention compatibility.
      *
      * @return {@code true} if ignored; {@code false} otherwise
      */
@@ -189,22 +104,8 @@ public class BambuPrinterEntity {
         return ignored;
     }
 
-    /**
-     * Getter for boolean ignored flag for bean convention compatibility.
-     *
-     * @return {@code true} if ignored; {@code false} otherwise
-     */
     public boolean getIgnored() {
         return ignored;
-    }
-
-    /**
-     * Sets whether this printer is ignored from automated discovery and monitoring.
-     *
-     * @param ignored {@code true} to ignore, {@code false} to monitor
-     */
-    public void setIgnored(boolean ignored) {
-        this.ignored = ignored;
     }
 
     /**

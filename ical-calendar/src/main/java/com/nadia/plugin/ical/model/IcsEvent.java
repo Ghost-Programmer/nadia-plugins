@@ -1,5 +1,8 @@
 package com.nadia.plugin.ical.model;
 
+
+import lombok.Getter;
+import lombok.Setter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -12,6 +15,8 @@ import java.util.UUID;
 /**
  * Represents a single RFC 5545 {@code VEVENT} entry inside an iCalendar ({@code .ics}) file.
  */
+@Getter
+@Setter
 public final class IcsEvent {
 
     private String uid;
@@ -61,38 +66,17 @@ public final class IcsEvent {
         this.color = color != null ? color.trim() : "";
     }
 
-    public String getUid() { return uid; }
-    public void setUid(String uid) { this.uid = uid; }
-
-    public String getSummary() { return summary; }
-    public void setSummary(String summary) { this.summary = summary; }
-
     public String getDescription() { return description != null ? description : ""; }
-    public void setDescription(String description) { this.description = description; }
 
     public String getLocation() { return location != null ? location : ""; }
-    public void setLocation(String location) { this.location = location; }
-
-    public LocalDateTime getStart() { return start; }
-    public void setStart(LocalDateTime start) { this.start = start; }
-
-    public LocalDateTime getEnd() { return end; }
-    public void setEnd(LocalDateTime end) { this.end = end; }
-
-    public boolean isAllDay() { return allDay; }
-    public void setAllDay(boolean allDay) { this.allDay = allDay; }
 
     public String getRrule() { return rrule != null ? rrule : ""; }
-    public void setRrule(String rrule) { this.rrule = rrule; }
 
     public String getStatus() { return status != null ? status : "CONFIRMED"; }
-    public void setStatus(String status) { this.status = status; }
 
     public String getCategories() { return categories != null ? categories : ""; }
-    public void setCategories(String categories) { this.categories = categories; }
 
     public String getColor() { return color != null ? color : ""; }
-    public void setColor(String color) { this.color = color; }
 
     public List<String> getExtraLines() { return Collections.unmodifiableList(extraLines); }
     public void addExtraLine(String line) {

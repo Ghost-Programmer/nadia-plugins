@@ -1,10 +1,15 @@
 package com.nadia.plugin.network.model;
 
+
+import lombok.Getter;
+import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
  * Plugin-local model representing a Zero-Trust approved network subnet/gateway record.
  */
+@Getter
+@Setter
 public class ApprovedNetworkEntity {
 
     private Long id;
@@ -47,31 +52,5 @@ public class ApprovedNetworkEntity {
         this.hueBridgeId = hueBridgeId;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getNetworkName() { return networkName; }
-    public void setNetworkName(String networkName) { this.networkName = networkName; }
-    public String getSubnet() { return subnet; }
-    public void setSubnet(String subnet) { this.subnet = subnet; }
-    public String getGatewayIp() { return gatewayIp; }
-    public void setGatewayIp(String gatewayIp) { this.gatewayIp = gatewayIp; }
-    public String getGatewayMac() { return gatewayMac; }
-    public void setGatewayMac(String gatewayMac) { this.gatewayMac = gatewayMac; }
-    public String getInterfaceName() { return interfaceName; }
-    public void setInterfaceName(String interfaceName) { this.interfaceName = interfaceName; }
-    public boolean isApproved() { return approved; }
-    public void setApproved(boolean approved) { this.approved = approved; }
-    public String getApprovedBy() { return approvedBy; }
-    public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
-    public LocalDateTime getApprovedAt() { return approvedAt; }
-    public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
-    public String getNotes() { return notes; }
-    public void setNotes(String notes) { this.notes = notes; }
-    public boolean isHasHueBridge() { return hasHueBridge; }
     public boolean hasHueBridge() { return hasHueBridge; }
-    public void setHasHueBridge(boolean hasHueBridge) { this.hasHueBridge = hasHueBridge; }
-    public String getHueBridgeIp() { return hueBridgeIp; }
-    public void setHueBridgeIp(String hueBridgeIp) { this.hueBridgeIp = hueBridgeIp; }
-    public String getHueBridgeId() { return hueBridgeId; }
-    public void setHueBridgeId(String hueBridgeId) { this.hueBridgeId = hueBridgeId; }
 }

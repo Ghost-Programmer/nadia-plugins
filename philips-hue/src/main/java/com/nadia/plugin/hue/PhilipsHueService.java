@@ -196,7 +196,7 @@ public class PhilipsHueService {
                 boolean isPaired = (cachedBridgeIp != null && cachedBridgeIp.equals(ip) && cachedUsername != null);
                 return new HueBridge(bridgeId, ip, name, modelId, isPaired);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         return null;
     }
 
@@ -223,7 +223,7 @@ public class PhilipsHueService {
                     break;
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         return ips;
     }
 
@@ -540,7 +540,7 @@ public class PhilipsHueService {
                             b = Integer.parseInt(lower.substring(3, 4) + lower.substring(3, 4), 16);
                         }
                         yield rgbToXy(r, g, b);
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
                 yield null;
             }

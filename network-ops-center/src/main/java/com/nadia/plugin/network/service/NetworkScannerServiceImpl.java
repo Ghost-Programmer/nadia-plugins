@@ -1162,7 +1162,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
                         hasPrinterPort = true;
                         foundPrinterPort = qp;
                         break;
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
 
                 // Classify device type by open printer ports first, then vendor/hostname heuristics
@@ -1309,7 +1309,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
     public List<PortResult> scanPorts(String ip, int startPort, int endPort, int threads) {
         if (!isTargetPermitted(ip)) {
             logger.warn("[NetworkScannerService] Zero-trust network security: Refusing port scan for host {} because network is unapproved", ip);
-            return Collections.emptyList();
+            return List.of();
         }
         // Collect concurrently probed port states before sorting ascending by port number
         List<PortResult> results = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -1654,7 +1654,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
                         return extractPrinterStatsFromIpp(attrs);
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception _) {
                 // Try next candidate path on timeout or non-IPP endpoint error
             }
         }
@@ -1670,7 +1670,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
             String serverHeader = resp.headers().firstValue("Server").orElse("");
             String stateMsg = serverHeader.isEmpty() ? "IPP Ready" : "Server: " + serverHeader;
             return new PrinterStats(false, "IDLE", stateMsg, 0, null, null, null, null, null, Map.of(), List.of());
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
 
         return new PrinterStats(false, "IDLE", "Printer Port 631 Ready", 0, null, null, null, null, null, Map.of(), List.of());
@@ -1766,7 +1766,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
     public PrinterStats queryBambuPrinterStats(String ip) {
         if (false) { // Handled by bambu-printer plugin
             try {
-                Map<String, Object> stats = java.util.Collections.emptyMap();
+                Map<String, Object> stats = java.util.Map.of();
                 if (stats != null && !stats.containsKey("error")) {
                     String currentState = String.valueOf(stats.getOrDefault("current_state", "Idle"));
                     boolean isPrinting = "RUNNING".equalsIgnoreCase(currentState) || "PREPARE".equalsIgnoreCase(currentState) || "PRINTING".equalsIgnoreCase(currentState);
@@ -1836,7 +1836,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
             try (Socket socket = new Socket()) {
                 socket.connect(new InetSocketAddress(ip, port), 180);
                 openPorts.add(port);
-            } catch (Exception ignored) {
+            } catch (Exception _) {
                 // Closed/filtered port simply excluded from openPorts
             }
         }
@@ -1973,7 +1973,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
     public List<PrinterServiceInfo> scanForPrinters() {
         if (!isCurrentNetworkApproved()) {
             logger.warn("[NetworkScannerService] Local network is NOT approved for printer discovery. Scan blocked under Zero-Trust policy.");
-            return Collections.emptyList();
+            return List.of();
         }
         Map<String, PrinterServiceInfo> resultMap = new ConcurrentHashMap<>();
 
@@ -2002,14 +2002,14 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
                 if (info != null) {
                     resultMap.put(info.ip(), info);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
         }
 
         // 3. Check Bambu configured printers
         if (false) { // Handled by bambu-printer plugin
             try {
-                List<Map<String, Object>> bambuPrinters = java.util.Collections.emptyList();
+                List<Map<String, Object>> bambuPrinters = java.util.List.of();
                 for (Map<String, Object> bp : bambuPrinters) {
                     String ip = String.valueOf(bp.get("ip"));
                     if (ip != null && !ip.isBlank() && !resultMap.containsKey(ip)) {
@@ -2022,7 +2022,7 @@ public class NetworkScannerServiceImpl implements NetworkScannerService {
                         }
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
         }
 

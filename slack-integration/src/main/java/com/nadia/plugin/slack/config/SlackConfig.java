@@ -61,7 +61,7 @@ public record SlackConfig(
 
     private static final Pattern ALLOWED_USERS_SPLIT = Pattern.compile("[,;\\s]+");
     private static volatile String cachedAllowedRaw;
-    private static volatile Set<String> cachedAllowedSet = Collections.emptySet();
+    private static volatile Set<String> cachedAllowedSet = Set.of();
 
     /**
      * Constructs a normalized {@code SlackConfig}.
@@ -148,7 +148,7 @@ public record SlackConfig(
      */
     public Set<String> allowedUsersSet() {
         if (allowedUsers == null || allowedUsers.isBlank()) {
-            return Collections.emptySet();
+            return Set.of();
         }
         String raw = allowedUsers;
         if (raw.equals(cachedAllowedRaw)) {

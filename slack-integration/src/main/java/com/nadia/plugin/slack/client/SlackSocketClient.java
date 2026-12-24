@@ -246,7 +246,7 @@ public class SlackSocketClient {
         stop();
         try {
             httpClient.close();
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
     }
 
@@ -371,7 +371,7 @@ public class SlackSocketClient {
                 logger.error("[SlackPlugin] Error executing query for Slack user '{}': {}", userId, e.getMessage(), e);
                 try {
                     postChatMessage(channelId, threadTs, "⚠️ *Nadia Encountered an Error:* " + e.getMessage());
-                } catch (Exception ignored) {
+                } catch (Exception _) {
                 }
             }
         });
@@ -614,7 +614,7 @@ public class SlackSocketClient {
             if (prev != null) {
                 try {
                     prev.abort();
-                } catch (Exception ignored) {
+                } catch (Exception _) {
                 }
             }
             connectSocketModeOnce();
@@ -626,7 +626,7 @@ public class SlackSocketClient {
         if (statusChangeCallback != null) {
             try {
                 statusChangeCallback.run();
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
         }
     }

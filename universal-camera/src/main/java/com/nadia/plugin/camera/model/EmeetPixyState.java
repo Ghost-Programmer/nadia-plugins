@@ -1,5 +1,7 @@
 package com.nadia.plugin.camera.model;
 
+
+import lombok.Getter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,6 +13,7 @@ import java.util.List;
  * Thread-safe read model used across REST services, JavaFX UI, and cognitive agent tools.
  * </p>
  */
+@Getter
 public class EmeetPixyState {
 
     /** Unique identifier of the camera device this snapshot describes. */
@@ -99,108 +102,9 @@ public class EmeetPixyState {
         this.tiltDegrees = tiltDegrees;
         this.zoomLevel = zoomLevel;
         this.antiFlickerHz = antiFlickerHz;
-        this.detectedPeople = detectedPeople != null ? new ArrayList<>(detectedPeople) : Collections.emptyList();
+        this.detectedPeople = detectedPeople != null ? new ArrayList<>(detectedPeople) : List.of();
         this.lastCommandMessage = lastCommandMessage != null ? lastCommandMessage : "Ready";
         this.lastUpdatedTimestamp = lastUpdatedTimestamp;
-    }
-
-    /**
-     * Returns the camera device identifier.
-     *
-     * @return camera ID
-     */
-    public String getCameraId() {
-        return cameraId;
-    }
-
-    /**
-     * Indicates whether the camera video stream is active.
-     *
-     * @return {@code true} if connected and streaming
-     */
-    public boolean isConnected() {
-        return connected;
-    }
-
-    /**
-     * Indicates whether the USB HID interface is open and accepting command reports.
-     *
-     * @return {@code true} if HID endpoint is available
-     */
-    public boolean isHidAvailable() {
-        return hidAvailable;
-    }
-
-    /**
-     * Returns the active tracking mode.
-     *
-     * @return tracking mode
-     */
-    public EmeetPixyTrackingMode getTrackingMode() {
-        return trackingMode;
-    }
-
-    /**
-     * Returns the active microphone audio mode.
-     *
-     * @return audio mode
-     */
-    public EmeetPixyAudioMode getAudioMode() {
-        return audioMode;
-    }
-
-    /**
-     * Indicates if gesture control is enabled.
-     *
-     * @return {@code true} if gesture control is active
-     */
-    public boolean isGestureControlEnabled() {
-        return gestureControlEnabled;
-    }
-
-    /**
-     * Returns the auto-privacy timeout in seconds (0 = disabled).
-     *
-     * @return timeout seconds
-     */
-    public int getAutoPrivacyTimeoutSeconds() {
-        return autoPrivacyTimeoutSeconds;
-    }
-
-    /**
-     * Returns the current gimbal pan angle in degrees.
-     *
-     * @return pan angle in range [-150.0, 150.0]
-     */
-    public double getPanDegrees() {
-        return panDegrees;
-    }
-
-    /**
-     * Returns the current gimbal tilt angle in degrees.
-     *
-     * @return tilt angle in range [-90.0, 90.0]
-     */
-    public double getTiltDegrees() {
-        return tiltDegrees;
-    }
-
-    /**
-     * Returns the current zoom multiplier level.
-     *
-     * @return zoom factor in range [1.0, 1.5]
-     */
-    public double getZoomLevel() {
-        return zoomLevel;
-    }
-
-    /**
-     * Returns the power-line anti-flicker setting in Hertz (0 = off, 50, or 60).
-     *
-     * @return frequency in Hz
-     */
-    public int getAntiFlickerHz() {
-        return antiFlickerHz;
     }
 
     /**
@@ -221,21 +125,4 @@ public class EmeetPixyState {
         return detectedPeople.size();
     }
 
-    /**
-     * Returns the status message from the last executed command.
-     *
-     * @return command message
-     */
-    public String getLastCommandMessage() {
-        return lastCommandMessage;
-    }
-
-    /**
-     * Returns the timestamp when this state snapshot was recorded.
-     *
-     * @return epoch milliseconds
-     */
-    public long getLastUpdatedTimestamp() {
-        return lastUpdatedTimestamp;
-    }
 }

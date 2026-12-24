@@ -602,7 +602,7 @@ public class MapService {
             } else {
                 Platform.runLater(action);
             }
-        } catch (IllegalStateException ignored) {
+        } catch (IllegalStateException _) {
             // Headless unit test without JavaFX toolkit initialized
         }
     }

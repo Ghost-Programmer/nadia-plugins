@@ -46,12 +46,12 @@ public final class PersonalAssistantRuntime {
                 if (instance.gmailPushListenerService instanceof GmailPushListenerServiceImpl impl) {
                     impl.stop();
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             try {
                 if (instance.calendarAlarmSchedulerService instanceof CalendarAlarmSchedulerServiceImpl impl) {
                     impl.stop();
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             instance = null;
         }
     }

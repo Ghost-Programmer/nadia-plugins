@@ -169,7 +169,7 @@ public class PassiveNetworkListenerServiceImpl implements PassiveNetworkListener
                 if (!ni.isLoopback() && ni.isUp() && ni.supportsMulticast()) {
                     try {
                         socket.joinGroup(new InetSocketAddress(group, port), ni);
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
             }
 
@@ -320,12 +320,12 @@ public class PassiveNetworkListenerServiceImpl implements PassiveNetworkListener
             if (mdnsSocket != null && !mdnsSocket.isClosed()) {
                 mdnsSocket.close();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         try {
             if (ssdpSocket != null && !ssdpSocket.isClosed()) {
                 ssdpSocket.close();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         mdnsSocket = null;
         ssdpSocket = null;
     }

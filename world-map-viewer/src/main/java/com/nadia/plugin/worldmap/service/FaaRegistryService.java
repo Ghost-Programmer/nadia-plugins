@@ -267,7 +267,7 @@ public class FaaRegistryService {
         lookupExecutor.shutdownNow();
         try {
             httpClient.close();
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
     }
 

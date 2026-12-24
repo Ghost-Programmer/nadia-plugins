@@ -29,7 +29,7 @@ public final class PluginProcessUtils {
                     if (!sb.isEmpty()) sb.append('\n');
                     sb.append(line);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         });
         boolean finished = process.waitFor(timeout, unit);
         if (!finished && destroyOnTimeout) {

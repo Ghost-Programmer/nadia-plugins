@@ -42,7 +42,7 @@ public final class NetworkOpsRuntime {
         if (instance != null) {
             try {
                 instance.passiveListenerService.stop();
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             instance = null;
         }
     }

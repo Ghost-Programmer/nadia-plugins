@@ -1186,7 +1186,7 @@ public class PersonalAssistantServiceImpl implements PersonalAssistantService {
                             double val = Double.parseDouble(temp.replace("°F", "").replace("°C", "").trim());
                             if (val > maxTemp) maxTemp = val;
                             if (val < minTemp) minTemp = val;
-                        } catch (Exception ignored) {}
+                        } catch (Exception _) {}
 
                         // Parse hour component from ISO timestamp (e.g., "2026-10-01T14:00")
                         int hour = 0;
@@ -1348,12 +1348,12 @@ public class PersonalAssistantServiceImpl implements PersonalAssistantService {
     @Override
     public List<StaffBriefItem> getStaffBriefEntries() {
         if (pluginContext == null) {
-            return Collections.emptyList();
+            return List.of();
         }
         try {
             List<PluginBriefEntry> rawEntries = pluginContext.getBriefEntries("all");
             if (rawEntries == null || rawEntries.isEmpty()) {
-                return Collections.emptyList();
+                return List.of();
             }
             List<StaffBriefItem> items = new ArrayList<>(rawEntries.size());
             for (PluginBriefEntry entry : rawEntries) {
@@ -1372,7 +1372,7 @@ public class PersonalAssistantServiceImpl implements PersonalAssistantService {
             return items;
         } catch (Exception e) {
             logger.warn("[PersonalAssistantService] Failed to load staff brief entries: {}", e.getMessage());
-            return Collections.emptyList();
+            return List.of();
         }
     }
 

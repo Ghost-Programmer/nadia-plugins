@@ -122,11 +122,11 @@ public class WebInterfaceServer {
             if (closed.compareAndSet(false, true)) {
                 try {
                     outputStream.close();
-                } catch (Exception ignored) {
+                } catch (Exception _) {
                 }
                 try {
                     exchange.close();
-                } catch (Exception ignored) {
+                } catch (Exception _) {
                 }
             }
         }
@@ -235,7 +235,7 @@ public class WebInterfaceServer {
         if (httpServer != null) {
             try {
                 httpServer.stop(0);
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
             httpServer = null;
         }
@@ -362,7 +362,7 @@ public class WebInterfaceServer {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
         return urls;
     }
@@ -1051,7 +1051,7 @@ public class WebInterfaceServer {
                     || type.startsWith("application/javascript"))) {
                 return true;
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
         try (InputStream in = new FileInputStream(file)) {
             byte[] buf = new byte[1024];
@@ -1126,7 +1126,7 @@ public class WebInterfaceServer {
             if (parent != null && parent.startsWith(uploadsDir) && !parent.equals(uploadsDir)) {
                 Files.deleteIfExists(parent);
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
     }
 

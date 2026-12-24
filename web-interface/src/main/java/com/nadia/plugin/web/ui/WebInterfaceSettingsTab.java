@@ -622,7 +622,7 @@ public final class WebInterfaceSettingsTab {
                 pb = new ProcessBuilder("xdg-open", url);
             }
             pb.start();
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
     }
 }

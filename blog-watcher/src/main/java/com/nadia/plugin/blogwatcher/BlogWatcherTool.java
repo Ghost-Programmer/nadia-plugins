@@ -198,7 +198,7 @@ public class BlogWatcherTool implements NadiaToolExtension {
                         return target;
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         }
         return null;
     }

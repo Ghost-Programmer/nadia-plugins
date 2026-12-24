@@ -431,12 +431,12 @@ public class GmailPushListenerServiceImpl implements GmailPushListenerService {
                 socketWriter.println("LOGOUT");
                 socketWriter.flush();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         try {
             if (activeSocket != null && !activeSocket.isClosed()) {
                 activeSocket.close();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         // Clear references so subsequent reconnects create fresh streams
         activeSocket = null;
         socketWriter = null;

@@ -504,14 +504,14 @@ public final class IcsFileService {
             if (parts.containsKey("INTERVAL")) {
                 interval = Math.max(1, Integer.parseInt(parts.get("INTERVAL")));
             }
-        } catch (NumberFormatException ignored) {}
+        } catch (NumberFormatException _) {}
 
         int maxCount = Integer.MAX_VALUE;
         try {
             if (parts.containsKey("COUNT")) {
                 maxCount = Math.max(1, Integer.parseInt(parts.get("COUNT")));
             }
-        } catch (NumberFormatException ignored) {}
+        } catch (NumberFormatException _) {}
 
         LocalDate untilDate = rangeEnd;
         if (parts.containsKey("UNTIL")) {
@@ -614,7 +614,7 @@ public final class IcsFileService {
                 try {
                     ZoneId sourceZone = ZoneId.of(tzid);
                     return new ParsedDateTime(dt.atZone(sourceZone).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime(), false);
-                } catch (Exception ignored) {
+                } catch (Exception _) {
                     // Use floating local time if TZID is non-IANA (e.g., Windows timezone name)
                 }
             }

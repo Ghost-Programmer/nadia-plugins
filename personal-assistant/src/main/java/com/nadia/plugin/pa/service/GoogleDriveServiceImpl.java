@@ -382,7 +382,7 @@ public class GoogleDriveServiceImpl implements GoogleDriveService {
                 if (tempHtml != null && tempHtml.exists()) {
                     try {
                         tempHtml.delete();
-                    } catch (Exception ignored) {
+                    } catch (Exception _) {
                     }
                 }
             }
@@ -487,7 +487,7 @@ public class GoogleDriveServiceImpl implements GoogleDriveService {
                 if (tempMd != null && tempMd.exists()) {
                     try {
                         tempMd.delete();
-                    } catch (Exception ignored) {
+                    } catch (Exception _) {
                     }
                 }
             }
@@ -573,7 +573,7 @@ public class GoogleDriveServiceImpl implements GoogleDriveService {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
         // Surface actionable login instructions when CLI output indicates missing/expired credentials
         if (rawOutput.contains("Auth error") || rawOutput.contains("unauthenticated") || rawOutput.contains("credentials")) {

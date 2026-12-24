@@ -1336,7 +1336,7 @@ public class CameraWindowView extends VBox {
                         ContextMenu cm = new ContextMenu();
                         MenuItem openItem = new MenuItem(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.open_image", "🖼 Open Image"));
                         openItem.setOnAction(e -> {
-                            try { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(f); } catch (Exception ignored) {}
+                            try { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(f); } catch (Exception _) {}
                         });
 
                         MenuItem copyItem = new MenuItem(com.nadia.app.plugin.api.PluginI18n.t("plugin.camera.ui.copy_to_clipboard", "📋 Copy to Clipboard"));
@@ -1349,11 +1349,11 @@ public class CameraWindowView extends VBox {
                         cm.getItems().addAll(openItem, copyItem);
                         iv.setOnContextMenuRequested(e -> cm.show(iv, e.getScreenX(), e.getScreenY()));
                         iv.setOnMouseClicked(e -> {
-                            if (e.getClickCount() == 2) { try { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(f); } catch (Exception ignored) {} }
+                            if (e.getClickCount() == 2) { try { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(f); } catch (Exception _) {} }
                         });
 
                         galleryStrip.getChildren().add(iv);
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
             }
 
@@ -1438,7 +1438,7 @@ public class CameraWindowView extends VBox {
             int port = 554;
             try {
                 port = Integer.parseInt(portField.getText().trim());
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
 
             CameraType proto = protoCombo.getSelectionModel().getSelectedItem();
             String path = pathField.getText();

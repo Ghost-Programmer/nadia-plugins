@@ -334,7 +334,7 @@ public class BambuCameraWindowView extends VBox {
                             if (!isRunning || isDisposed.get() || Thread.currentThread().isInterrupted()) {
                                 final TlsCamera c = camera;
                                 Thread.ofVirtual().name("bambu-cam-close-cancel").start(() -> {
-                                    try { c.close(); } catch (Throwable ignored) {}
+                                    try { c.close(); } catch (Throwable _) {}
                                 });
                                 break;
                             }
@@ -402,7 +402,7 @@ public class BambuCameraWindowView extends VBox {
                                 Thread.ofVirtual().name("bambu-cam-close-finally").start(() -> {
                                     try {
                                         c.close();
-                                    } catch (Throwable ignored) {}
+                                    } catch (Throwable _) {}
                                 });
                             }
                             if (activeCamera == camera) {
@@ -447,7 +447,7 @@ public class BambuCameraWindowView extends VBox {
             Thread.ofVirtual().name("bambu-cam-close-" + ip.replace(".", "_")).start(() -> {
                 try {
                     cam.close();
-                } catch (Throwable ignored) {}
+                } catch (Throwable _) {}
             });
         }
         isReceivingLiveFrames = false;
@@ -532,7 +532,7 @@ public class BambuCameraWindowView extends VBox {
             try {
                 Thread.sleep(3000);
                 Platform.runLater(() -> notificationLabel.setVisible(false));
-            } catch (InterruptedException ignored) {}
+            } catch (InterruptedException _) {}
         });
     }
 
@@ -823,7 +823,7 @@ public class BambuCameraWindowView extends VBox {
             Thread.ofVirtual().name("bambu-cam-close-" + ip.replace(".", "_")).start(() -> {
                 try {
                     cam.close();
-                } catch (Throwable ignored) {}
+                } catch (Throwable _) {}
             });
         }
     }

@@ -38,7 +38,7 @@ public final class UniversalCameraRuntime {
                 for (var cam : instance.cameraService.getAllCameras()) {
                     instance.cameraService.disconnectCamera(cam.getId());
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             instance = null;
         }
     }

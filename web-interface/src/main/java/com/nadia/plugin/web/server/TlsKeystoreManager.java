@@ -192,7 +192,7 @@ public final class TlsKeystoreManager {
             if (hostName != null && !hostName.isBlank() && hostName.matches("^[a-zA-Z0-9.-]+$")) {
                 entries.add("dns:" + hostName);
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
         try {
             Enumeration<NetworkInterface> nets = NetworkInterface.getNetworkInterfaces();
@@ -209,7 +209,7 @@ public final class TlsKeystoreManager {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
         }
         List<String> list = new ArrayList<>(entries);
         return "SAN=" + String.join(",", list);

@@ -570,7 +570,7 @@ public class NetworkPrinter2DPanel extends VBox {
                 // Convert elapsed nanoseconds to fractional milliseconds
                 return (end - start) / 1_000_000.0;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
         return 0.0;
     }
 

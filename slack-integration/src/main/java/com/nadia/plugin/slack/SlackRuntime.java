@@ -156,7 +156,7 @@ public final class SlackRuntime {
         for (Runnable listener : statusListeners) {
             try {
                 listener.run();
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
         }
     }

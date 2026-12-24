@@ -131,7 +131,7 @@ public class BambuServiceImpl implements BambuService {
     }
     @Override public BambuErrorAnalysisService getErrorAnalysisService() { return errorAnalysisService; }
     @Override public boolean isNetworkApprovedFor(String ip) { return true; }
-    public void disconnectAll() { try { for (var c : activeClients.values()) { try { c.close(); } catch (Exception ignored) {} } activeClients.clear(); } catch (Exception ignored) {} }
+    public void disconnectAll() { try { for (var c : activeClients.values()) { try { c.close(); } catch (Exception _) {} } activeClients.clear(); } catch (Exception _) {} }
 
     // =========================================================================
     // Configuration Persistence
@@ -581,7 +581,7 @@ public class BambuServiceImpl implements BambuService {
             if (testClient != null) {
                 try {
                     testClient.close();
-                } catch (Exception ignored) {}
+                } catch (Exception _) {}
             }
         }
     }
@@ -657,7 +657,7 @@ public class BambuServiceImpl implements BambuService {
                     socket.send(packet1);
                     DatagramPacket packet2 = new DatagramPacket(sendData, sendData.length, InetAddress.getByName("255.255.255.255"), port);
                     socket.send(packet2);
-                } catch (Exception ignored) {}
+                } catch (Exception _) {}
             }
 
             long startTime = System.currentTimeMillis();
@@ -959,12 +959,12 @@ public class BambuServiceImpl implements BambuService {
                 if (watcher != null) {
                     try {
                         watcher.close();
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
                 if (newClient != null) {
                     try {
                         newClient.close();
-                    } catch (Exception ignored) {}
+                    } catch (Exception _) {}
                 }
                 return null;
             }
@@ -986,13 +986,13 @@ public class BambuServiceImpl implements BambuService {
         if (client != null) {
             try {
                 client.close();
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         }
         PrinterWatcher watcher = activeWatchers.remove(cleanIp);
         if (watcher != null) {
             try {
                 watcher.close();
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         }
         latestReports.remove(cleanIp);
     }
@@ -1116,7 +1116,7 @@ public class BambuServiceImpl implements BambuService {
                 watcher.subscribe(sub);
                 try {
                     latch.await(2, TimeUnit.SECONDS);
-                } catch (InterruptedException ignored) {
+                } catch (InterruptedException _) {
                 } finally {
                     watcher.unsubscribe(sub);
                 }
@@ -1191,14 +1191,14 @@ public class BambuServiceImpl implements BambuService {
                         if (trays != null) {
                             for (Map<String, Object> tray : trays) {
                                 int subId = 0;
-                                try { subId = Integer.parseInt(String.valueOf(tray.get("id"))); } catch (Exception ignored) {}
+                                try { subId = Integer.parseInt(String.valueOf(tray.get("id"))); } catch (Exception _) {}
                                 // Flatten 0-based unit/slot indices into 1-based global tray IDs (4 slots per AMS unit)
                                 int trayId = (amsIdx * 4) + subId + 1;
                                 String color = (String) tray.getOrDefault("tray_color", "");
                                 String trayType = (String) tray.getOrDefault("tray_type", "PLA");
                                 String trayBrand = (String) tray.getOrDefault("tray_sub_brands", trayType);
                                 int remain = 100;
-                                try { remain = Integer.parseInt(String.valueOf(tray.get("remain"))); } catch (Exception ignored) {}
+                                try { remain = Integer.parseInt(String.valueOf(tray.get("remain"))); } catch (Exception _) {}
                                 boolean active = String.valueOf(subId).equals(trayNow);
 
                                 Map<String, Object> trayEntry = new HashMap<>();
@@ -1267,19 +1267,19 @@ public class BambuServiceImpl implements BambuService {
         int coolingFan = 0;
         if (print.fanGear() != null) coolingFan = print.fanGear();
         else if (print.coolingFanSpeed() != null) {
-            try { coolingFan = Integer.parseInt(print.coolingFanSpeed()); } catch (Exception ignored) {}
+            try { coolingFan = Integer.parseInt(print.coolingFanSpeed()); } catch (Exception _) {}
         }
         stats.put("cooling_fan_speed", coolingFan);
 
         int auxFan = 0;
         if (print.bigFan1Speed() != null) {
-            try { auxFan = Integer.parseInt(print.bigFan1Speed()); } catch (Exception ignored) {}
+            try { auxFan = Integer.parseInt(print.bigFan1Speed()); } catch (Exception _) {}
         }
         stats.put("aux_fan_speed", auxFan);
 
         int chamberFan = 0;
         if (print.bigFan2Speed() != null) {
-            try { chamberFan = Integer.parseInt(print.bigFan2Speed()); } catch (Exception ignored) {}
+            try { chamberFan = Integer.parseInt(print.bigFan2Speed()); } catch (Exception _) {}
         }
         stats.put("chamber_fan_speed", chamberFan);
 
@@ -1331,13 +1331,13 @@ public class BambuServiceImpl implements BambuService {
         if (hmsMap.get("attr") instanceof Number n) {
             attr = n.longValue();
         } else if (hmsMap.get("attr") != null) {
-            try { attr = Long.parseLong(String.valueOf(hmsMap.get("attr")).trim()); } catch (Exception ignored) {}
+            try { attr = Long.parseLong(String.valueOf(hmsMap.get("attr")).trim()); } catch (Exception _) {}
         }
 
         if (hmsMap.get("code") instanceof Number n) {
             codeVal = n.longValue();
         } else if (hmsMap.get("code") != null) {
-            try { codeVal = Long.parseLong(String.valueOf(hmsMap.get("code")).trim()); } catch (Exception ignored) {}
+            try { codeVal = Long.parseLong(String.valueOf(hmsMap.get("code")).trim()); } catch (Exception _) {}
         }
 
         String rawCodeStr = String.valueOf(hmsMap.get("code"));

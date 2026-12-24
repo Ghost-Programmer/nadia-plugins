@@ -444,5 +444,5 @@ public class ChromeDevToolsService {
             // Best-effort cleanup; ignore if the remote object or session is already gone
         }
     }
-    public void close() { try { if (webSocket != null) { webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "shutdown"); } } catch (Exception ignored) {} isConnected = false; }
+    public void close() { try { if (webSocket != null) { webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "shutdown"); } } catch (Exception _) {} isConnected = false; }
 }

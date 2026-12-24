@@ -318,7 +318,7 @@ public class CalendarAlarmSchedulerServiceImpl implements CalendarAlarmScheduler
                 if (title.isEmpty()) title = "Calendar Meeting";
                 String display = localTime.format(DateTimeFormatter.ofPattern("hh:mm a"));
                 return new MeetingEvent(title, zdt.toInstant(), display);
-            } catch (Exception ignored) {
+            } catch (Exception _) {
                 // Ignore lines with out-of-range hour/minute numbers that are not valid wall-clock times
             }
         }

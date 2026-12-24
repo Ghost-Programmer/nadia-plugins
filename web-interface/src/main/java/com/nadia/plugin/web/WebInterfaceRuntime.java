@@ -91,7 +91,7 @@ public final class WebInterfaceRuntime {
         if (cronSubscription != null) {
             try {
                 cronSubscription.close();
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
             cronSubscription = null;
         }
@@ -228,7 +228,7 @@ public final class WebInterfaceRuntime {
         for (Runnable r : statusListeners) {
             try {
                 r.run();
-            } catch (Exception ignored) {
+            } catch (Exception _) {
             }
         }
     }

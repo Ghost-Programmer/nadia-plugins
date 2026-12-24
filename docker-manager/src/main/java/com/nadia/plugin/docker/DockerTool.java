@@ -60,7 +60,7 @@ public class DockerTool implements NadiaToolExtension {
                     if (!out.isEmpty()) out.append('\n');
                     out.append(line);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
         });
         boolean finished = p.waitFor(timeoutSeconds, TimeUnit.SECONDS);
         if (!finished) {

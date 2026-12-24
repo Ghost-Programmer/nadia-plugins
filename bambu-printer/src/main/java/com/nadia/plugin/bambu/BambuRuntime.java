@@ -48,7 +48,7 @@ public final class BambuRuntime {
                 if (instance.bambuService instanceof BambuServiceImpl impl) {
                     impl.disconnectAll();
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             instance = null;
         }
     }

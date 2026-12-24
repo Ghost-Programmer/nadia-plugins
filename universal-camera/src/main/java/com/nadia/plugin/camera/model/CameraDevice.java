@@ -1,5 +1,8 @@
 package com.nadia.plugin.camera.model;
 
+
+import lombok.Getter;
+import lombok.Setter;
 import java.util.Objects;
 
 /**
@@ -9,6 +12,8 @@ import java.util.Objects;
  * current streaming and recording status, and real-time operational telemetry.
  * </p>
  */
+@Getter
+@Setter
 public class CameraDevice {
 
     /** Unique immutable identifier for this camera device (e.g., "cam-local-0"). */
@@ -122,159 +127,6 @@ public class CameraDevice {
     }
 
     /**
-     * Returns the unique camera identifier.
-     *
-     * @return camera ID
-     */
-    public String getId() {
-        return id;
-    }
-
-    /**
-     * Returns the friendly display name.
-     *
-     * @return camera name
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the display name for the camera.
-     *
-     * @param name new camera name
-     */
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the camera type.
-     *
-     * @return camera type
-     */
-    public CameraType getType() {
-        return type;
-    }
-
-    /**
-     * Sets the camera type.
-     *
-     * @param type camera type
-     */
-    public void setType(CameraType type) {
-        this.type = type;
-    }
-
-    /**
-     * Returns the source connection URI or device identifier.
-     *
-     * @return connection URI string
-     */
-    public String getSourceUri() {
-        return sourceUri;
-    }
-
-    /**
-     * Sets the source connection URI.
-     *
-     * @param sourceUri connection URI string
-     */
-    public void setSourceUri(String sourceUri) {
-        this.sourceUri = sourceUri;
-    }
-
-    /**
-     * Returns the IP address or host name.
-     *
-     * @return IP address or null
-     */
-    public String getIpAddress() {
-        return ipAddress;
-    }
-
-    /**
-     * Sets the IP address or host name.
-     *
-     * @param ipAddress IP address
-     */
-    public void setIpAddress(String ipAddress) {
-        this.ipAddress = ipAddress;
-    }
-
-    /**
-     * Returns the network port number.
-     *
-     * @return port number
-     */
-    public int getPort() {
-        return port;
-    }
-
-    /**
-     * Sets the network port number.
-     *
-     * @param port port number
-     */
-    public void setPort(int port) {
-        this.port = port;
-    }
-
-    /**
-     * Returns the authentication username.
-     *
-     * @return username or null
-     */
-    public String getUsername() {
-        return username;
-    }
-
-    /**
-     * Sets the authentication username.
-     *
-     * @param username username
-     */
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    /**
-     * Returns the authentication password.
-     *
-     * @return password or null
-     */
-    public String getPassword() {
-        return password;
-    }
-
-    /**
-     * Sets the authentication password.
-     *
-     * @param password password
-     */
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    /**
-     * Returns the camera capabilities profile.
-     *
-     * @return capabilities descriptor
-     */
-    public CameraCapabilities getCapabilities() {
-        return capabilities;
-    }
-
-    /**
-     * Sets the camera capabilities profile.
-     *
-     * @param capabilities capabilities descriptor
-     */
-    public void setCapabilities(CameraCapabilities capabilities) {
-        this.capabilities = capabilities;
-    }
-
-    /**
      * Returns the current operational status.
      *
      * @return camera status
@@ -290,33 +142,6 @@ public class CameraDevice {
      */
     public void setStatus(CameraStatus status) {
         this.status = status;
-    }
-
-    /**
-     * Indicates whether this camera is a remote/manual entry.
-     *
-     * @return {@code true} if remote IP camera, {@code false} if local
-     */
-    public boolean isRemote() {
-        return remote;
-    }
-
-    /**
-     * Sets whether this camera is a remote IP camera.
-     *
-     * @param remote {@code true} for remote camera
-     */
-    public void setRemote(boolean remote) {
-        this.remote = remote;
-    }
-
-    /**
-     * Returns the last time this camera was seen or discovered.
-     *
-     * @return epoch timestamp
-     */
-    public long getLastSeenTimestamp() {
-        return lastSeenTimestamp;
     }
 
     /**

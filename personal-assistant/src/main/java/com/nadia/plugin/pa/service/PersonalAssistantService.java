@@ -561,7 +561,7 @@ public interface PersonalAssistantService {
      * @return list of {@link StaffBriefItem} records
      */
     default List<StaffBriefItem> getStaffBriefEntries() {
-        return Collections.emptyList();
+        return List.of();
     }
 
     /**

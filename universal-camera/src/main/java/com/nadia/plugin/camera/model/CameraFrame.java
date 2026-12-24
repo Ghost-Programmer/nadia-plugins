@@ -1,5 +1,7 @@
 package com.nadia.plugin.camera.model;
 
+
+import lombok.Getter;
 /**
  * Encapsulates an individual video frame captured from a camera stream.
  * <p>
@@ -7,6 +9,7 @@ package com.nadia.plugin.camera.model;
  * and image dimensions.
  * </p>
  */
+@Getter
 public class CameraFrame {
 
     /** Raw encoded or pixel image payload bytes for this frame. */
@@ -47,57 +50,4 @@ public class CameraFrame {
         this.format = format != null ? format : "image/jpeg";
     }
 
-    /**
-     * Returns the raw binary frame payload.
-     *
-     * @return byte array of image data
-     */
-    public byte[] getData() {
-        return data;
-    }
-
-    /**
-     * Returns the width of the frame in pixels.
-     *
-     * @return frame width
-     */
-    public int getWidth() {
-        return width;
-    }
-
-    /**
-     * Returns the height of the frame in pixels.
-     *
-     * @return frame height
-     */
-    public int getHeight() {
-        return height;
-    }
-
-    /**
-     * Returns the capture epoch timestamp in milliseconds.
-     *
-     * @return epoch milliseconds
-     */
-    public long getTimestamp() {
-        return timestamp;
-    }
-
-    /**
-     * Returns the sequential frame index counter.
-     *
-     * @return frame sequence index
-     */
-    public long getFrameIndex() {
-        return frameIndex;
-    }
-
-    /**
-     * Returns the image format MIME type.
-     *
-     * @return format string
-     */
-    public String getFormat() {
-        return format;
-    }
 }
