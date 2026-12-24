@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,16 +24,13 @@ import java.util.Objects;
  * Client for querying the UN OCHA ReliefWeb v2 API for humanitarian situation reports,
  * disaster emergencies, and country crisis profiles.
  */
-public class ReliefWebClient {
+public class ReliefWebClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(ReliefWebClient.class);
     public static final String DEFAULT_API_URL = "https://api.reliefweb.int/v2";
     private static final int DEFAULT_LIMIT = 15;
     private static final int MAX_LIMIT = 100;
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a ReliefWeb client backed by the given {@link HttpClient}.
@@ -41,8 +39,7 @@ public class ReliefWebClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public ReliefWebClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -269,36 +266,11 @@ public class ReliefWebClient {
         return base + endpointPath + "?appname=" + URLEncoder.encode(appname, StandardCharsets.UTF_8);
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) {
-            return defaultVal;
-        }
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static int clampLimit(Integer limit) {
+private static int clampLimit(Integer limit) {
         if (limit == null || limit <= 0) {
             return DEFAULT_LIMIT;
         }
         return Math.min(limit, MAX_LIMIT);
     }
 
-    private static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) {
-            return s != null ? s : "";
-        }
-        return s.substring(0, maxLen) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode node = objectMapper.createObjectNode();
-            node.put("status", "ERROR");
-            node.put("message", message);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

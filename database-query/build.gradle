@@ -15,16 +15,4 @@ dependencies {
     testImplementation 'com.h2database:h2:2.3.232'
 }
 
-tasks.named('jar') {
-    archiveBaseName = 'database-query'
-    manifest {
-        attributes(
-            'Plugin-Id': 'database-query',
-            'Plugin-Version': project.version.toString(),
-            'Plugin-Provider': 'Miller Software Solutions LLC',
-            'Plugin-Description': project.description,
-            'Plugin-License': 'Apache-2.0',
-            'Plugin-Class': 'com.nadia.plugin.database.DatabaseQueryPlugin'
-        )
-    }
-}
+nadiaPlugin 'com.nadia.plugin.database.DatabaseQueryPlugin'

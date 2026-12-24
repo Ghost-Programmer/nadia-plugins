@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +30,7 @@ import java.util.Objects;
  * {@code https://acleddata.com/oauth/token} with cached token auto-refresh) and legacy
  * {@code email} + {@code apiKey} query parameter authentication.</p>
  */
-public class AcledClient {
+public class AcledClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(AcledClient.class);
     public static final String DEFAULT_API_URL = "https://acleddata.com/api/acled/read";
@@ -38,9 +39,6 @@ public class AcledClient {
     private static final int DEFAULT_LIMIT = 25;
     private static final int MAX_LIMIT = 500;
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private volatile String cachedAccessToken;
     private volatile long tokenExpiryMs;
@@ -52,8 +50,7 @@ public class AcledClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public AcledClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -334,46 +331,17 @@ public class AcledClient {
         }
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) {
-            return defaultVal;
-        }
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static void appendParam(StringBuilder sb, String key, String value) {
+private static void appendParam(StringBuilder sb, String key, String value) {
         if (value != null && !value.isBlank()) {
             sb.append('&').append(key).append('=').append(encode(value.trim()));
         }
     }
 
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    private static int clampLimit(Integer limit, int defaultVal) {
+private static int clampLimit(Integer limit, int defaultVal) {
         if (limit == null || limit <= 0) {
             return defaultVal;
         }
         return Math.min(limit, MAX_LIMIT);
     }
 
-    private static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) {
-            return s != null ? s : "";
-        }
-        return s.substring(0, maxLen) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode node = objectMapper.createObjectNode();
-            node.put("status", "ERROR");
-            node.put("message", message);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

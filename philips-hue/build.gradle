@@ -10,20 +10,4 @@ javafx {
     configuration = 'compileOnly'
 }
 
-dependencies {
-    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
-}
-
-tasks.named('jar') {
-    archiveBaseName = 'philips-hue'
-    manifest {
-        attributes(
-            'Plugin-Id': 'philips-hue',
-            'Plugin-Version': project.version.toString(),
-            'Plugin-Provider': 'Miller Software Solutions LLC',
-            'Plugin-Description': project.description,
-            'Plugin-License': 'Apache-2.0',
-            'Plugin-Class': 'com.nadia.plugin.hue.PhilipsHuePlugin'
-        )
-    }
-}
+nadiaPlugin 'com.nadia.plugin.hue.PhilipsHuePlugin'

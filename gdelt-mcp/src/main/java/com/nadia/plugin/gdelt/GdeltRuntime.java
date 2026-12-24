@@ -1,87 +1,18 @@
 package com.nadia.plugin.gdelt;
 
+import com.nadia.app.plugin.api.HttpClientHolder;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 
-import java.net.http.HttpClient;
-import java.time.Duration;
-
-/**
- * Singleton runtime managing the shared {@link HttpClient} and {@link GdeltClient}
- * lifecycle for the {@code gdelt-mcp} plugin.
- */
+/** Singleton runtime managing the shared {@code HttpClient} and {@link GdeltClient} lifecycle. */
 public final class GdeltRuntime {
 
     private static final GdeltRuntime INSTANCE = new GdeltRuntime();
+    private final HttpClientHolder<GdeltClient> holder = new HttpClientHolder<>(GdeltClient::new);
 
-    private volatile NadiaPluginContext context;
-    private volatile HttpClient httpClient;
-    private volatile GdeltClient client;
+    private GdeltRuntime() {}
 
-    private GdeltRuntime() {
-    }
-
-    /**
-     * Returns the singleton runtime instance.
-     *
-     * @return the {@code GdeltRuntime} instance
-     */
-    public static GdeltRuntime getInstance() {
-        return INSTANCE;
-    }
-
-    /**
-     * Initializes the shared HTTP client and GDELT client.
-     *
-     * @param context the host {@link NadiaPluginContext}
-     */
-    public synchronized void initialize(NadiaPluginContext context) {
-        this.context = context;
-        if (this.httpClient == null) {
-            this.httpClient = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofSeconds(15))
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build();
-        }
-        this.client = new GdeltClient(this.httpClient, context);
-    }
-
-    /**
-     * Returns the active {@link GdeltClient}, lazily creating one if needed.
-     *
-     * @return active {@link GdeltClient}
-     */
-    public GdeltClient getClient() {
-        GdeltClient current = this.client;
-        if (current == null) {
-            synchronized (this) {
-                if (this.client == null) {
-                    if (this.httpClient == null) {
-                        this.httpClient = HttpClient.newBuilder()
-                                .connectTimeout(Duration.ofSeconds(15))
-                                .followRedirects(HttpClient.Redirect.NORMAL)
-                                .build();
-                    }
-                    this.client = new GdeltClient(this.httpClient, this.context);
-                }
-                current = this.client;
-            }
-        }
-        return current;
-    }
-
-    /**
-     * Shuts down the runtime and releases HTTP client resources.
-     */
-    public synchronized void shutdown() {
-        this.client = null;
-        this.context = null;
-        if (this.httpClient != null) {
-            try {
-                this.httpClient.close();
-            } catch (Exception ignored) {
-                // Best-effort cleanup
-            }
-            this.httpClient = null;
-        }
-    }
+    public static GdeltRuntime getInstance() { return INSTANCE; }
+    public void initialize(NadiaPluginContext context) { holder.initialize(context); }
+    public GdeltClient getClient() { return holder.getClient(); }
+    public void shutdown() { holder.shutdown(); }
 }

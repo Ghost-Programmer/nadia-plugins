@@ -72,6 +72,22 @@ subprojects { subproject ->
         ]
     }
 
+    ext.nadiaPlugin = { String pluginClass ->
+        tasks.named('jar') {
+            archiveBaseName = subproject.name
+            manifest {
+                attributes(
+                    'Plugin-Id': subproject.name,
+                    'Plugin-Version': subproject.version.toString(),
+                    'Plugin-Provider': 'Miller Software Solutions LLC',
+                    'Plugin-Description': subproject.description ?: '',
+                    'Plugin-License': 'Apache-2.0',
+                    'Plugin-Class': pluginClass
+                )
+            }
+        }
+    }
+
     tasks.register('installPlugin', Copy) {
         group = 'nadia'
         description = 'Builds and installs this PF4J plugin JAR into ~/.nadia/plugins/, removing older versions of the same plugin.'

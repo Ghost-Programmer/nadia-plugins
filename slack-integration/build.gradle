@@ -17,17 +17,4 @@ dependencies {
     compileOnly 'org.commonmark:commonmark-ext-gfm-tables:0.24.0'
 }
 
-tasks.named('jar') {
-    archiveBaseName = 'slack-integration'
-    manifest {
-        attributes(
-            'Plugin-Id': 'slack-integration',
-            'Plugin-Version': project.version.toString(),
-            'Plugin-Provider': 'Miller Software Solutions LLC',
-            'Plugin-Description': project.description,
-            'Plugin-License': 'Apache-2.0',
-            'Plugin-Class': 'com.nadia.plugin.slack.SlackIntegrationPlugin'
-        )
-    }
-}
-
+nadiaPlugin 'com.nadia.plugin.slack.SlackIntegrationPlugin'

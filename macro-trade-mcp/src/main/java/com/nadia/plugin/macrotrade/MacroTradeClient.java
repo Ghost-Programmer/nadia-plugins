@@ -3,6 +3,7 @@ package com.nadia.plugin.macrotrade;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,16 +22,13 @@ import java.util.Objects;
  * Client for querying FRED macroeconomic series, IMF DataMapper global economic indicators,
  * and WTO Timeseries trade &amp; tariff data.
  */
-public class MacroTradeClient {
+public class MacroTradeClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(MacroTradeClient.class);
     private static final String FRED_OBS_URL = "https://api.stlouisfed.org/fred/series/observations";
     private static final String IMF_DATAMAPPER_BASE = "https://www.imf.org/external/datamapper/api/v1";
     private static final String WTO_DATA_URL = "https://api.wto.org/timeseries/v1/data";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code MacroTradeClient}.
@@ -39,8 +37,7 @@ public class MacroTradeClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public MacroTradeClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -157,42 +154,4 @@ public class MacroTradeClient {
         }
     }
 
-    private String sendJson(HttpRequest req, String source) throws Exception {
-        HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            return errorJson(source + " returned HTTP " + resp.statusCode() + ": " + truncate(resp.body(), 300));
-        }
-        JsonNode parsed = objectMapper.readTree(resp.body());
-        ObjectNode out = objectMapper.createObjectNode();
-        out.put("status", "OK");
-        out.put("source", source);
-        out.set("data", parsed);
-        return objectMapper.writeValueAsString(out);
-    }
-
-    private String getProp(String key) {
-        if (context == null) return "";
-        String val = context.getProperty(key, "");
-        return val != null ? val.trim() : "";
-    }
-
-    private static String encode(String s) {
-        return URLEncoder.encode(s, StandardCharsets.UTF_8);
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) return s != null ? s : "";
-        return s.substring(0, max) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

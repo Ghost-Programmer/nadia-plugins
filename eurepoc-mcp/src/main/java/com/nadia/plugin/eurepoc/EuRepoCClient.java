@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +39,7 @@ import java.util.Objects;
  * </ol>
  * Loaded datasets are cached in memory for 6 hours to keep queries fast.</p>
  */
-public class EuRepoCClient {
+public class EuRepoCClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(EuRepoCClient.class);
     static final String ZENODO_DISCOVERY_URL =
@@ -47,9 +48,6 @@ public class EuRepoCClient {
     private static final int DEFAULT_LIMIT = 20;
     private static final int MAX_LIMIT = 100;
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final String zenodoDiscoveryUrl;
 
     private volatile List<Map<String, String>> cachedIncidents;
@@ -70,8 +68,7 @@ public class EuRepoCClient {
      * Package-private constructor allowing custom Zenodo discovery URL for testing.
      */
     EuRepoCClient(HttpClient httpClient, NadiaPluginContext context, String zenodoDiscoveryUrl) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
         this.zenodoDiscoveryUrl = zenodoDiscoveryUrl;
     }
 
@@ -535,25 +532,13 @@ public class EuRepoCClient {
         }
     }
 
-    private String getProp(String key) {
-        if (context == null) {
-            return "";
-        }
-        String val = context.getProperty(key, "");
-        return val != null ? val.trim() : "";
-    }
-
-    private static void appendParam(StringBuilder sb, String key, String value) {
+private static void appendParam(StringBuilder sb, String key, String value) {
         if (value != null && !value.isBlank()) {
             sb.append('&').append(key).append('=').append(encode(value.trim()));
         }
     }
 
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    private static String norm(String s) {
+private static String norm(String s) {
         return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
     }
 
@@ -564,21 +549,4 @@ public class EuRepoCClient {
         return Math.min(limit, MAX_LIMIT);
     }
 
-    private static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) {
-            return s != null ? s : "";
-        }
-        return s.substring(0, maxLen) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode node = objectMapper.createObjectNode();
-            node.put("status", "ERROR");
-            node.put("message", message);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

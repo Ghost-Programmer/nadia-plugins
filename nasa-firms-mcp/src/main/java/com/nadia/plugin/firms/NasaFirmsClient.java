@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,15 +22,12 @@ import java.util.Objects;
  * Client for querying NASA FIRMS (Fire Information for Resource Management System) active fire
  * hotspots and NASA EONET (Earth Observatory Natural Event Tracker) v3 events.
  */
-public class NasaFirmsClient {
+public class NasaFirmsClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(NasaFirmsClient.class);
     public static final String DEFAULT_EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3";
     private static final String FIRMS_AREA_BASE = "https://firms.modaps.eosdis.nasa.gov/api/area/csv";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code NasaFirmsClient} backed by the given {@link HttpClient}.
@@ -38,8 +36,7 @@ public class NasaFirmsClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public NasaFirmsClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -160,29 +157,4 @@ public class NasaFirmsClient {
         }
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) return defaultVal;
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static String encode(String s) {
-        return URLEncoder.encode(s, StandardCharsets.UTF_8);
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) return s != null ? s : "";
-        return s.substring(0, max) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

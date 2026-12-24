@@ -19,7 +19,7 @@
       "attributes": {
         "org.gradle.category": "library",
         "org.gradle.dependency.bundling": "external",
-        "org.gradle.jvm.version": 23,
+        "org.gradle.jvm.version": 25,
         "org.gradle.libraryelements": "jar",
         "org.gradle.usage": "java-api"
       },
@@ -54,11 +54,11 @@
         {
           "name": "nadia-plugin-api-1.0.0.jar",
           "url": "nadia-plugin-api-1.0.0.jar",
-          "size": 4563,
-          "sha512": "791d20857b5dc3a94cb9d3ae7ae4479718f6243cd9fcea716eaa78323ce08021f0886b4ce33d07723fac6cb2b64b73f54ff43bd6cbd0f04f96d2bc36bf0212bb",
-          "sha256": "5f24fc2dd3a46907cea997366fabf3d5a34bdf9702018bf5983bf5966fb53ff4",
-          "sha1": "3082232823388f50d542904868edac19066bfdeb",
-          "md5": "7d420a6fc52f0d23b6a57f6e107bce0b"
+          "size": 4564,
+          "sha512": "598ad15632626a03aeb423618179d4161e73cd3d99cfb7189386b3980323ff0fcfde8b89cb012b253ce990b446770c609f0f3429be511fa90d3db082cd875239",
+          "sha256": "aa4857ebf64c6ca5fff41fefe3595316a6fe28b428d643a720d8f35e55040273",
+          "sha1": "d282c7dffc42155d95aabe6e69aa60dd4218a548",
+          "md5": "9c3ebee3c45d482dad236f65fe690319"
         }
       ]
     },
@@ -67,7 +67,7 @@
       "attributes": {
         "org.gradle.category": "library",
         "org.gradle.dependency.bundling": "external",
-        "org.gradle.jvm.version": 23,
+        "org.gradle.jvm.version": 25,
         "org.gradle.libraryelements": "jar",
         "org.gradle.usage": "java-runtime"
       },
@@ -177,11 +177,11 @@
         {
           "name": "nadia-plugin-api-1.0.0.jar",
           "url": "nadia-plugin-api-1.0.0.jar",
-          "size": 4563,
-          "sha512": "791d20857b5dc3a94cb9d3ae7ae4479718f6243cd9fcea716eaa78323ce08021f0886b4ce33d07723fac6cb2b64b73f54ff43bd6cbd0f04f96d2bc36bf0212bb",
-          "sha256": "5f24fc2dd3a46907cea997366fabf3d5a34bdf9702018bf5983bf5966fb53ff4",
-          "sha1": "3082232823388f50d542904868edac19066bfdeb",
-          "md5": "7d420a6fc52f0d23b6a57f6e107bce0b"
+          "size": 4564,
+          "sha512": "598ad15632626a03aeb423618179d4161e73cd3d99cfb7189386b3980323ff0fcfde8b89cb012b253ce990b446770c609f0f3429be511fa90d3db082cd875239",
+          "sha256": "aa4857ebf64c6ca5fff41fefe3595316a6fe28b428d643a720d8f35e55040273",
+          "sha1": "d282c7dffc42155d95aabe6e69aa60dd4218a548",
+          "md5": "9c3ebee3c45d482dad236f65fe690319"
         }
       ]
     },

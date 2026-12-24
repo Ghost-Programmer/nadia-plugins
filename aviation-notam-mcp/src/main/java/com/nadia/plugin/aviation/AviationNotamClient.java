@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,16 +29,13 @@ import java.util.Objects;
 /**
  * Client for FAA NAS Airport Delays, FAA NOTAM API, and live military/state ADS-B flights.
  */
-public class AviationNotamClient {
+public class AviationNotamClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(AviationNotamClient.class);
     public static final String FAA_NAS_STATUS_URL = "https://nasstatus.faa.gov/api/airport-status-information";
     public static final String FAA_NOTAM_URL = "https://external-api.faa.gov/notamapi/v1/notams";
     public static final String DEFAULT_ADSB_MIL_URL = "https://api.adsb.lol/v2/mil";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs an {@code AviationNotamClient}.
@@ -46,8 +44,7 @@ public class AviationNotamClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public AviationNotamClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -230,20 +227,4 @@ public class AviationNotamClient {
         if (v != null && !v.isEmpty()) node.put(k, v);
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) return defaultVal;
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

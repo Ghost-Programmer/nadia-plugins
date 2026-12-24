@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +38,7 @@ import java.util.regex.Pattern;
  * Client for querying the official CISA Known Exploited Vulnerabilities (KEV) JSON catalog
  * and CISA Cybersecurity Advisories / ICS Advisories / Alerts RSS feeds.
  */
-public class CisaKevClient {
+public class CisaKevClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(CisaKevClient.class);
     public static final String DEFAULT_KEV_URL =
@@ -53,9 +54,6 @@ public class CisaKevClient {
     private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<[^>]+>");
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private volatile JsonNode cachedKevCatalog;
     private volatile long kevCacheTimestampMs;
@@ -67,8 +65,7 @@ public class CisaKevClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public CisaKevClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -401,15 +398,7 @@ public class CisaKevClient {
         return WHITESPACE_PATTERN.matcher(noTags).replaceAll(" ").trim();
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) {
-            return defaultVal;
-        }
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static String norm(String s) {
+private static String norm(String s) {
         return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
     }
 
@@ -420,21 +409,4 @@ public class CisaKevClient {
         return Math.min(limit, MAX_LIMIT);
     }
 
-    private static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) {
-            return s != null ? s : "";
-        }
-        return s.substring(0, maxLen) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode node = objectMapper.createObjectNode();
-            node.put("status", "ERROR");
-            node.put("message", message);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

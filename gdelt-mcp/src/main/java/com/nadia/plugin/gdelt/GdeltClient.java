@@ -3,6 +3,7 @@ package com.nadia.plugin.gdelt;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,7 @@ import java.util.Objects;
  * Client for querying the GDELT Project 2.0 DOC and GEO APIs for real-time global news articles,
  * media volume/tone timelines, and geocoded event locations.
  */
-public class GdeltClient {
+public class GdeltClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(GdeltClient.class);
     public static final String DEFAULT_DOC_API_URL = "https://api.gdeltproject.org/api/v2/doc/doc";
@@ -29,9 +30,6 @@ public class GdeltClient {
     private static final int DEFAULT_MAX_RECORDS = 25;
     private static final int MAX_RECORDS = 250;
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a GDELT client backed by the given {@link HttpClient}.
@@ -40,8 +38,7 @@ public class GdeltClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public GdeltClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -190,25 +187,13 @@ public class GdeltClient {
         };
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) {
-            return defaultVal;
-        }
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static void appendParam(StringBuilder sb, String key, String value) {
+private static void appendParam(StringBuilder sb, String key, String value) {
         if (value != null && !value.isBlank()) {
             sb.append('&').append(key).append('=').append(encode(value.trim()));
         }
     }
 
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    private static String defaultIfBlank(String val, String fallback) {
+private static String defaultIfBlank(String val, String fallback) {
         return (val == null || val.isBlank()) ? fallback : val.trim();
     }
 
@@ -219,21 +204,4 @@ public class GdeltClient {
         return Math.min(val, max);
     }
 
-    private static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) {
-            return s != null ? s : "";
-        }
-        return s.substring(0, maxLen) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode node = objectMapper.createObjectNode();
-            node.put("status", "ERROR");
-            node.put("message", message);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

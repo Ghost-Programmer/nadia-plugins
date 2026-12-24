@@ -3,6 +3,7 @@ package com.nadia.plugin.factcheck;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,14 +20,11 @@ import java.util.Objects;
 /**
  * Client for querying the Google Fact Check Tools API v1alpha1 for published fact-checks.
  */
-public class FactCheckClient {
+public class FactCheckClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(FactCheckClient.class);
     private static final String API_URL = "https://factchecktools.googleapis.com/v1alpha1/claims:search";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code FactCheckClient}.
@@ -35,8 +33,7 @@ public class FactCheckClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public FactCheckClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -94,18 +91,4 @@ public class FactCheckClient {
         }
     }
 
-    private static String encode(String s) {
-        return URLEncoder.encode(s, StandardCharsets.UTF_8);
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

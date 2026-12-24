@@ -19,7 +19,7 @@
       "attributes": {
         "org.gradle.category": "library",
         "org.gradle.dependency.bundling": "external",
-        "org.gradle.jvm.version": 23,
+        "org.gradle.jvm.version": 25,
         "org.gradle.libraryelements": "jar",
         "org.gradle.usage": "java-api"
       },
@@ -101,6 +101,28 @@
           ]
         },
         {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-databind",
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        },
+        {
           "group": "org.slf4j",
           "module": "slf4j-api",
           "version": {
@@ -130,11 +152,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0.jar",
           "url": "nadia-plugin-api-core-1.0.0.jar",
-          "size": 26306,
-          "sha512": "4db6a1345068ee64311a31c8889736fe1efc3ef887c13b077cb33599e4d8af097896cbdfefc6ccd90ae13a670cbbb0cbd92c94ed8a94d60174ebad592586c456",
-          "sha256": "edb0e023eff955bbe92eea5101397e2af26d5ae7122ff179c6e543888684bda7",
-          "sha1": "017ee6ff3b4dcd8b2e4bbb912ff6b01b59206d0e",
-          "md5": "cd60a5e1dcd65fac0136aee324a57518"
+          "size": 33860,
+          "sha512": "5ecdb4c11bcd9e307c7b4153d67430878138a5f6e744ca13631c402efa31eb620181aa7a9b102906ad89d25efbcb6382d11d99503bd4957d0a34f5f9fa69a73a",
+          "sha256": "e4bf285ee77a77b6a7e1276912c23ba40f8b50dab42861213e6b0851dd4aa7e5",
+          "sha1": "a4232bbd7579eacfd107e567536c27f17551c68d",
+          "md5": "1a0fc8a96b7a2920edc5543558aa6fa4"
         }
       ]
     },
@@ -143,7 +165,7 @@
       "attributes": {
         "org.gradle.category": "library",
         "org.gradle.dependency.bundling": "external",
-        "org.gradle.jvm.version": 23,
+        "org.gradle.jvm.version": 25,
         "org.gradle.libraryelements": "jar",
         "org.gradle.usage": "java-runtime"
       },
@@ -225,6 +247,28 @@
           ]
         },
         {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-databind",
+          "excludes": [
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-reload4j"
+            },
+            {
+              "group": "org.slf4j",
+              "module": "slf4j-log4j12"
+            },
+            {
+              "group": "ch.qos.reload4j",
+              "module": "reload4j"
+            },
+            {
+              "group": "log4j",
+              "module": "log4j"
+            }
+          ]
+        },
+        {
           "group": "org.slf4j",
           "module": "slf4j-api",
           "version": {
@@ -254,11 +298,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0.jar",
           "url": "nadia-plugin-api-core-1.0.0.jar",
-          "size": 26306,
-          "sha512": "4db6a1345068ee64311a31c8889736fe1efc3ef887c13b077cb33599e4d8af097896cbdfefc6ccd90ae13a670cbbb0cbd92c94ed8a94d60174ebad592586c456",
-          "sha256": "edb0e023eff955bbe92eea5101397e2af26d5ae7122ff179c6e543888684bda7",
-          "sha1": "017ee6ff3b4dcd8b2e4bbb912ff6b01b59206d0e",
-          "md5": "cd60a5e1dcd65fac0136aee324a57518"
+          "size": 33860,
+          "sha512": "5ecdb4c11bcd9e307c7b4153d67430878138a5f6e744ca13631c402efa31eb620181aa7a9b102906ad89d25efbcb6382d11d99503bd4957d0a34f5f9fa69a73a",
+          "sha256": "e4bf285ee77a77b6a7e1276912c23ba40f8b50dab42861213e6b0851dd4aa7e5",
+          "sha1": "a4232bbd7579eacfd107e567536c27f17551c68d",
+          "md5": "1a0fc8a96b7a2920edc5543558aa6fa4"
         }
       ]
     },
@@ -274,11 +318,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0-sources.jar",
           "url": "nadia-plugin-api-core-1.0.0-sources.jar",
-          "size": 24201,
-          "sha512": "d99d207d437dde705054ce784233f3aafc15a25040316b9742579ac0079edb7f18c6575a07be7caebb3da0fe9e35a2760f4bcfb8fd14ca78615007b7d4f40732",
-          "sha256": "b7ba1a9fa11c65db39b307feaaae58d04d80dea73659fa0e34a413b4b6374fbb",
-          "sha1": "abc400895fadc720ed86001f3d6b52def0e5ac77",
-          "md5": "9d9c82a8c20e3cbe81a9e0e752bf1611"
+          "size": 28883,
+          "sha512": "d6ab8aac24ae868ab8267c9f5b34bc8f078134a26182c684c28ecae59103cbd8055c1b8a68f2adafacad6a3f8515c2c34f7a7ea2f336778b7aa34a05c02c833b",
+          "sha256": "9ce08d4ccd5f992baf23c6f587915b1df489efd4ce1a68d8f9fdcc53394b01ac",
+          "sha1": "24de0ee8aa7c96152e96a3333053bcf84b09403d",
+          "md5": "b653ef7a865344946df5434f72cd6746"
         }
       ]
     },
@@ -294,11 +338,11 @@
         {
           "name": "nadia-plugin-api-core-1.0.0-javadoc.jar",
           "url": "nadia-plugin-api-core-1.0.0-javadoc.jar",
-          "size": 4252401,
-          "sha512": "0fef3d02529b50b392466139339bddd5be429d6616b0f04d25d9801574254440a7cc74111ff3607c68c945625a8b066688e848c7bbddd404b0eb1dea41b8000f",
-          "sha256": "26afa97c40e773966ee447779ef14cb0b2aa7cb54571e376573b9b0ef65cdf38",
-          "sha1": "105e88b7f5d0a55445952aee13881d54fbd60037",
-          "md5": "c02e7bf24c0487c6615fa6a5378efc54"
+          "size": 4270094,
+          "sha512": "3aa1b590effe2437c4847aef6c4e73ebec0725afe0815c4cb192e1e9091be902465a9ec87de0c6d04d3d0ef31be81f0d3ebf9ca8671ab0d2076fe53be3dec5c6",
+          "sha256": "d38e0a69eb39d0ce745283116ebda8fcb34b8bfd4620662afdf89c77b40b5920",
+          "sha1": "0d9f33c5e011c167d50b5d06baf0865308ba3bf6",
+          "md5": "0311485602cfabf6124b44266c8a6080"
         }
       ]
     }

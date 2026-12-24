@@ -3,6 +3,7 @@ package com.nadia.plugin.ucdp;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,15 +22,12 @@ import java.util.Objects;
  * Client for querying the Uppsala Conflict Data Program (UCDP) GED API and the
  * UNHCR Refugee Population Statistics API.
  */
-public class UcdpDisplacementClient {
+public class UcdpDisplacementClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(UcdpDisplacementClient.class);
     public static final String DEFAULT_UCDP_URL = "https://ucdpapi.pcr.uu.se/api/gedevents/24.1";
     public static final String DEFAULT_UNHCR_URL = "https://api.unhcr.org/population/v1/population/";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code UcdpDisplacementClient} backed by the given {@link HttpClient}.
@@ -38,8 +36,7 @@ public class UcdpDisplacementClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public UcdpDisplacementClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -134,31 +131,10 @@ public class UcdpDisplacementClient {
         }
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) return defaultVal;
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static void appendParam(StringBuilder sb, String key, String val) {
+private static void appendParam(StringBuilder sb, String key, String val) {
         if (val != null && !val.isBlank()) {
             sb.append('&').append(key).append('=').append(URLEncoder.encode(val.trim(), StandardCharsets.UTF_8));
         }
     }
 
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) return s != null ? s : "";
-        return s.substring(0, max) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

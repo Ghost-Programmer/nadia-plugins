@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,15 +23,12 @@ import java.util.Objects;
  * Client for retrieving geopolitical and macroeconomic prediction market odds from
  * Polymarket's Gamma API and Metaculus's public forecasting API.
  */
-public class PolymarketClient {
+public class PolymarketClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(PolymarketClient.class);
     public static final String DEFAULT_POLYMARKET_URL = "https://gamma-api.polymarket.com";
     public static final String DEFAULT_METACULUS_URL = "https://www.metaculus.com/api2";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code PolymarketClient}.
@@ -39,8 +37,7 @@ public class PolymarketClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public PolymarketClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -146,24 +143,4 @@ public class PolymarketClient {
         }
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) return defaultVal;
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static String encode(String s) {
-        return URLEncoder.encode(s, StandardCharsets.UTF_8);
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

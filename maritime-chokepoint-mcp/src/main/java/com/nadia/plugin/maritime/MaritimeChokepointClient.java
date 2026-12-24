@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +23,7 @@ import java.util.Objects;
  * Client providing curated strategic global maritime chokepoint reference data and live
  * NGA Maritime Safety Information (MSI) Broadcast Navigational Warnings.
  */
-public class MaritimeChokepointClient {
+public class MaritimeChokepointClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(MaritimeChokepointClient.class);
     public static final String DEFAULT_NGA_MSI_URL = "https://msi.nga.mil/api/publications/broadcast-warn?output=json";
@@ -49,9 +50,6 @@ public class MaritimeChokepointClient {
                     "9.5,54.5,13.0,57.8", "Baltic Sea maritime exit & energy transit", "Shadow fleet, subsea cable/pipeline risk")
     );
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code MaritimeChokepointClient}.
@@ -60,8 +58,7 @@ public class MaritimeChokepointClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public MaritimeChokepointClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -172,20 +169,4 @@ public class MaritimeChokepointClient {
         }
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) return defaultVal;
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

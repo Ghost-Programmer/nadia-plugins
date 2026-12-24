@@ -17,16 +17,4 @@ dependencies {
     testImplementation 'org.openjfx:javafx-base:23:win'
 }
 
-tasks.named('jar') {
-    archiveBaseName = 'ical-calendar'
-    manifest {
-        attributes(
-            'Plugin-Id': 'ical-calendar',
-            'Plugin-Version': project.version.toString(),
-            'Plugin-Provider': 'Miller Software Solutions LLC',
-            'Plugin-Description': project.description,
-            'Plugin-License': 'Apache-2.0',
-            'Plugin-Class': 'com.nadia.plugin.ical.IcsCalendarPlugin'
-        )
-    }
-}
+nadiaPlugin 'com.nadia.plugin.ical.IcsCalendarPlugin'

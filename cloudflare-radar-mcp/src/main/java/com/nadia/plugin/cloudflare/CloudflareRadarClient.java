@@ -3,6 +3,7 @@ package com.nadia.plugin.cloudflare;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,16 +22,13 @@ import java.util.Objects;
  * Client for querying the Cloudflare Radar v4 API for Internet outages, traffic anomalies,
  * Layer 7 / Layer 3 DDoS attack telemetry, and BGP hijack/route-leak events.
  */
-public class CloudflareRadarClient {
+public class CloudflareRadarClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(CloudflareRadarClient.class);
     public static final String DEFAULT_API_URL = "https://api.cloudflare.com/client/v4/radar";
     private static final int DEFAULT_LIMIT = 20;
     private static final int MAX_LIMIT = 100;
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a Cloudflare Radar client backed by the given {@link HttpClient}.
@@ -39,8 +37,7 @@ public class CloudflareRadarClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public CloudflareRadarClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -173,15 +170,7 @@ public class CloudflareRadarClient {
         }
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) {
-            return defaultVal;
-        }
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static void appendParam(StringBuilder sb, String key, String value) {
+private static void appendParam(StringBuilder sb, String key, String value) {
         if (value != null && !value.isBlank()) {
             sb.append('&').append(key).append('=').append(URLEncoder.encode(value.trim(), StandardCharsets.UTF_8));
         }
@@ -202,21 +191,4 @@ public class CloudflareRadarClient {
         return Math.min(limit, MAX_LIMIT);
     }
 
-    private static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) {
-            return s != null ? s : "";
-        }
-        return s.substring(0, maxLen) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode node = objectMapper.createObjectNode();
-            node.put("status", "ERROR");
-            node.put("message", message);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

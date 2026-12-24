@@ -3,6 +3,7 @@ package com.nadia.plugin.threatintel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +21,7 @@ import java.util.Objects;
 /**
  * Client for querying NIST NVD CVE 2.0, AbuseIPDB v2, AlienVault OTX v1, and abuse.ch URLhaus.
  */
-public class ThreatIntelClient {
+public class ThreatIntelClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(ThreatIntelClient.class);
     private static final String NVD_BASE = "https://services.nvd.nist.gov/rest/json/cves/2.0";
@@ -29,9 +30,6 @@ public class ThreatIntelClient {
     private static final String URLHAUS_HOST_URL = "https://urlhaus-api.abuse.ch/v1/host/";
     private static final String URLHAUS_URL_URL = "https://urlhaus-api.abuse.ch/v1/url/";
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * Constructs a {@code ThreatIntelClient}.
@@ -40,8 +38,7 @@ public class ThreatIntelClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public ThreatIntelClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -204,29 +201,4 @@ public class ThreatIntelClient {
         };
     }
 
-    private String getProp(String key) {
-        if (context == null) return "";
-        String val = context.getProperty(key, "");
-        return val != null ? val.trim() : "";
-    }
-
-    private static String encode(String s) {
-        return URLEncoder.encode(s, StandardCharsets.UTF_8);
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) return s != null ? s : "";
-        return s.substring(0, max) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }

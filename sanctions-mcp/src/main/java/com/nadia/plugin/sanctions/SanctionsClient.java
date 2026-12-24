@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nadia.app.plugin.api.AbstractJsonHttpClient;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,16 +26,13 @@ import java.util.Objects;
  * Client for global sanctions screening via OpenSanctions API (when configured) with automatic
  * fallback to the official keyless U.S. Treasury OFAC SDN CSV list (cached for 6 hours).
  */
-public class SanctionsClient {
+public class SanctionsClient extends AbstractJsonHttpClient {
 
     private static final Logger logger = LoggerFactory.getLogger(SanctionsClient.class);
     public static final String DEFAULT_OPENSANCTIONS_URL = "https://api.opensanctions.org";
     public static final String DEFAULT_OFAC_SDN_URL = "https://www.treasury.gov/ofac/downloads/sdn.csv";
     private static final long OFAC_CACHE_TTL_MS = Duration.ofHours(6).toMillis();
 
-    private final HttpClient httpClient;
-    private final NadiaPluginContext context;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private volatile List<String[]> cachedOfacRows;
     private volatile long ofacCacheTimestampMs;
@@ -46,8 +44,7 @@ public class SanctionsClient {
      * @param context    optional host {@link NadiaPluginContext}
      */
     public SanctionsClient(HttpClient httpClient, NadiaPluginContext context) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
-        this.context = context;
+        super(httpClient, context);
     }
 
     /**
@@ -233,29 +230,4 @@ public class SanctionsClient {
         return "-0-".equals(v) ? "" : v;
     }
 
-    private String getProp(String key, String defaultVal) {
-        if (context == null) return defaultVal;
-        String val = context.getProperty(key, defaultVal);
-        return (val != null && !val.isBlank()) ? val.trim() : defaultVal;
-    }
-
-    private static String encode(String s) {
-        return URLEncoder.encode(s, StandardCharsets.UTF_8);
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null || s.length() <= max) return s != null ? s : "";
-        return s.substring(0, max) + "...";
-    }
-
-    private String errorJson(String message) {
-        try {
-            ObjectNode n = objectMapper.createObjectNode();
-            n.put("status", "ERROR");
-            n.put("message", message);
-            return objectMapper.writeValueAsString(n);
-        } catch (Exception e) {
-            return "{\"status\":\"ERROR\",\"message\":\"Serialization error\"}";
-        }
-    }
 }
