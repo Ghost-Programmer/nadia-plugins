@@ -1,0 +1,17 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Per-user daily Markdown diary, live preview, ongoing Therapist AI Staff conversation mode with full transcript recording, and AI diary inspection tools for Nadia.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls', 'javafx.fxml', 'javafx.web' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+}
+
+nadiaPlugin 'com.nadia.plugin.diary.DiaryPlugin'

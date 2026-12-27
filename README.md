@@ -39,6 +39,7 @@ Plugins in this repository can extend Nadia at runtime with new **AI agent tools
 | [`philips-hue`](./philips-hue) | `philips-hue` | `i18n/` (5 locales) | Philips Hue Bridge discovery/pairing, room/light scene control, visual flash alerts, and `💡 Philips Hue` dockable. |
 | [`network-ops-center`](./network-ops-center) | `network-ops-center` | `i18n/` (5 locales) | Zero-trust subnet authorization, Nmap topology discovery, DNS/WHOIS/MAC lookup, printer discovery, and `🌐 Network Operations Center` dockable. |
 | [`personal-assistant`](./personal-assistant) | `personal-assistant` | `i18n/` (5 locales) | Executive dashboard, Gmail IMAP IDLE push, Google Drive/Calendar alarms, and `👩‍💼 Personal Assistant` dockable. |
+| [`diary`](./diary) | `diary` | `i18n/` (5 locales) | Per-user daily Markdown diary editor/viewer, ongoing **Therapist** Conversation Mode with full transcript recording, and AI diary tools (`📓 Diary` dockable). |
 | [`database-query`](./database-query) | `database-query` | `i18n/` (5 locales) | External SQL database connection profiles, schema inspection, read/query tools, and `🗄️ Databases` Settings tab. |
 | [`wordpress-connector`](./wordpress-connector) | `wordpress-connector` | `i18n/` (5 locales) | WordPress site connection manager (`getWordpressSitesList`) and `📝 WordPress` Settings tab. |
 | [`chrome-devtools`](./chrome-devtools) | `chrome-devtools` | — | Headless Chrome DevTools browser automation, DOM snapshots, screenshots, `web_search`, and `web_scrape`. |
