@@ -10,7 +10,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.bytedeco.javacv.Frame;
 import org.bytedeco.javacv.Java2DFrameConverter;
+import org.bytedeco.javacv.OpenCVFrameConverter;
 import org.bytedeco.javacv.OpenCVFrameGrabber;
+import org.bytedeco.opencv.global.opencv_videoio;
+import org.bytedeco.opencv.opencv_core.Mat;
+import org.bytedeco.opencv.opencv_videoio.VideoCapture;
+import org.bytedeco.opencv.opencv_videoio.VideoWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -81,14 +86,17 @@ public class CameraServiceImpl implements CameraService {
     /** Global subscribers notified of camera lifecycle and capture {@link CameraEvent}s. */
     private final List<Consumer<CameraEvent>> cameraEventListeners = new CopyOnWriteArrayList<>();
 
+    /** Guards concurrent OS camera discovery probes so parallel refreshes share one scan. */
+    private final Object localDiscoveryLock = new Object();
+
     /**
      * Constructs a new {@code CameraService}.
      *
-     * @param layoutService  service for persisting remote camera configurations
-     * @param eventPublisher publisher for application camera events
+     * @param pluginContext host plugin context for resolving capture directories and settings
      */
     public CameraServiceImpl(NadiaPluginContext pluginContext) {
         this.pluginContext = pluginContext;
+        initDirectories();
     }
 
     @Override
@@ -222,17 +230,19 @@ public class CameraServiceImpl implements CameraService {
      */
     @Override
     public void discoverLocalCameras() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("win")) {
-            discoverWindowsCameras();
-        } else if (os.contains("linux")) {
-            discoverLinuxCameras();
-        } else if (os.contains("mac")) {
-            discoverMacCameras();
-        }
+        synchronized (localDiscoveryLock) {
+            String os = System.getProperty("os.name", "").toLowerCase();
+            if (os.contains("win")) {
+                discoverWindowsCameras();
+            } else if (os.contains("linux")) {
+                discoverLinuxCameras();
+            } else if (os.contains("mac")) {
+                discoverMacCameras();
+            }
 
-        if (cameraRegistry.isEmpty()) {
-            discoverFallbackLocalCameras();
+            if (cameraRegistry.isEmpty()) {
+                discoverFallbackLocalCameras();
+            }
         }
     }
 
@@ -1351,8 +1361,11 @@ public class CameraServiceImpl implements CameraService {
         /** Epoch millisecond timestamp marking the start of the current FPS window. */
         private final AtomicLong fpsStartTime = new AtomicLong(System.currentTimeMillis());
 
-        /** Currently open OpenCV frame grabber for physical webcams, or {@code null}. */
+        /** Currently open OpenCV frame grabber for non-Windows physical webcams, or {@code null}. */
         private volatile OpenCVFrameGrabber activeGrabber = null;
+
+        /** Currently open OpenCV DirectShow/VideoCapture handle for Windows webcams, or {@code null}. */
+        private volatile VideoCapture activeCapture = null;
 
         /** Currently open Bambu TLS camera session, or {@code null}. */
 
@@ -1395,6 +1408,15 @@ public class CameraServiceImpl implements CameraService {
                     logger.debug("[CameraService] Error closing grabber: {}", e.getMessage());
                 }
                 activeGrabber = null;
+            }
+            if (activeCapture != null) {
+                try {
+                    logger.info("[CameraService] Releasing DirectShow VideoCapture for {}", device.getName());
+                    activeCapture.release();
+                } catch (Exception e) {
+                    logger.debug("[CameraService] Error closing VideoCapture: {}", e.getMessage());
+                }
+                activeCapture = null;
             }
         }
 
@@ -1487,13 +1509,23 @@ public class CameraServiceImpl implements CameraService {
         private void runBambuTlsCameraLoop(int defaultW, int defaultH) { device.setStatus(CameraStatus.ERROR); device.setLastErrorMessage("Use the bambu-printer plugin for Bambu chamber cameras."); }
 
         /**
-         * Captures frames from a local USB or integrated webcam via {@link OpenCVFrameGrabber},
-         * converting native frames to JPEG at ~30 FPS.
+         * Captures frames from a local USB or integrated webcam.
+         * <p>
+         * On Windows, uses OpenCV's DirectShow backend ({@code CAP_DSHOW}) with MJPG negotiation
+         * so device indices match {@link #discoverWindowsCameras()}'s alphabetical DirectShow order
+         * and USB 2.0 webcams such as the Logitech HD Pro Webcam C920 stream reliably without MSMF
+         * stalls. Falls back to driver defaults or {@code CAP_ANY} if needed.
+         * </p>
          *
          * @param defaultW preferred capture width in pixels (falls back to driver default if rejected)
          * @param defaultH preferred capture height in pixels (falls back to driver default if rejected)
          */
         private void runPhysicalWebcamLoop(int defaultW, int defaultH) {
+            boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+            if (isWindows) {
+                runWindowsDirectShowWebcamLoop(defaultW, defaultH);
+                return;
+            }
             OpenCVFrameGrabber grabber = null;
             Java2DFrameConverter converter = null;
             try {
@@ -1556,6 +1588,9 @@ public class CameraServiceImpl implements CameraService {
                         consecutiveNullFrames++;
                         if (consecutiveNullFrames > 150) { // ~5 seconds of continuous null frames
                             logger.warn("[CameraService] Physical webcam stopped delivering frames: {}", device.getName());
+                            device.setStatus(CameraStatus.ERROR);
+                            device.setLastErrorMessage("Camera stopped delivering video frames (check if another app is using it).");
+                            publishEvent(CameraEvent.ActionType.STATUS_CHANGED, device, null, device.getLastErrorMessage());
                             break;
                         }
                     }
@@ -1584,6 +1619,174 @@ public class CameraServiceImpl implements CameraService {
                     } catch (Exception _) {}
                 }
                 this.activeGrabber = null;
+            }
+        }
+
+        /**
+         * Captures frames on Windows using OpenCV {@link VideoCapture} with the DirectShow backend
+         * ({@code CAP_DSHOW}) and MJPG FOURCC negotiation, falling back cleanly to driver defaults
+         * and {@code CAP_ANY} if the first backend yields no frames.
+         *
+         * @param defaultW preferred capture width in pixels
+         * @param defaultH preferred capture height in pixels
+         */
+        private void runWindowsDirectShowWebcamLoop(int defaultW, int defaultH) {
+            VideoCapture capture = null;
+            Mat mat = new Mat();
+            try (OpenCVFrameConverter.ToMat matConverter = new OpenCVFrameConverter.ToMat();
+                 Java2DFrameConverter java2dConverter = new Java2DFrameConverter()) {
+                int deviceIndex = parseCameraDeviceIndex(device);
+                int targetW = (defaultW > 0) ? defaultW : 1280;
+                int targetH = (defaultH > 0) ? defaultH : 720;
+
+                // 1. DirectShow + MJPG (optimal for Logitech C920 and USB UVC webcams, matches alphabetical index)
+                capture = openAndWarmupCapture(deviceIndex, opencv_videoio.CAP_DSHOW, true, targetW, targetH, mat);
+                // 2. DirectShow with driver default format & resolution
+                if (capture == null && running.get()) {
+                    logger.info("[CameraService] Retrying '{}' [index {}] with DirectShow default format...", device.getName(), deviceIndex);
+                    capture = openAndWarmupCapture(deviceIndex, opencv_videoio.CAP_DSHOW, false, 0, 0, mat);
+                }
+                // 3. OpenCV default backend (MSMF / CAP_ANY) fallback
+                if (capture == null && running.get()) {
+                    logger.info("[CameraService] Retrying '{}' [index {}] with CAP_ANY fallback...", device.getName(), deviceIndex);
+                    capture = openAndWarmupCapture(deviceIndex, opencv_videoio.CAP_ANY, false, 0, 0, mat);
+                }
+
+                if (capture == null || !capture.isOpened()) {
+                    throw new IOException("Cannot open camera '" + device.getName() + "' (index " + deviceIndex + ") or no video frames received.");
+                }
+
+                this.activeCapture = capture;
+                int actualW = (int) capture.get(opencv_videoio.CAP_PROP_FRAME_WIDTH);
+                int actualH = (int) capture.get(opencv_videoio.CAP_PROP_FRAME_HEIGHT);
+                if (actualW > 0 && actualH > 0) {
+                    device.setCurrentResolution(actualW + "x" + actualH);
+                }
+
+                device.setStatus(CameraStatus.STREAMING);
+                publishEvent(CameraEvent.ActionType.STATUS_CHANGED, device, null, "Streaming live video from " + device.getName());
+                logger.info("[CameraService] Windows camera opened for '{}' [index {}] ({}x{})",
+                        device.getName(), deviceIndex, actualW, actualH);
+
+                // Emit the already-grabbed warm-up frame immediately so UI shows video without delay
+                if (!mat.empty()) {
+                    emitMatFrame(mat, matConverter, java2dConverter);
+                }
+
+                int consecutiveNullFrames = 0;
+                while (running.get()) {
+                    long start = System.currentTimeMillis();
+                    boolean ok = false;
+                    try {
+                        ok = capture.read(mat);
+                    } catch (Exception e) {
+                        logger.debug("[CameraService] Error reading Mat from {}: {}", device.getName(), e.getMessage());
+                    }
+
+                    if (ok && !mat.empty() && mat.cols() > 0 && mat.rows() > 0) {
+                        consecutiveNullFrames = 0;
+                        emitMatFrame(mat, matConverter, java2dConverter);
+                    } else {
+                        consecutiveNullFrames++;
+                        if (consecutiveNullFrames > 150) {
+                            logger.warn("[CameraService] Windows webcam stopped delivering frames: {}", device.getName());
+                            device.setStatus(CameraStatus.ERROR);
+                            device.setLastErrorMessage("Camera stopped delivering video frames (check if another app is using it).");
+                            publishEvent(CameraEvent.ActionType.STATUS_CHANGED, device, null, device.getLastErrorMessage());
+                            break;
+                        }
+                    }
+
+                    long elapsed = System.currentTimeMillis() - start;
+                    long sleepTime = Math.max(5, 33 - elapsed);
+                    Thread.sleep(sleepTime);
+                }
+            } catch (Throwable e) {
+                logger.error("[CameraService] Windows webcam stream error for '{}': {}", device.getName(), e.getMessage(), e);
+                device.setStatus(CameraStatus.ERROR);
+                String userMsg = formatWebcamErrorMessage(e, device.getName());
+                device.setLastErrorMessage(userMsg);
+                publishEvent(CameraEvent.ActionType.STATUS_CHANGED, device, null, userMsg);
+            } finally {
+                try {
+                    mat.close();
+                } catch (Exception _) {}
+                if (capture != null) {
+                    try {
+                        capture.release();
+                    } catch (Exception _) {}
+                }
+                this.activeCapture = null;
+            }
+        }
+
+        /**
+         * Opens a {@link VideoCapture} with the requested backend and verifies at least one non-empty
+         * frame can be read within a short warm-up window.
+         *
+         * @param deviceIndex   zero-based camera index
+         * @param apiPreference OpenCV backend constant (e.g. {@code CAP_DSHOW} or {@code CAP_ANY})
+         * @param useMjpg       whether to negotiate MJPG FOURCC (helps USB 2.0 webcams like Logitech C920)
+         * @param targetW       desired width, or 0 for driver default
+         * @param targetH       desired height, or 0 for driver default
+         * @param warmMat       reusable {@link Mat} populated with the first valid frame
+         * @return opened {@link VideoCapture} delivering frames, or {@code null} on failure
+         */
+        private VideoCapture openAndWarmupCapture(
+                int deviceIndex, int apiPreference, boolean useMjpg, int targetW, int targetH, Mat warmMat) {
+            VideoCapture cap = new VideoCapture();
+            try {
+                if (!cap.open(deviceIndex, apiPreference)) {
+                    cap.release();
+                    return null;
+                }
+                if (useMjpg) {
+                    cap.set(opencv_videoio.CAP_PROP_FOURCC, VideoWriter.fourcc((byte) 'M', (byte) 'J', (byte) 'P', (byte) 'G'));
+                }
+                if (targetW > 0 && targetH > 0) {
+                    cap.set(opencv_videoio.CAP_PROP_FRAME_WIDTH, targetW);
+                    cap.set(opencv_videoio.CAP_PROP_FRAME_HEIGHT, targetH);
+                }
+                cap.set(opencv_videoio.CAP_PROP_FPS, 30);
+
+                // Warm up up to ~2.5s for USB webcams (C920 autofocus/exposure init can take ~1s)
+                for (int attempt = 0; attempt < 25 && running.get(); attempt++) {
+                    if (cap.read(warmMat) && !warmMat.empty() && warmMat.cols() > 0 && warmMat.rows() > 0) {
+                        return cap;
+                    }
+                    Thread.sleep(100);
+                }
+                cap.release();
+                return null;
+            } catch (Exception e) {
+                logger.debug("[CameraService] Capture attempt (idx={}, api={}, mjpg={}) failed: {}",
+                        deviceIndex, apiPreference, useMjpg, e.getMessage());
+                try {
+                    cap.release();
+                } catch (Exception _) {}
+                return null;
+            }
+        }
+
+        /**
+         * Converts an OpenCV {@link Mat} to JPEG bytes and dispatches it to camera frame listeners.
+         *
+         * @param mat             non-empty OpenCV frame matrix
+         * @param matConverter    converter from {@link Mat} to JavaCV {@link Frame}
+         * @param java2dConverter converter from {@link Frame} to {@link BufferedImage}
+         * @throws IOException if JPEG encoding fails
+         */
+        private void emitMatFrame(
+                Mat mat, OpenCVFrameConverter.ToMat matConverter, Java2DFrameConverter java2dConverter) throws IOException {
+            Frame frame = matConverter.convert(mat);
+            if (frame == null) return;
+            BufferedImage img = java2dConverter.convert(frame);
+            if (img == null) return;
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            boolean written = ImageIO.write(img, "jpg", baos);
+            byte[] jpegBytes = baos.toByteArray();
+            if (written && jpegBytes.length > 0) {
+                processJpegFrame(jpegBytes, img.getWidth(), img.getHeight());
             }
         }
 

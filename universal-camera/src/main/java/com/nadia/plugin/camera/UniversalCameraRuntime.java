@@ -23,6 +23,12 @@ public final class UniversalCameraRuntime {
         this.context = context;
         this.cameraService = new CameraServiceImpl(context);
         this.emeetPixyService = new EmeetPixyServiceImpl(cameraService, context);
+        // Kick off OS + ONVIF camera discovery immediately and push updated cards to the Hub
+        this.cameraService.discoverCamerasAsync().thenRun(() -> {
+            if (context != null) {
+                context.requestDeviceHubRefresh();
+            }
+        });
     }
 
     public static synchronized UniversalCameraRuntime getOrCreate(NadiaPluginContext context) {
