@@ -1,6 +1,8 @@
 package com.nadia.plugin.meeting.ui;
 
 import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.PluginAmbientMeetingBridge;
+import com.nadia.app.plugin.api.PluginAmbientMeetingRecord;
 import com.nadia.app.plugin.api.ui.PluginMarkdownRenderer;
 import com.nadia.plugin.meeting.MeetingCapturePlugin;
 import com.nadia.plugin.meeting.MeetingCaptureRuntime;
@@ -90,6 +92,13 @@ public class MeetingCaptureView extends BorderPane {
     private final VBox analysisMarkdownContainer = new VBox(8);
     private final FlowPane slidesGallery = new FlowPane(10, 10);
     private final VBox audioFilesBox = new VBox(8);
+
+    // Ambient Meeting Recall controls (consolidated from Activity & Scale Center)
+    private final Label ambientStatusLabel = new Label("Idle");
+    private final Button ambientStartStopBtn = new Button("🎙️ Start Ambient Recall");
+    private final TextField ambientTitleField = new TextField("Engineering Sync");
+    private final TextField ambientDenylistField = new TextField();
+    private final ListView<PluginAmbientMeetingRecord> ambientHistoryList = new ListView<>();
 
     private volatile MeetingSession activeRecordingSession;
     private volatile MeetingSession selectedSession;
@@ -436,9 +445,156 @@ public class MeetingCaptureView extends BorderPane {
                 new Tab("📝 Transcript", transcriptTab),
                 new Tab("✨ Summary & Analysis", analysisTab),
                 new Tab("📷 Captured Slides", slidesScroll),
-                new Tab("🎧 Audio & Files", audioFilesBox)
+                new Tab("🎧 Audio & Files", audioFilesBox),
+                new Tab("🧠 Ambient Recall", buildAmbientRecallTab())
         );
         return tabs;
+    }
+
+    /**
+     * Builds the consolidated **Ambient Recall** tab (moved from {@code ActivityAndScaleCenterView})
+     * backed by Nadia's {@link PluginAmbientMeetingBridge} for opt-in ambient capture, secret-redacted
+     * live notes, privacy denylist management, and card-based action-item recall history.
+     *
+     * @return configured Ambient Recall tab {@link VBox}
+     */
+    private VBox buildAmbientRecallTab() {
+        PluginAmbientMeetingBridge bridge = context != null
+                ? context.getAmbientMeetingBridge().orElse(null)
+                : null;
+
+        if (bridge == null) {
+            Label unavailable = new Label("Ambient Meeting Recall host service is unavailable in this environment.");
+            unavailable.setWrapText(true);
+            unavailable.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 12px;");
+            VBox fallback = new VBox(unavailable);
+            fallback.setPadding(new Insets(14));
+            return fallback;
+        }
+
+        ambientTitleField.setStyle(darkInputStyle());
+        ambientTitleField.setPrefWidth(230);
+
+        ambientStartStopBtn.setStyle(
+                "-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
+                        + "-fx-background-radius: 8; -fx-padding: 7 14; -fx-cursor: hand;");
+        ambientStartStopBtn.setOnAction(e -> {
+            if (bridge.isRecording()) {
+                bridge.stopAndSummarizeSession();
+            } else {
+                bridge.startMeetingSession(ambientTitleField.getText());
+            }
+            refreshAmbientRecall(bridge);
+        });
+
+        ambientStatusLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        HBox controls = new HBox(10, labelMuted("Meeting:"), ambientTitleField, ambientStartStopBtn, ambientStatusLabel);
+        controls.setAlignment(Pos.CENTER_LEFT);
+
+        // Live manual note / transcript augmentation with automatic secret redaction
+        TextField noteSpeakerField = new TextField("Me");
+        noteSpeakerField.setStyle(darkInputStyle());
+        noteSpeakerField.setPrefWidth(100);
+
+        TextField noteTextField = new TextField();
+        noteTextField.setPromptText("Add live meeting note or 'Action: follow up with design team'...");
+        noteTextField.setStyle(darkInputStyle());
+        HBox.setHgrow(noteTextField, Priority.ALWAYS);
+
+        Button addNoteBtn = new Button("+ Add Segment");
+        addNoteBtn.setStyle(actionBtnStyle("#6366f1"));
+        addNoteBtn.setOnAction(e -> {
+            if (!noteTextField.getText().isBlank()) {
+                bridge.appendTranscriptSegment(noteSpeakerField.getText(), noteTextField.getText());
+                noteTextField.clear();
+                refreshAmbientRecall(bridge);
+            }
+        });
+        HBox noteRow = new HBox(8, noteSpeakerField, noteTextField, addNoteBtn);
+        noteRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Privacy denylist editor
+        ambientDenylistField.setStyle(darkInputStyle());
+        ambientDenylistField.setText(String.join(", ", bridge.getPrivacyDenylist()));
+        HBox.setHgrow(ambientDenylistField, Priority.ALWAYS);
+
+        Button saveDenyBtn = new Button("Save Denylist");
+        saveDenyBtn.setStyle(actionBtnStyle("#f59e0b"));
+        saveDenyBtn.setOnAction(e -> bridge.setPrivacyDenylistFromCsv(ambientDenylistField.getText()));
+
+        HBox denyRow = new HBox(8, labelMuted("🔒 Privacy Denylist:"), ambientDenylistField, saveDenyBtn);
+        denyRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Card-based Ambient Recall history list
+        ambientHistoryList.setStyle(
+                "-fx-background-color: transparent; -fx-control-inner-background: #0b1120; "
+                        + "-fx-background-insets: 0; -fx-padding: 2;");
+        ambientHistoryList.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(PluginAmbientMeetingRecord item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                    setText(null);
+                    setStyle("-fx-background-color: transparent; -fx-padding: 0;");
+                    return;
+                }
+                Label titleLbl = new Label("🎙️ " + item.title());
+                titleLbl.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 12.5px;");
+                Label summaryLbl = new Label(item.summary());
+                summaryLbl.setWrapText(true);
+                summaryLbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+
+                VBox card = new VBox(4, titleLbl, summaryLbl);
+                if (item.extractedActionItems() != null && !item.extractedActionItems().isEmpty()) {
+                    Label acts = new Label("✅ Actions: " + String.join("  |  ", item.extractedActionItems()));
+                    acts.setWrapText(true);
+                    acts.setStyle("-fx-text-fill: #6ee7b7; -fx-font-size: 11px;");
+                    card.getChildren().add(acts);
+                }
+                card.setPadding(new Insets(8, 10, 8, 10));
+                card.setStyle(
+                        "-fx-background-color: #1e293b; -fx-background-radius: 10; "
+                                + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 10; -fx-border-width: 1;");
+                setGraphic(card);
+                setStyle("-fx-background-color: transparent; -fx-padding: 4 2 4 2;");
+            }
+        });
+        VBox.setVgrow(ambientHistoryList, Priority.ALWAYS);
+
+        refreshAmbientRecall(bridge);
+
+        VBox box = new VBox(10, controls, noteRow, denyRow, ambientHistoryList);
+        box.setPadding(new Insets(12));
+        return box;
+    }
+
+    /**
+     * Synchronizes the Ambient Recall recording controls, status badge, and archived recall cards
+     * with the host {@link PluginAmbientMeetingBridge}.
+     *
+     * @param bridge host ambient meeting recall bridge
+     */
+    private void refreshAmbientRecall(PluginAmbientMeetingBridge bridge) {
+        if (bridge == null) {
+            return;
+        }
+        if (bridge.isRecording()) {
+            ambientStartStopBtn.setText("⏹ Stop & Summarize");
+            ambientStartStopBtn.setStyle(
+                    "-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold;"
+                            + "-fx-background-radius: 8; -fx-padding: 7 14; -fx-cursor: hand;");
+            ambientStatusLabel.setText("🔴 Recording: " + bridge.getActiveMeetingTitle()
+                    + " (" + bridge.getActiveSegmentCount() + " segments)");
+        } else {
+            ambientStartStopBtn.setText("🎙️ Start Ambient Recall");
+            ambientStartStopBtn.setStyle(
+                    "-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
+                            + "-fx-background-radius: 8; -fx-padding: 7 14; -fx-cursor: hand;");
+            ambientStatusLabel.setText("Idle — " + bridge.getHistory().size() + " archived session(s)");
+        }
+        ambientHistoryList.getItems().setAll(bridge.getHistory());
     }
 
     private void populateDevices() {
