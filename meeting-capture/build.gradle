@@ -1,0 +1,17 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Multi-Screen Meeting Capture, Dual-Channel Audio (Mic + Speakers), Always-On-Top Snap Slide Overlay, Transcription (Offline STT / Whisper), and AI Analysis PF4J plugin for Nadia.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls', 'javafx.fxml', 'javafx.web' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+}
+
+nadiaPlugin 'com.nadia.plugin.meeting.MeetingCapturePlugin'

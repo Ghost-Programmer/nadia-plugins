@@ -1,0 +1,598 @@
+package com.nadia.plugin.meeting.ui;
+
+import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.ui.PluginMarkdownRenderer;
+import com.nadia.plugin.meeting.MeetingCapturePlugin;
+import com.nadia.plugin.meeting.MeetingCaptureRuntime;
+import com.nadia.plugin.meeting.capture.DualAudioCaptureEngine;
+import com.nadia.plugin.meeting.capture.ScreenCaptureManager;
+import com.nadia.plugin.meeting.capture.ScreenCaptureManager.MonitorInfo;
+import com.nadia.plugin.meeting.model.MeetingSession;
+import com.nadia.plugin.meeting.service.MeetingAnalysisService;
+import com.nadia.plugin.meeting.service.MeetingTranscriptionService;
+import com.nadia.plugin.meeting.storage.MeetingStorageRepository;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+
+import javax.imageio.ImageIO;
+import java.awt.Desktop;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Dedicated BentoFX dockable view ({@code 🎙️ Meeting Capture}) for multi-screen focused meeting
+ * recording (microphone + system speakers), always-on-top slide snapping, transcription, and AI analysis.
+ */
+public class MeetingCaptureView extends BorderPane {
+
+    private final NadiaPluginContext context;
+    private final MeetingStorageRepository storage;
+    private final ScreenCaptureManager screenManager;
+    private final DualAudioCaptureEngine audioEngine;
+    private final MeetingTranscriptionService transcriptionService;
+    private final MeetingAnalysisService analysisService;
+    private final FloatingSnapOverlay floatingOverlay = new FloatingSnapOverlay();
+
+    // Capture controls
+    private final TextField titleField = new TextField("Team Meeting");
+    private final ComboBox<MonitorInfo> monitorCombo = new ComboBox<>();
+    private final ComboBox<String> micCombo = new ComboBox<>();
+    private final ComboBox<String> speakerCombo = new ComboBox<>();
+    private final Button recordBtn = new Button("🔴 Start Capture");
+    private final Button snapSlideBtn = new Button("📸 Snap Slide");
+    private final Button floatingPillBtn = new Button("📌 Floating Pill");
+    private final Label statusBadge = new Label("Idle");
+    private final Label elapsedLabel = new Label("00:00");
+
+    // Live monitoring strip
+    private final ImageView screenPreview = new ImageView();
+    private final ProgressBar micMeter = new ProgressBar(0.0);
+    private final ProgressBar speakerMeter = new ProgressBar(0.0);
+
+    // Archive rail
+    private final TextField archiveSearchField = new TextField();
+    private final ListView<MeetingSession> archiveList = new ListView<>();
+
+    // Detail tabs
+    private final TextArea transcriptArea = new TextArea();
+    private final ScrollPane analysisScroll = new ScrollPane();
+    private final VBox analysisMarkdownContainer = new VBox(8);
+    private final FlowPane slidesGallery = new FlowPane(10, 10);
+    private final VBox audioFilesBox = new VBox(8);
+
+    private volatile MeetingSession activeRecordingSession;
+    private volatile MeetingSession selectedSession;
+    private long recordingStartedEpochSec = 0L;
+    private Timeline recordingTimer;
+
+    public MeetingCaptureView(NadiaPluginContext context) {
+        this.context = context;
+        MeetingCaptureRuntime rt = MeetingCaptureRuntime.getInstance();
+        this.storage = rt.getStorage();
+        this.screenManager = rt.getScreenManager();
+        this.audioEngine = rt.getAudioEngine();
+        this.transcriptionService = rt.getTranscriptionService();
+        this.analysisService = rt.getAnalysisService();
+
+        getStyleClass().add("workspace-canvas");
+        setPadding(new Insets(12));
+
+        setTop(buildTopCaptureBar());
+        setLeft(buildArchiveRail());
+        setCenter(buildMainWorkspace());
+
+        populateDevices();
+        refreshArchive("");
+        refreshScreenPreviewAsync();
+    }
+
+    private VBox buildTopCaptureBar() {
+        titleField.setStyle(darkInputStyle());
+        titleField.setPrefWidth(185);
+        titleField.setPromptText("Meeting title...");
+
+        monitorCombo.setPrefWidth(220);
+        monitorCombo.setOnAction(e -> refreshScreenPreviewAsync());
+
+        Button identifyDisplaysBtn = new Button("🆔");
+        identifyDisplaysBtn.setTooltip(new javafx.scene.control.Tooltip("Flash screen numbers on all connected monitors"));
+        identifyDisplaysBtn.setStyle(actionBtnStyle("#38bdf8"));
+        identifyDisplaysBtn.setOnAction(e -> {
+            MonitorInfo cur = monitorCombo.getValue();
+            MonitorIdentifyOverlay.showScreenNumbers(cur != null ? cur.index() : 0);
+        });
+
+        micCombo.setPrefWidth(175);
+        speakerCombo.setPrefWidth(210);
+
+        recordBtn.setStyle(
+                "-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
+                        + "-fx-background-radius: 10; -fx-padding: 7 14; -fx-cursor: hand;");
+        recordBtn.setOnAction(e -> toggleRecording());
+
+        snapSlideBtn.setStyle(actionBtnStyle("#6366f1"));
+        snapSlideBtn.setDisable(true);
+        snapSlideBtn.setOnAction(e -> captureSlideNow());
+
+        floatingPillBtn.setStyle(actionBtnStyle("#a78bfa"));
+        floatingPillBtn.setOnAction(e -> {
+            if (floatingOverlay.isShowing()) {
+                floatingOverlay.close();
+            } else {
+                floatingOverlay.showOnMonitor(monitorCombo.getValue(), this::captureSlideNow, this::stopAndProcessMeeting);
+            }
+        });
+
+        elapsedLabel.setStyle("-fx-text-fill: #f8fafc; -fx-font-family: 'Consolas', monospace; -fx-font-size: 13px; -fx-font-weight: bold;");
+        statusBadge.setStyle("-fx-background-color: rgba(56,189,248,0.2); -fx-text-fill: #7dd3fc; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 12;");
+
+        HBox row1 = new HBox(8, labelMuted("Title:"), titleField, labelMuted("Display:"), monitorCombo,
+                identifyDisplaysBtn, recordBtn, snapSlideBtn, floatingPillBtn, elapsedLabel, statusBadge);
+        row1.setAlignment(Pos.CENTER_LEFT);
+
+        // Live preview + dual audio VU strip
+        screenPreview.setFitWidth(150);
+        screenPreview.setFitHeight(84);
+        screenPreview.setPreserveRatio(true);
+
+        Button refreshPreviewBtn = new Button("↻ Preview");
+        refreshPreviewBtn.setStyle(actionBtnStyle("#38bdf8"));
+        refreshPreviewBtn.setOnAction(e -> refreshScreenPreviewAsync());
+
+        micMeter.setPrefWidth(140);
+        speakerMeter.setPrefWidth(140);
+        micMeter.setStyle("-fx-accent: #10b981;");
+        speakerMeter.setStyle("-fx-accent: #38bdf8;");
+
+        VBox audioControls = new VBox(6,
+                new HBox(8, labelMuted("🎤 Mic:"), micCombo, micMeter),
+                new HBox(8, labelMuted("🔊 Speakers:"), speakerCombo, speakerMeter));
+        audioControls.setAlignment(Pos.CENTER_LEFT);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox row2 = new HBox(12, screenPreview, refreshPreviewBtn, audioControls, spacer);
+        row2.setAlignment(Pos.CENTER_LEFT);
+
+        VBox topCard = new VBox(10, row1, row2);
+        topCard.setPadding(new Insets(12));
+        topCard.setStyle(
+                "-fx-background-color: rgba(15, 23, 42, 0.9); -fx-background-radius: 12;"
+                        + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 12;");
+        BorderPane.setMargin(topCard, new Insets(0, 0, 10, 0));
+        return topCard;
+    }
+
+    private VBox buildArchiveRail() {
+        Label heading = new Label("Meeting Archive");
+        heading.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 13px;");
+
+        archiveSearchField.setPromptText("Search meetings...");
+        archiveSearchField.setStyle(darkInputStyle());
+        archiveSearchField.textProperty().addListener((obs, o, n) -> refreshArchive(n));
+
+        archiveList.setStyle(darkListStyle());
+        archiveList.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(MeetingSession item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                    setText(null);
+                    setStyle("-fx-background-color: transparent;");
+                    return;
+                }
+                Label badge = new Label("●");
+                badge.setMinSize(22, 22);
+                badge.setMaxSize(22, 22);
+                badge.setAlignment(Pos.CENTER);
+                badge.setStyle(
+                        "-fx-background-color: rgba(99, 102, 241, 0.25); -fx-text-fill: #818cf8;"
+                                + "-fx-font-size: 11px; -fx-background-radius: 11;");
+
+                Label t = new Label(item.title != null ? item.title : "Untitled Meeting");
+                t.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 12px;");
+                Label meta = new Label(item.durationSeconds + "s • "
+                        + (item.slidePaths != null ? item.slidePaths.size() : 0) + " slides");
+                meta.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 10.5px;");
+                VBox textCol = new VBox(2, t, meta);
+                HBox.setHgrow(textCol, Priority.ALWAYS);
+
+                HBox row = new HBox(8, badge, textCol);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setPadding(new Insets(5, 6, 5, 6));
+                setGraphic(row);
+                setStyle(isSelected()
+                        ? "-fx-background-color: rgba(99, 102, 241, 0.22); -fx-border-color: rgba(99,102,241,0.5); -fx-border-width: 0 0 1 0;"
+                        : "-fx-background-color: transparent; -fx-border-color: rgba(30,41,59,0.7); -fx-border-width: 0 0 1 0;");
+            }
+        });
+        archiveList.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> {
+            if (n != null) displaySession(n);
+        });
+        VBox.setVgrow(archiveList, Priority.ALWAYS);
+
+        Button deleteBtn = new Button("✕ Delete Selected");
+        deleteBtn.setStyle(actionBtnStyle("#ef4444"));
+        deleteBtn.setMaxWidth(Double.MAX_VALUE);
+        deleteBtn.setOnAction(e -> {
+            MeetingSession sel = archiveList.getSelectionModel().getSelectedItem();
+            if (sel != null && storage.deleteSession(sel.id)) {
+                refreshArchive(archiveSearchField.getText());
+            }
+        });
+
+        VBox rail = new VBox(8, heading, archiveSearchField, archiveList, deleteBtn);
+        rail.setPrefWidth(235);
+        rail.setPadding(new Insets(10));
+        rail.setStyle(
+                "-fx-background-color: rgba(15, 23, 42, 0.85); -fx-background-radius: 12;"
+                        + "-fx-border-color: rgba(148, 163, 184, 0.2); -fx-border-radius: 12;");
+        BorderPane.setMargin(rail, new Insets(0, 10, 0, 0));
+        return rail;
+    }
+
+    private TabPane buildMainWorkspace() {
+        TabPane tabs = new TabPane();
+        tabs.getStyleClass().addAll("settings-tab-pane", "wave5-tab-pane");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+
+        // Tab 1: Transcript
+        transcriptArea.setEditable(false);
+        transcriptArea.setWrapText(true);
+        transcriptArea.setStyle("-fx-control-inner-background: #070b14; -fx-text-fill: #e2e8f0; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12.5px;");
+        Button retranscribeBtn = new Button("🔄 Re-Transcribe Audio");
+        retranscribeBtn.setStyle(actionBtnStyle("#38bdf8"));
+        retranscribeBtn.setOnAction(e -> reprocessSelected(true, false));
+        VBox.setVgrow(transcriptArea, Priority.ALWAYS);
+        VBox transcriptTab = new VBox(8, new HBox(8, retranscribeBtn), transcriptArea);
+        transcriptTab.setPadding(new Insets(10));
+
+        // Tab 2: Summary & Analysis (Rendered Markdown)
+        analysisMarkdownContainer.setPadding(new Insets(14));
+        analysisMarkdownContainer.setFillWidth(true);
+        analysisMarkdownContainer.setStyle("-fx-background-color: #070b14;");
+        analysisScroll.setContent(analysisMarkdownContainer);
+        analysisScroll.setFitToWidth(true);
+        analysisScroll.setStyle("-fx-background: #070b14; -fx-background-color: #070b14; -fx-border-color: #1e293b; -fx-border-radius: 8;");
+        Button reanalyzeBtn = new Button("✨ Re-Analyze with Nadia");
+        reanalyzeBtn.setStyle(actionBtnStyle("#8b5cf6"));
+        reanalyzeBtn.setOnAction(e -> reprocessSelected(false, true));
+        Button saveMemBtn = new Button("🧠 Save to Nadia Memory");
+        saveMemBtn.setStyle(actionBtnStyle("#10b981"));
+        saveMemBtn.setOnAction(e -> saveSelectedToMemory());
+        Button briefBtn = new Button("📋 Store Executive Brief");
+        briefBtn.setStyle(actionBtnStyle("#f59e0b"));
+        briefBtn.setOnAction(e -> storeSelectedAsBrief());
+        VBox.setVgrow(analysisScroll, Priority.ALWAYS);
+        VBox analysisTab = new VBox(8, new HBox(8, reanalyzeBtn, saveMemBtn, briefBtn), analysisScroll);
+        analysisTab.setPadding(new Insets(10));
+
+        // Tab 3: Captured Slides
+        slidesGallery.setPadding(new Insets(10));
+        ScrollPane slidesScroll = new ScrollPane(slidesGallery);
+        slidesScroll.setFitToWidth(true);
+        slidesScroll.setStyle("-fx-background: #070b14; -fx-background-color: transparent;");
+
+        // Tab 4: Audio & Files
+        audioFilesBox.setPadding(new Insets(12));
+
+        tabs.getTabs().addAll(
+                new Tab("📝 Transcript", transcriptTab),
+                new Tab("✨ Summary & Analysis", analysisTab),
+                new Tab("📷 Captured Slides", slidesScroll),
+                new Tab("🎧 Audio & Files", audioFilesBox)
+        );
+        return tabs;
+    }
+
+    private void populateDevices() {
+        List<MonitorInfo> monitors = screenManager.listMonitors();
+        monitorCombo.getItems().setAll(monitors);
+        if (!monitors.isEmpty()) monitorCombo.getSelectionModel().selectFirst();
+
+        List<String> mics = audioEngine.listMicrophoneDevices();
+        micCombo.getItems().setAll(mics);
+        if (!mics.isEmpty()) micCombo.getSelectionModel().selectFirst();
+
+        List<String> speakers = audioEngine.listSpeakerLoopbackOptions();
+        speakerCombo.getItems().setAll(speakers);
+        if (!speakers.isEmpty()) speakerCombo.getSelectionModel().selectFirst();
+    }
+
+    private void refreshScreenPreviewAsync() {
+        MonitorInfo sel = monitorCombo.getValue();
+        if (sel == null) return;
+        Thread.ofVirtual().name("nadia-mtg-preview").start(() -> {
+            BufferedImage img = screenManager.captureMonitorImage(sel);
+            if (img != null) {
+                try {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    ImageIO.write(img, "png", baos);
+                    Image fxImg = new Image(new ByteArrayInputStream(baos.toByteArray()), 180, 100, true, true);
+                    Platform.runLater(() -> screenPreview.setImage(fxImg));
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private void toggleRecording() {
+        if (audioEngine.isRecording()) {
+            stopAndProcessMeeting();
+        } else {
+            startMeetingCapture();
+        }
+    }
+
+    private void startMeetingCapture() {
+        MonitorInfo monitor = monitorCombo.getValue();
+        MeetingSession session = storage.createSession(titleField.getText(),
+                monitor != null ? monitor.label() : "Primary Display");
+        String ffmpegPath = context != null ? context.getProperty(MeetingCapturePlugin.PROP_FFMPEG_PATH, "") : "";
+
+        boolean started = audioEngine.startCapture(
+                micCombo.getValue(),
+                speakerCombo.getValue(),
+                ffmpegPath,
+                new File(session.micAudioPath),
+                new File(session.speakerAudioPath),
+                new File(session.mixedAudioPath),
+                lvl -> Platform.runLater(() -> micMeter.setProgress(lvl)),
+                lvl -> Platform.runLater(() -> speakerMeter.setProgress(lvl))
+        );
+        if (!started) {
+            statusBadge.setText("⚠️ No audio device available");
+            return;
+        }
+        activeRecordingSession = session;
+        selectedSession = session;
+        recordingStartedEpochSec = Instant.now().getEpochSecond();
+
+        recordBtn.setText("⏹ Stop & Process");
+        recordBtn.setStyle("-fx-background-color: #dc2626; -fx-text-fill: white; -fx-font-weight: bold;"
+                + "-fx-background-radius: 10; -fx-padding: 7 14; -fx-cursor: hand;");
+        snapSlideBtn.setDisable(false);
+        statusBadge.setText("🔴 Recording");
+
+        // Show always-on-top floating Snap Slide pill directly on the focused target monitor
+        floatingOverlay.showOnMonitor(monitor, this::captureSlideNow, this::stopAndProcessMeeting);
+
+        recordingTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            long secs = Math.max(0L, Instant.now().getEpochSecond() - recordingStartedEpochSec);
+            elapsedLabel.setText(String.format(Locale.ROOT, "%02d:%02d", secs / 60, secs % 60));
+            floatingOverlay.updateElapsed(secs);
+        }));
+        recordingTimer.setCycleCount(Timeline.INDEFINITE);
+        recordingTimer.play();
+    }
+
+    private void captureSlideNow() {
+        MeetingSession session = activeRecordingSession != null ? activeRecordingSession : selectedSession;
+        MonitorInfo monitor = monitorCombo.getValue();
+        if (monitor == null) return;
+        if (session == null) {
+            session = storage.createSession(titleField.getText(), monitor.label());
+            selectedSession = session;
+        }
+        final MeetingSession targetSession = session;
+        int nextNum = targetSession.slidePaths.size() + 1;
+        Path outPath = storage.getSessionDir(targetSession.id)
+                .resolve("slides")
+                .resolve(String.format(Locale.ROOT, "slide-%03d.png", nextNum));
+        Thread.ofVirtual().name("nadia-mtg-snap").start(() -> {
+            File saved = screenManager.captureMonitorToFile(monitor, outPath);
+            if (saved != null) {
+                targetSession.slidePaths.add(saved.getAbsolutePath());
+                storage.saveSession(targetSession);
+                Platform.runLater(() -> {
+                    statusBadge.setText("📸 Captured slide #" + nextNum);
+                    refreshArchive(archiveSearchField.getText());
+                    displaySession(targetSession);
+                });
+            }
+        });
+    }
+
+    private void stopAndProcessMeeting() {
+        if (recordingTimer != null) {
+            recordingTimer.stop();
+        }
+        floatingOverlay.close();
+        MeetingSession session = activeRecordingSession;
+        activeRecordingSession = null;
+
+        recordBtn.setText("🔴 Start Capture");
+        recordBtn.setStyle("-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
+                + "-fx-background-radius: 10; -fx-padding: 7 14; -fx-cursor: hand;");
+        snapSlideBtn.setDisable(true);
+        micMeter.setProgress(0.0);
+        speakerMeter.setProgress(0.0);
+
+        if (session == null) return;
+        session.endedAtIso = Instant.now().toString();
+        session.durationSeconds = Math.max(1L, Instant.now().getEpochSecond() - recordingStartedEpochSec);
+        statusBadge.setText("⏳ Mixing & Transcribing...");
+
+        Thread.ofVirtual().name("nadia-mtg-process").start(() -> {
+            audioEngine.stopCapture();
+            session.transcript = transcriptionService.transcribeSession(session, context);
+            storage.saveSession(session);
+            Platform.runLater(() -> {
+                statusBadge.setText("✨ Summarizing & Analyzing...");
+                displaySession(session);
+            });
+
+            MeetingAnalysisService.AnalysisResult analysis = analysisService.summarizeAndAnalyze(session, context);
+            session.summaryMarkdown = analysis.summaryMarkdown();
+            session.analysisMarkdown = analysis.analysisMarkdown();
+            session.actionItems = analysis.actionItems();
+            storage.saveSession(session);
+
+            if (context != null) {
+                context.publishEvent("meeting-capture", "MEETING_PROCESSED", session.title,
+                        "Transcribed & analyzed (" + session.durationSeconds + "s, "
+                                + session.slidePaths.size() + " slides)");
+            }
+            Platform.runLater(() -> {
+                statusBadge.setText("✅ Complete");
+                refreshArchive(archiveSearchField.getText());
+                displaySession(session);
+            });
+        });
+    }
+
+    private void reprocessSelected(boolean runTranscribe, boolean runAnalyze) {
+        MeetingSession session = selectedSession;
+        if (session == null) return;
+        statusBadge.setText(runTranscribe ? "⏳ Re-Transcribing..." : "✨ Re-Analyzing...");
+        Thread.ofVirtual().name("nadia-mtg-reprocess").start(() -> {
+            if (runTranscribe) {
+                session.transcript = transcriptionService.transcribeSession(session, context);
+            }
+            if (runAnalyze) {
+                MeetingAnalysisService.AnalysisResult res = analysisService.summarizeAndAnalyze(session, context);
+                session.summaryMarkdown = res.summaryMarkdown();
+                session.analysisMarkdown = res.analysisMarkdown();
+                session.actionItems = res.actionItems();
+            }
+            storage.saveSession(session);
+            Platform.runLater(() -> {
+                statusBadge.setText("✅ Updated");
+                displaySession(session);
+            });
+        });
+    }
+
+    private void saveSelectedToMemory() {
+        if (selectedSession == null || context == null) return;
+        context.saveMemory("Meeting '" + selectedSession.title + "': " + selectedSession.summaryMarkdown,
+                "meeting", "meeting-capture," + selectedSession.id);
+        statusBadge.setText("🧠 Saved to Nadia Memory");
+    }
+
+    private void storeSelectedAsBrief() {
+        if (selectedSession == null || context == null) return;
+        context.storeBrief("meeting", "Meeting Capture", "mtg-" + selectedSession.id,
+                selectedSession.analysisMarkdown != null && !selectedSession.analysisMarkdown.isBlank()
+                        ? selectedSession.analysisMarkdown : selectedSession.summaryMarkdown);
+        statusBadge.setText("📋 Stored in Executive Brief");
+    }
+
+    private void refreshArchive(String query) {
+        List<MeetingSession> sessions = storage.searchSessions(query);
+        archiveList.getItems().setAll(sessions);
+    }
+
+    private void displaySession(MeetingSession s) {
+        selectedSession = s;
+        transcriptArea.setText(s.fullTranscriptText());
+        String md = (s.analysisMarkdown != null && !s.analysisMarkdown.isBlank())
+                ? s.analysisMarkdown
+                : (s.summaryMarkdown != null && !s.summaryMarkdown.isBlank()
+                        ? s.summaryMarkdown
+                        : "*No summary or analysis generated yet. Click **✨ Re-Analyze with Nadia** to generate one.*");
+        VBox rendered = PluginMarkdownRenderer.render(md, url -> {
+            try {
+                if (Desktop.isDesktopSupported() && url != null && !url.isBlank()) {
+                    Desktop.getDesktop().browse(java.net.URI.create(url));
+                }
+            } catch (Exception ignored) {}
+        });
+        analysisMarkdownContainer.getChildren().setAll(rendered);
+
+        slidesGallery.getChildren().clear();
+        if (s.slidePaths != null) {
+            for (String p : s.slidePaths) {
+                File f = new File(p);
+                if (!f.exists()) continue;
+                ImageView iv = new ImageView(new Image(f.toURI().toString(), 220, 130, true, true));
+                Label lbl = new Label(f.getName());
+                lbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+                VBox card = new VBox(4, iv, lbl);
+                card.setPadding(new Insets(6));
+                card.setStyle("-fx-background-color: #0f172a; -fx-background-radius: 8; -fx-border-color: #1e293b; -fx-border-radius: 8; -fx-cursor: hand;");
+                card.setOnMouseClicked(e -> {
+                    if (context != null) context.openFile(f);
+                });
+                slidesGallery.getChildren().add(card);
+            }
+        }
+
+        audioFilesBox.getChildren().clear();
+        addFileOpenRow("🎧 Mixed Audio (Mic + Speakers)", s.mixedAudioPath);
+        addFileOpenRow("🎤 Microphone Track", s.micAudioPath);
+        addFileOpenRow("🔊 Speakers Loopback Track", s.speakerAudioPath);
+        addFileOpenRow("📄 Markdown Report", storage.getSessionDir(s.id).resolve("report.md").toString());
+        addFileOpenRow("📂 Open Session Folder", storage.getSessionDir(s.id).toString());
+    }
+
+    private void addFileOpenRow(String label, String pathStr) {
+        if (pathStr == null) return;
+        File f = new File(pathStr);
+        Label l = new Label(label + "  (" + (f.exists() ? f.getName() : "not recorded") + ")");
+        l.setStyle("-fx-text-fill: " + (f.exists() ? "#e2e8f0" : "#64748b") + "; -fx-font-size: 12px;");
+        Button openBtn = new Button("Open");
+        openBtn.setStyle(actionBtnStyle("#38bdf8"));
+        openBtn.setDisable(!f.exists());
+        openBtn.setOnAction(e -> {
+            try {
+                if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(f);
+            } catch (Exception ignored) {}
+        });
+        HBox row = new HBox(10, openBtn, l);
+        row.setAlignment(Pos.CENTER_LEFT);
+        audioFilesBox.getChildren().add(row);
+    }
+
+    private static Label labelMuted(String text) {
+        Label l = new Label(text);
+        l.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11.5px; -fx-font-weight: bold;");
+        return l;
+    }
+
+    private static String darkInputStyle() {
+        return "-fx-background-color: #0b1120; -fx-text-fill: #f8fafc; -fx-prompt-text-fill: #64748b;"
+                + "-fx-border-color: #334155; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 6 9;";
+    }
+
+    private static String darkListStyle() {
+        return "-fx-background-color: #070b14; -fx-control-inner-background: #070b14;"
+                + "-fx-border-color: #1e293b; -fx-border-radius: 8;";
+    }
+
+    private static String actionBtnStyle(String colorHex) {
+        return "-fx-background-color: " + colorHex + "33; -fx-text-fill: #f8fafc; -fx-font-weight: bold;"
+                + "-fx-border-color: " + colorHex + "88; -fx-border-radius: 8; -fx-background-radius: 8;"
+                + "-fx-padding: 6 11; -fx-font-size: 11.5px; -fx-cursor: hand;";
+    }
+}
