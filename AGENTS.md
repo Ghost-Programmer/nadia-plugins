@@ -71,3 +71,20 @@ To keep system and plugin documentation accurate and auditable as `nadia-plugins
 1. **Pure-Java Language Extensions**: `lang-*` plugins implementing `NadiaLanguageExtension` must remain pure Java (no JavaFX dependencies) so they load cleanly in headless test/CLI modes.
 2. **UTF-8 Properties Loading**: Always load `.properties` files using `NadiaLanguageExtension.loadUtf8Properties(...)` (never raw `Properties.load(InputStream)`, which defaults to ISO-8859-1).
 3. **Diagnostics Probes**: Include a `NadiaDiagnosticExtension` health probe when adding or updating plugins so runtime readiness and credentials are verifiable from Nadia's Diagnostics view.
+
+---
+
+## 5. Mandatory UI Styling & Theme Consistency Standards
+
+Every plugin UI component (`NadiaUiExtension` dockables, Settings tabs, Smart Home & Devices Hub cards, side panel sections, and dialogs) **MUST** match Nadia's unified theme system (`nadia/src/main/resources/style.css`) — never leave default JavaFX Modena white inputs, unstyled lists/tables, grey dividers, or illegible labels:
+
+1. **Theme Variables & Cards**:
+   - Use Nadia CSS variables (`-window-bg`, `-window-border`, `-input-bg`, `-input-border`, `-title-color`, `-text-color`, `-text-muted`, `-accent-color`, `-btn-bg`) on all containers, `ScrollPane`s (`-fx-background-color: -window-bg; -fx-background: -window-bg;`), labels, and checkboxes.
+   - Organize Settings tab controls into bordered cards (`-fx-background-color: -window-bg; -fx-border-color: -window-border; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 14px;`) inside a `settings-tab-content` root.
+2. **Inputs, Lists, Tables, Tabs & Buttons**:
+   - Apply `settings-input` to all `TextField`, `PasswordField`, and editable `ComboBox.getEditor()` controls; apply `settings-choice-box` to all `ComboBox`/`ChoiceBox` controls.
+   - Apply `settings-list-view` (and `staff-config-profile-list` where appropriate) to `ListView` controls, `settings-table-view` to `TableView` controls, and `wave5-tab-pane` to any nested `TabPane`.
+   - Use consistent button accents: primary (`-accent-color` with `#ffffff` text), secondary (`-window-border` with `-text-color`), destructive/delete (`rgba(239, 68, 68, 0.2)` with `#f87171` text), and start/positive (`rgba(16, 185, 129, 0.22)` with `#6ee7b7` text).
+3. **Dialogs & Icons**:
+   - Always configure modal dialogs via `FxUi.configureDialog(...)` so they inherit Nadia's active theme stylesheet.
+   - Use clean single-codepoint Unicode icons on tabs, cards, and buttons; avoid multi-codepoint ZWJ emoji sequences that render inconsistently in JavaFX on Windows.

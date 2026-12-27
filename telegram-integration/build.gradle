@@ -1,3 +1,13 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
 description = 'Telegram Bot Omnichannel Messaging & Notification Tool PF4J plugin for Nadia.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
 
 nadiaPlugin 'com.nadia.plugin.telegram.TelegramIntegrationPlugin'

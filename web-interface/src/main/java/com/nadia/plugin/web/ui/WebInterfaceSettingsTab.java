@@ -97,16 +97,19 @@ public final class WebInterfaceSettingsTab {
         BorderPane outer = new BorderPane();
         outer.setPadding(new Insets(16));
         outer.getStyleClass().add("settings-tab-content");
+        outer.setStyle("-fx-background-color: -window-bg;");
 
         VBox headerBox = new VBox(4);
         Label titleLabel = new Label(tr(context, "settings.web.title", "Browser Web Chat Interface (HTTP / HTTPS)"));
         titleLabel.getStyleClass().add("settings-title-label");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
         Label descLabel = new Label(tr(context, "settings.web.desc",
                 "Configure Nadia's embedded HTTP & HTTPS web chat server. Access full multi-session chat, "
                 + "@Staff specialist autocomplete, drag-and-drop file attachments, Markdown/Mermaid rendering, "
                 + "RAG vector ingestion, and live Scheduled Tasks streaming over HTTP or TLS-encrypted HTTPS."
         ));
         descLabel.getStyleClass().add("settings-info-label");
+        descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: -text-muted;");
         descLabel.setWrapText(true);
         headerBox.getChildren().addAll(titleLabel, descLabel);
         BorderPane.setMargin(headerBox, new Insets(0, 0, 14, 0));
@@ -129,22 +132,34 @@ public final class WebInterfaceSettingsTab {
 
         Button startBtn = new Button(tr(context, "settings.web.start_btn", "▶ Start"));
         startBtn.getStyleClass().add("settings-btn");
+        startBtn.setStyle("-fx-background-color: rgba(16, 185, 129, 0.22); -fx-text-fill: #6ee7b7; "
+                + "-fx-border-color: rgba(16, 185, 129, 0.55); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                + "-fx-font-weight: bold; -fx-padding: 6 12; -fx-cursor: hand;");
         startBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.start_the_embedded_web_interface_server", "Start the embedded Web Interface server")));
 
         Button stopBtn = new Button(tr(context, "settings.web.stop_btn", "⏹ Stop"));
         stopBtn.getStyleClass().add("settings-btn");
+        stopBtn.setStyle("-fx-background-color: rgba(239, 68, 68, 0.2); -fx-text-fill: #f87171; "
+                + "-fx-border-color: rgba(239, 68, 68, 0.5); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                + "-fx-font-weight: bold; -fx-padding: 6 12; -fx-cursor: hand;");
         stopBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.stop_the_running_web_interface_server", "Stop the running Web Interface server")));
 
         Button restartBtn = new Button(tr(context, "settings.web.restart_btn", "↻ Restart"));
         restartBtn.getStyleClass().add("settings-btn");
+        restartBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 6 12; -fx-cursor: hand;");
         restartBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.restart_the_web_interface_server", "Restart the Web Interface server")));
 
         Button openBrowserBtn = new Button(tr(context, "settings.web.open_browser_btn", "🌐 Open in Browser"));
-        openBrowserBtn.getStyleClass().add("chat-send-btn");
+        openBrowserBtn.getStyleClass().add("settings-btn");
+        openBrowserBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 6 14; -fx-cursor: hand;");
         openBrowserBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.launch_the_web_chat_interface_in", "Launch the Web Chat Interface in your default system browser")));
 
         Button copyUrlBtn = new Button(tr(context, "settings.web.copy_url_btn", "📋 Copy URL"));
         copyUrlBtn.getStyleClass().add("settings-btn");
+        copyUrlBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 6 12; -fx-cursor: hand;");
         copyUrlBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.copy_the_active_web_interface_url", "Copy the active Web Interface URL to clipboard")));
 
         HBox actionRow = new HBox(8, startBtn, stopBtn, restartBtn, new Region(), copyUrlBtn, openBrowserBtn);
@@ -161,21 +176,27 @@ public final class WebInterfaceSettingsTab {
 
         CheckBox enabledCheck = new CheckBox(tr(context, "settings.web.auto_start", "Automatically start Web Interface server when Nadia launches"));
         enabledCheck.setSelected(initial.enabled());
+        enabledCheck.setStyle("-fx-text-fill: -text-color;");
 
         GridPane netGrid = new GridPane();
         netGrid.setHgap(12);
         netGrid.setVgap(10);
 
         Label protocolLabel = new Label(tr(context, "settings.web.protocol", "Protocol:"));
+        protocolLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
         ComboBox<String> protocolCombo = new ComboBox<>();
+        protocolCombo.getStyleClass().add("settings-choice-box");
         protocolCombo.getItems().addAll(PROTOCOL_HTTP, PROTOCOL_HTTPS);
         protocolCombo.setValue(initial.tlsEnabled() ? PROTOCOL_HTTPS : PROTOCOL_HTTP);
         protocolCombo.setMaxWidth(Double.MAX_VALUE);
         GridPane.setHgrow(protocolCombo, Priority.ALWAYS);
 
         Label hostLabel = new Label(tr(context, "settings.web.bind_addr", "Bind Address:"));
+        hostLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
         ComboBox<String> hostCombo = new ComboBox<>();
+        hostCombo.getStyleClass().add("settings-choice-box");
         hostCombo.setEditable(true);
+        hostCombo.getEditor().getStyleClass().add("settings-input");
         hostCombo.getItems().addAll(BIND_LOCALHOST, BIND_ALL_INTERFACES);
         hostCombo.setMaxWidth(Double.MAX_VALUE);
         hostCombo.setValue("0.0.0.0".equals(initial.host()) ? BIND_ALL_INTERFACES
@@ -183,12 +204,16 @@ public final class WebInterfaceSettingsTab {
         GridPane.setHgrow(hostCombo, Priority.ALWAYS);
 
         Label portLabel = new Label(tr(context, "settings.web.port", "Server Port (1024–65535):"));
+        portLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
         TextField portField = new TextField(String.valueOf(initial.port()));
+        portField.getStyleClass().add("settings-input");
         portField.setPromptText("8088");
         portField.setPrefWidth(140);
 
         Label pageTitleLabel = new Label(tr(context, "settings.web.page_title", "Browser Page Title:"));
+        pageTitleLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
         TextField pageTitleField = new TextField(initial.pageTitle());
+        pageTitleField.getStyleClass().add("settings-input");
         pageTitleField.setPromptText(WebInterfaceConfig.DEFAULT_TITLE);
         GridPane.setHgrow(pageTitleField, Priority.ALWAYS);
 
@@ -217,11 +242,14 @@ public final class WebInterfaceSettingsTab {
         tlsHint.setWrapText(true);
 
         TextField keystorePathField = new TextField(initial.keystorePath());
+        keystorePathField.getStyleClass().add("settings-input");
         keystorePathField.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.optional_path_to_custom_p12_pfx", "Optional: path to custom .p12 / .pfx / .jks keystore (blank = auto self-signed)"));
         HBox.setHgrow(keystorePathField, Priority.ALWAYS);
 
         Button browseKeystoreBtn = new Button(tr(context, "settings.web.browse_btn", "📂 Browse..."));
         browseKeystoreBtn.getStyleClass().add("settings-btn");
+        browseKeystoreBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 6 12; -fx-cursor: hand;");
         browseKeystoreBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.browse_for_a_custom_pkcs_12", "Browse for a custom PKCS#12 or JKS TLS keystore file")));
         browseKeystoreBtn.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
@@ -237,19 +265,25 @@ public final class WebInterfaceSettingsTab {
         });
 
         Button clearKeystoreBtn = new Button(tr(context, "settings.web.clear_btn", "Clear"));
-        clearKeystoreBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
+        clearKeystoreBtn.setStyle("-fx-background-color: rgba(239, 68, 68, 0.2); -fx-text-fill: #f87171; "
+                + "-fx-border-color: rgba(239, 68, 68, 0.5); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                + "-fx-font-weight: bold; -fx-padding: 6 12; -fx-cursor: hand;");
         clearKeystoreBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.clear_the_custom_keystore_path_and", "Clear the custom keystore path and use the auto self-signed certificate")));
         clearKeystoreBtn.setOnAction(e -> keystorePathField.setText(""));
 
-        HBox keystorePathRow = new HBox(8, new Label(tr(context, "settings.web.keystore_path", "Keystore Path:")), keystorePathField, browseKeystoreBtn, clearKeystoreBtn);
+        Label ksPathLabel = new Label(tr(context, "settings.web.keystore_path", "Keystore Path:"));
+        ksPathLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
+        HBox keystorePathRow = new HBox(8, ksPathLabel, keystorePathField, browseKeystoreBtn, clearKeystoreBtn);
         keystorePathRow.setAlignment(Pos.CENTER_LEFT);
 
         PasswordField ksPassMask = new PasswordField();
+        ksPassMask.getStyleClass().add("settings-input");
         ksPassMask.setText(initial.keystorePassword());
         ksPassMask.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.custom_keystore_password_if_using_custom", "Custom keystore password (if using custom keystore)"));
         HBox.setHgrow(ksPassMask, Priority.ALWAYS);
 
         TextField ksPassPlain = new TextField(initial.keystorePassword());
+        ksPassPlain.getStyleClass().add("settings-input");
         ksPassPlain.setPromptText(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.ui.custom_keystore_password_if_using_custom", "Custom keystore password (if using custom keystore)"));
         ksPassPlain.setVisible(false);
         ksPassPlain.setManaged(false);
@@ -257,6 +291,7 @@ public final class WebInterfaceSettingsTab {
         ksPassPlain.textProperty().bindBidirectional(ksPassMask.textProperty());
 
         CheckBox showKsPassCheck = new CheckBox(tr(context, "settings.web.show_check", "Show"));
+        showKsPassCheck.setStyle("-fx-text-fill: -text-color;");
         showKsPassCheck.setOnAction(e -> {
             boolean show = showKsPassCheck.isSelected();
             ksPassPlain.setVisible(show);
@@ -267,9 +302,13 @@ public final class WebInterfaceSettingsTab {
 
         Button regenCertBtn = new Button(tr(context, "settings.web.regen_cert_btn", "🔄 Regenerate Self-Signed Cert"));
         regenCertBtn.getStyleClass().add("settings-btn");
+        regenCertBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 6 12; -fx-cursor: hand;");
         regenCertBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.generate_a_fresh_rsa_2048_self", "Generate a fresh RSA-2048 self-signed certificate in ~/.nadia/plugins/data/web-interface/tls/")));
 
-        HBox keystorePassRow = new HBox(8, new Label(tr(context, "settings.web.keystore_pass", "Keystore Password:")), ksPassMask, ksPassPlain, showKsPassCheck, regenCertBtn);
+        Label ksPassLabel = new Label(tr(context, "settings.web.keystore_pass", "Keystore Password:"));
+        ksPassLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
+        HBox keystorePassRow = new HBox(8, ksPassLabel, ksPassMask, ksPassPlain, showKsPassCheck, regenCertBtn);
         keystorePassRow.setAlignment(Pos.CENTER_LEFT);
 
         tlsBox.getChildren().addAll(tlsSubTitle, tlsHint, keystorePathRow, keystorePassRow);
@@ -297,11 +336,13 @@ public final class WebInterfaceSettingsTab {
         authDesc.setWrapText(true);
 
         PasswordField tokenMaskField = new PasswordField();
+        tokenMaskField.getStyleClass().add("settings-input");
         tokenMaskField.setText(initial.authToken());
         tokenMaskField.setPromptText(tr(context, "settings.web.token_prompt", "Leave blank for passwordless localhost access"));
         HBox.setHgrow(tokenMaskField, Priority.ALWAYS);
 
         TextField tokenPlainField = new TextField(initial.authToken());
+        tokenPlainField.getStyleClass().add("settings-input");
         tokenPlainField.setPromptText(tr(context, "settings.web.token_prompt", "Leave blank for passwordless localhost access"));
         tokenPlainField.setVisible(false);
         tokenPlainField.setManaged(false);
@@ -309,6 +350,7 @@ public final class WebInterfaceSettingsTab {
         tokenPlainField.textProperty().bindBidirectional(tokenMaskField.textProperty());
 
         CheckBox showTokenCheck = new CheckBox(tr(context, "settings.web.show_check", "Show"));
+        showTokenCheck.setStyle("-fx-text-fill: -text-color;");
         showTokenCheck.setOnAction(e -> {
             boolean show = showTokenCheck.isSelected();
             tokenPlainField.setVisible(show);
@@ -319,6 +361,8 @@ public final class WebInterfaceSettingsTab {
 
         Button generateTokenBtn = new Button(tr(context, "settings.web.gen_token_btn", "🎲 Generate Token"));
         generateTokenBtn.getStyleClass().add("settings-btn");
+        generateTokenBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 6 12; -fx-cursor: hand;");
         generateTokenBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.generate_a_new_random_access_token", "Generate a new random access token")));
         generateTokenBtn.setOnAction(e -> {
             tokenMaskField.setText(WebInterfaceConfig.generateRandomToken());
@@ -330,7 +374,9 @@ public final class WebInterfaceSettingsTab {
         });
 
         Button clearTokenBtn = new Button(tr(context, "settings.web.clear_btn", "Clear"));
-        clearTokenBtn.getStyleClass().addAll("settings-btn", "settings-remove-btn");
+        clearTokenBtn.setStyle("-fx-background-color: rgba(239, 68, 68, 0.2); -fx-text-fill: #f87171; "
+                + "-fx-border-color: rgba(239, 68, 68, 0.5); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                + "-fx-font-weight: bold; -fx-padding: 6 12; -fx-cursor: hand;");
         clearTokenBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.clear_the_access_token", "Clear the access token")));
         clearTokenBtn.setOnAction(e -> tokenMaskField.setText(""));
 
@@ -339,9 +385,12 @@ public final class WebInterfaceSettingsTab {
 
         CheckBox allowUploadsCheck = new CheckBox(tr(context, "settings.web.allow_uploads", "Allow file attachments & drag-and-drop uploads (📎)"));
         allowUploadsCheck.setSelected(initial.allowUploads());
+        allowUploadsCheck.setStyle("-fx-text-fill: -text-color;");
 
         Label maxMbLabel = new Label(tr(context, "settings.web.max_upload_mb", "Max Upload Size (MB):"));
+        maxMbLabel.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
         TextField maxMbField = new TextField(String.valueOf(initial.maxUploadMb()));
+        maxMbField.getStyleClass().add("settings-input");
         maxMbField.setPrefWidth(90);
         maxMbField.disableProperty().bind(allowUploadsCheck.selectedProperty().not());
 
@@ -350,6 +399,7 @@ public final class WebInterfaceSettingsTab {
 
         CheckBox enableCronCheck = new CheckBox(tr(context, "settings.web.enable_cron", "Enable live '🕒 Scheduled Tasks' cron stream tab in browser"));
         enableCronCheck.setSelected(initial.enableCronStream());
+        enableCronCheck.setStyle("-fx-text-fill: -text-color;");
 
         securityCard.getChildren().addAll(securityHeader, authDesc, tokenRow, uploadRow, enableCronCheck);
 
@@ -358,10 +408,13 @@ public final class WebInterfaceSettingsTab {
         // ---------------------------------------------------------------------
         Label feedbackLabel = new Label();
         feedbackLabel.getStyleClass().add("settings-info-label");
+        feedbackLabel.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 12px; -fx-font-weight: bold;");
         feedbackLabel.setWrapText(true);
 
         Button saveApplyBtn = new Button(tr(context, "settings.web.save_btn", "💾 Save & Apply Web Interface Settings"));
-        saveApplyBtn.getStyleClass().add("chat-send-btn");
+        saveApplyBtn.getStyleClass().add("settings-btn");
+        saveApplyBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6px; -fx-padding: 7 16; -fx-cursor: hand;");
         saveApplyBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.web.tooltip.save_web_interface_settings_and_apply", "Save Web Interface settings and apply them live")));
 
         HBox saveBar = new HBox(12, saveApplyBtn, feedbackLabel);
@@ -369,10 +422,11 @@ public final class WebInterfaceSettingsTab {
 
         VBox scrollBody = new VBox(16, statusCard, networkCard, securityCard, saveBar);
         scrollBody.setPadding(new Insets(4));
+        scrollBody.setStyle("-fx-background-color: -window-bg;");
 
         ScrollPane scrollPane = new ScrollPane(scrollBody);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.setStyle("-fx-background-color: -window-bg; -fx-background: -window-bg;");
         outer.setCenter(scrollPane);
 
         // ---------------------------------------------------------------------
