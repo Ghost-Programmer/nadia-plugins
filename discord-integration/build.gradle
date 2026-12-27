@@ -1,0 +1,3 @@
+description = 'Discord Webhook & Gateway Omnichannel Messaging PF4J plugin for Nadia.'
+
+nadiaPlugin 'com.nadia.plugin.discord.DiscordIntegrationPlugin'
