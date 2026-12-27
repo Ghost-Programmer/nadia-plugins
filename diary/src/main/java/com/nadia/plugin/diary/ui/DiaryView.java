@@ -800,10 +800,14 @@ public class DiaryView extends BorderPane {
                     statusLabel.setText(tr("plugin.diary.recorded", "Recorded in diary."));
                     chatInputArea.requestFocus();
 
-                    // Vocalize the Therapist response (with AI disclaimer stripped) when voice is enabled
+                    // Vocalize the Therapist response (with AI disclaimer stripped) using Therapist's configured voice (or Default)
                     if (voiceEnabled && !speechPayload.isEmpty()) {
+                        String voiceName = DiaryVoicePlayer.resolveVoiceNameForStaff(
+                                context, DiaryRuntime.THERAPIST_STAFF_NAME);
+                        int voiceRate = DiaryVoicePlayer.resolveVoiceRateForStaff(
+                                context, DiaryRuntime.THERAPIST_STAFF_NAME);
                         statusLabel.setText(tr("plugin.diary.speaking", "🔊 Therapist is speaking..."));
-                        DiaryVoicePlayer.speakAsync(speechPayload, () -> Platform.runLater(() -> {
+                        DiaryVoicePlayer.speakAsync(speechPayload, voiceName, voiceRate, () -> Platform.runLater(() -> {
                             if (!therapistBusy.get()) {
                                 statusLabel.setText(tr("plugin.diary.recorded", "Recorded in diary."));
                             }

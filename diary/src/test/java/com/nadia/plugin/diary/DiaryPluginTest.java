@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nadia.app.plugin.api.NadiaLanguageExtension;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.diary.model.DiaryEntry;
+import com.nadia.plugin.diary.service.DiaryVoicePlayer;
 import com.nadia.plugin.diary.service.TherapistSpeechSanitizer;
 import com.nadia.plugin.diary.storage.DiaryStorageRepository;
 import com.nadia.plugin.diary.tool.DiaryTool;
@@ -220,6 +221,29 @@ class DiaryPluginTest {
         assertFalse(realSpoken.contains("\u2019"));
         assertTrue(realSpoken.contains("it's healthy to notice fatigue."));
         assertTrue(realSpoken.contains("What made yesterday so busy?"));
+    }
+
+    /**
+     * Verifies per-staff voice inheritance: Therapist-specific overrides take precedence over
+     * {@code Default}, and clearing the override falls back to {@code Default}.
+     */
+    @Test
+    void testPerStaffVoiceResolutionAndDefaultInheritance() {
+        NadiaPluginContext ctx = mock(NadiaPluginContext.class);
+        when(ctx.getProperty("nadia.prop.staff.therapist.voice.name", "")).thenReturn("");
+        when(ctx.getProperty("nadia.prop.staff.default.voice.name", "")).thenReturn("Microsoft David Desktop");
+        when(ctx.getProperty("nadia.prop.staff.therapist.voice.rate", "")).thenReturn("");
+        when(ctx.getProperty("nadia.prop.staff.default.voice.rate", "")).thenReturn("2");
+
+        // Inherits Default when Therapist has no override
+        assertEquals("Microsoft David Desktop", DiaryVoicePlayer.resolveVoiceNameForStaff(ctx, "Therapist"));
+        assertEquals(2, DiaryVoicePlayer.resolveVoiceRateForStaff(ctx, "Therapist"));
+
+        // Uses Therapist-specific override when configured
+        when(ctx.getProperty("nadia.prop.staff.therapist.voice.name", "")).thenReturn("Microsoft Zira Desktop");
+        when(ctx.getProperty("nadia.prop.staff.therapist.voice.rate", "")).thenReturn("-1");
+        assertEquals("Microsoft Zira Desktop", DiaryVoicePlayer.resolveVoiceNameForStaff(ctx, "Therapist"));
+        assertEquals(-1, DiaryVoicePlayer.resolveVoiceRateForStaff(ctx, "Therapist"));
     }
 
     /**
