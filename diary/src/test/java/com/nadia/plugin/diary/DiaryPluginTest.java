@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nadia.app.plugin.api.NadiaLanguageExtension;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.diary.model.DiaryEntry;
+import com.nadia.plugin.diary.service.TherapistSpeechSanitizer;
 import com.nadia.plugin.diary.storage.DiaryStorageRepository;
 import com.nadia.plugin.diary.tool.DiaryTool;
 import org.junit.jupiter.api.BeforeEach;
@@ -158,6 +159,67 @@ class DiaryPluginTest {
 
         JsonNode search = mapper.readTree(diaryTool.searchDiaryEntries("breathing", null));
         assertEquals(1, search.get("count").asInt());
+    }
+
+    /**
+     * Verifies that {@link DiaryStorageRepository#deleteEntry(String, String)} removes both the
+     * JSON entry and Markdown mirror for the target user without affecting other users.
+     */
+    @Test
+    void testDeleteEntryRemovesJsonAndMarkdownOnlyForTargetUser() {
+        DiaryStorageRepository repo = DiaryRuntime.getInstance().getStorage();
+        String today = LocalDate.now().toString();
+
+        repo.appendPersonalNote("alice-123", "Alice", today, "Alice private note.");
+        repo.appendPersonalNote("bob-456", "Bob", today, "Bob private note.");
+
+        assertTrue(repo.deleteEntry("alice-123", today));
+        assertNull(repo.loadEntry("alice-123", today));
+        assertFalse(Files.exists(tempDir.resolve("users").resolve("alice-123").resolve(today + ".md")));
+        assertNotNull(repo.loadEntry("bob-456", today));
+        assertFalse(repo.deleteEntry("alice-123", today));
+    }
+
+    /**
+     * Verifies that {@link TherapistSpeechSanitizer#stripDisclaimerForSpeech(String)} omits the
+     * routine AI Staff / not-a-professional-therapist reminder while preserving the Therapist's
+     * empathetic dialogue, questions, and urgent crisis hotline resources.
+     */
+    @Test
+    void testSpeechSanitizerStripsDisclaimerButPreservesResponseAndCrisisHotlines() {
+        String reply = """
+                > *Reminder: I am an AI Staff member, not a licensed professional therapist or medical doctor. Please seek support from a qualified mental health or healthcare professional whenever you need clinical care.*
+
+                Thank you for sharing how heavy this week has felt. When that tension shows up, what thoughts tend to come first?
+                """;
+
+        String spoken = TherapistSpeechSanitizer.stripDisclaimerForSpeech(reply);
+        assertFalse(spoken.toLowerCase().contains("ai staff member"));
+        assertFalse(spoken.toLowerCase().contains("not a licensed"));
+        assertTrue(spoken.contains("Thank you for sharing how heavy this week has felt."));
+        assertTrue(spoken.contains("what thoughts tend to come first?"));
+
+        String crisisReply = """
+                I hear how much pain you are carrying right now. Please call or text 988 for the Suicide & Crisis Lifeline, or call 911 if you are in immediate danger.
+                Reminder: I am an AI Staff member and not a professional therapist. Seek professional help if needed.
+                """;
+        String crisisSpoken = TherapistSpeechSanitizer.stripDisclaimerForSpeech(crisisReply);
+        assertTrue(crisisSpoken.contains("988"));
+        assertTrue(crisisSpoken.contains("911"));
+        assertFalse(crisisSpoken.toLowerCase().contains("ai staff member"));
+
+        // Verify real-world curly quotes, em-dashes, and "Please reach out to a licensed..." phrasing
+        String realReply = "That makes complete sense\u2014it\u2019s healthy to notice fatigue.\n\n"
+                + "> *Reminder: I am an AI Staff member, not a licensed professional therapist, psychologist, or medical doctor. "
+                + "Our conversations are for supportive reflection only and do not constitute clinical diagnosis, medical advice, or professional therapy. "
+                + "Please reach out to a licensed mental health professional or qualified healthcare provider whenever you need clinical care.*\n\n"
+                + "What made yesterday so busy?";
+        String realSpoken = TherapistSpeechSanitizer.stripDisclaimerForSpeech(realReply);
+        assertFalse(realSpoken.toLowerCase().contains("reach out to a licensed"));
+        assertFalse(realSpoken.toLowerCase().contains("supportive reflection only"));
+        assertFalse(realSpoken.contains("\u2019"));
+        assertTrue(realSpoken.contains("it's healthy to notice fatigue."));
+        assertTrue(realSpoken.contains("What made yesterday so busy?"));
     }
 
     /**

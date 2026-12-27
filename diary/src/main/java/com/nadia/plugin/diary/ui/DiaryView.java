@@ -3,9 +3,12 @@ package com.nadia.plugin.diary.ui;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.app.plugin.api.PluginChatTurn;
 import com.nadia.app.plugin.api.ui.PluginMarkdownRenderer;
+import com.nadia.plugin.diary.DiaryPlugin;
 import com.nadia.plugin.diary.DiaryRuntime;
 import com.nadia.plugin.diary.model.DiaryConversationTurn;
 import com.nadia.plugin.diary.model.DiaryEntry;
+import com.nadia.plugin.diary.service.DiaryVoicePlayer;
+import com.nadia.plugin.diary.service.TherapistSpeechSanitizer;
 import com.nadia.plugin.diary.storage.DiaryStorageRepository;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -13,7 +16,9 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -76,6 +81,12 @@ public class DiaryView extends BorderPane {
 
     /** Whether Therapist Conversation Mode is currently active for the displayed day. */
     private boolean conversationModeActive = false;
+
+    /** Whether TTS vocalization of Therapist responses is enabled (persisted across restarts, default {@code true}). */
+    private boolean voiceEnabled = true;
+
+    /** Toggle button with speaker icon controlling Therapist voice vocalization. */
+    private ToggleButton voiceToggleButton;
 
     /** Guard preventing overlapping concurrent Therapist chat turns. */
     private final AtomicBoolean therapistBusy = new AtomicBoolean(false);
@@ -158,6 +169,7 @@ public class DiaryView extends BorderPane {
         this.context = context;
         this.activeUserId = DiaryRuntime.getInstance().getCurrentUserId();
         this.activeUserName = DiaryRuntime.getInstance().getCurrentUserName();
+        this.voiceEnabled = loadVoicePreference(context);
 
         setStyle("-fx-background-color: #0f172a;");
         setTop(buildTopBar());
@@ -227,6 +239,11 @@ public class DiaryView extends BorderPane {
                         + "-fx-padding: 6 14 6 14; -fx-background-radius: 6; -fx-cursor: hand;");
         therapistModeButton.setOnAction(e -> setConversationMode(therapistModeButton.isSelected()));
 
+        voiceToggleButton = new ToggleButton();
+        voiceToggleButton.setSelected(voiceEnabled);
+        updateVoiceButtonVisuals();
+        voiceToggleButton.setOnAction(e -> setVoiceEnabled(voiceToggleButton.isSelected()));
+
         Button saveBtn = new Button(tr("plugin.diary.save", "💾 Save"));
         saveBtn.setStyle(
                 "-fx-background-color: #10b981; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
@@ -234,7 +251,8 @@ public class DiaryView extends BorderPane {
         saveBtn.setOnAction(e -> saveCurrentEntry(true));
 
         HBox row1 = new HBox(8, titleLabel, userBadgeLabel, new Separator(Orientation.VERTICAL),
-                prevDayBtn, datePicker, nextDayBtn, todayBtn, yesterdayBtn, spacer, therapistModeButton, saveBtn);
+                prevDayBtn, datePicker, nextDayBtn, todayBtn, yesterdayBtn, spacer,
+                voiceToggleButton, therapistModeButton, saveBtn);
         row1.setAlignment(Pos.CENTER_LEFT);
         row1.setPadding(new Insets(10, 12, 6, 12));
 
@@ -277,7 +295,8 @@ public class DiaryView extends BorderPane {
     }
 
     /**
-     * Builds the left sidebar listing saved daily log dates for the active user.
+     * Builds the left sidebar listing saved daily log dates for the active user as individual cards,
+     * each with a date header, content preview, activity badges, and an inline delete icon button.
      *
      * @return sidebar {@link VBox}
      */
@@ -286,28 +305,88 @@ public class DiaryView extends BorderPane {
         heading.setStyle("-fx-text-fill: #e2e8f0; -fx-font-size: 13px; -fx-font-weight: bold;");
 
         entryListView = new ListView<>(entryHistory);
-        entryListView.setPrefWidth(185);
-        entryListView.setStyle("-fx-background-color: #111827; -fx-control-inner-background: #111827;");
+        entryListView.setPrefWidth(240);
+        entryListView.setStyle(
+                "-fx-background-color: transparent; -fx-control-inner-background: #0b1120; "
+                        + "-fx-background-insets: 0; -fx-padding: 2;");
         entryListView.setCellFactory(lv -> new ListCell<>() {
+            private VBox cardBox;
+
+            {
+                // Keep card border/background synchronized immediately when list selection changes
+                selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
+                    if (cardBox != null) {
+                        applyDiaryCardStyle(cardBox, isNowSelected);
+                    }
+                });
+            }
+
             @Override
             protected void updateItem(DiaryEntry item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
+                    cardBox = null;
                     setText(null);
                     setGraphic(null);
-                } else {
-                    int turns = item.conversationTurns != null ? item.conversationTurns.size() : 0;
-                    boolean hasNotes = item.personalMarkdown != null && !item.personalMarkdown.isBlank();
-                    StringBuilder label = new StringBuilder(item.date);
-                    if (hasNotes) {
-                        label.append("  📝");
-                    }
-                    if (turns > 0) {
-                        label.append("  💬").append(turns);
-                    }
-                    setText(label.toString());
-                    setStyle("-fx-text-fill: #e2e8f0; -fx-font-size: 12px; -fx-padding: 6 8 6 8;");
+                    setStyle("-fx-background-color: transparent; -fx-padding: 0;");
+                    return;
                 }
+
+                Label dateLabel = new Label("📅 " + item.date);
+                dateLabel.setStyle("-fx-text-fill: #f8fafc; -fx-font-size: 12.5px; -fx-font-weight: bold;");
+
+                Region headerSpacer = new Region();
+                HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+
+                Button deleteBtn = new Button("🗑");
+                deleteBtn.setTooltip(new Tooltip(tr("plugin.diary.delete_entry_tooltip", "Delete daily entry")));
+                deleteBtn.setFocusTraversable(false);
+                deleteBtn.setStyle(
+                        "-fx-background-color: rgba(239, 68, 68, 0.14); -fx-text-fill: #f87171; "
+                                + "-fx-font-size: 11px; -fx-padding: 2 6 2 6; -fx-background-radius: 6; -fx-cursor: hand;");
+                deleteBtn.setOnAction(e -> {
+                    e.consume();
+                    confirmAndDeleteEntry(item);
+                });
+
+                HBox headerRow = new HBox(6, dateLabel, headerSpacer, deleteBtn);
+                headerRow.setAlignment(Pos.CENTER_LEFT);
+
+                // Short snippet from personal notes or first recorded conversation turn
+                String snippetText = buildEntryCardSnippet(item);
+                Label snippetLabel = new Label(snippetText);
+                snippetLabel.setWrapText(true);
+                snippetLabel.setMaxWidth(200);
+                snippetLabel.setMaxHeight(34);
+                snippetLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+
+                int turns = item.conversationTurns != null ? item.conversationTurns.size() : 0;
+                boolean hasNotes = item.personalMarkdown != null && !item.personalMarkdown.isBlank();
+                HBox badgesRow = new HBox(6);
+                badgesRow.setAlignment(Pos.CENTER_LEFT);
+                if (hasNotes) {
+                    Label notesPill = new Label(tr("plugin.diary.badge.notes", "📝 Notes"));
+                    notesPill.setStyle(
+                            "-fx-background-color: rgba(16, 185, 129, 0.18); -fx-text-fill: #6ee7b7; "
+                                    + "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 6 2 6; -fx-background-radius: 8;");
+                    badgesRow.getChildren().add(notesPill);
+                }
+                if (turns > 0) {
+                    Label chatPill = new Label(tr("plugin.diary.badge.chat_turns", "💬 {0}", turns));
+                    chatPill.setStyle(
+                            "-fx-background-color: rgba(14, 165, 233, 0.2); -fx-text-fill: #7dd3fc; "
+                                    + "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 6 2 6; -fx-background-radius: 8;");
+                    badgesRow.getChildren().add(chatPill);
+                }
+
+                cardBox = new VBox(5, headerRow, snippetLabel, badgesRow);
+                cardBox.setPadding(new Insets(8, 10, 8, 10));
+                applyDiaryCardStyle(cardBox, isSelected());
+
+                setText(null);
+                setGraphic(cardBox);
+                // Transparent cell chrome with vertical spacing so each entry renders as a distinct card
+                setStyle("-fx-background-color: transparent; -fx-padding: 4 2 4 2;");
             }
         });
         entryListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -322,8 +401,84 @@ public class DiaryView extends BorderPane {
 
         VBox sidebar = new VBox(8, heading, entryListView);
         sidebar.setPadding(new Insets(10));
-        sidebar.setStyle("-fx-background-color: #111827; -fx-border-color: #1e293b; -fx-border-width: 0 1 0 0;");
+        sidebar.setStyle("-fx-background-color: #0b1120; -fx-border-color: #1e293b; -fx-border-width: 0 1 0 0;");
         return sidebar;
+    }
+
+    /**
+     * Applies normal or selected card styling to a daily entry card container.
+     *
+     * @param card     the card {@link VBox}
+     * @param selected {@code true} if the card's cell is currently selected
+     */
+    private static void applyDiaryCardStyle(VBox card, boolean selected) {
+        if (selected) {
+            card.setStyle(
+                    "-fx-background-color: #1e3a5f; -fx-background-radius: 10; "
+                            + "-fx-border-color: #38bdf8; -fx-border-radius: 10; -fx-border-width: 1.2;");
+        } else {
+            card.setStyle(
+                    "-fx-background-color: #1e293b; -fx-background-radius: 10; "
+                            + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 10; -fx-border-width: 1;");
+        }
+    }
+
+    /**
+     * Extracts a concise preview snippet for a daily entry card from personal notes or the first
+     * recorded Therapist conversation message.
+     *
+     * @param entry diary entry to summarize
+     * @return concise single-line preview snippet
+     */
+    private String buildEntryCardSnippet(DiaryEntry entry) {
+        String source = null;
+        if (entry.personalMarkdown != null && !entry.personalMarkdown.isBlank()) {
+            source = entry.personalMarkdown;
+        } else if (entry.conversationTurns != null && !entry.conversationTurns.isEmpty()) {
+            DiaryConversationTurn first = entry.conversationTurns.get(0);
+            if (first != null && first.message != null) {
+                source = first.message;
+            }
+        }
+        if (source == null || source.isBlank()) {
+            return tr("plugin.diary.empty_snippet", "Empty entry");
+        }
+        String collapsed = source.replaceAll("[#>*_`\\r\\n]+", " ").replaceAll("\\s+", " ").trim();
+        return collapsed.length() > 75 ? collapsed.substring(0, 72) + "..." : collapsed;
+    }
+
+    /**
+     * Prompts the user to confirm deletion of a daily diary entry, deletes it from per-user
+     * storage when confirmed, and resets the editor if the deleted date is currently open.
+     *
+     * @param item the daily {@link DiaryEntry} to delete
+     */
+    private void confirmAndDeleteEntry(DiaryEntry item) {
+        if (item == null || item.date == null) {
+            return;
+        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle(tr("plugin.diary.delete_confirm_title", "Delete Diary Entry"));
+        confirm.setHeaderText(tr("plugin.diary.delete_confirm_header", "Delete diary entry for {0}?", item.date));
+        confirm.setContentText(tr("plugin.diary.delete_confirm_body",
+                "This will permanently delete your personal notes and recorded Therapist conversation for this day."));
+
+        confirm.showAndWait().ifPresent(choice -> {
+            if (choice == ButtonType.OK) {
+                boolean deleted = DiaryRuntime.getInstance().getStorage().deleteEntry(activeUserId, item.date);
+                if (deleted) {
+                    if (item.date.equals(selectedDate.toString())) {
+                        if (conversationModeActive) {
+                            setConversationMode(false);
+                        }
+                        loadEntryForDate(selectedDate);
+                    }
+                    refreshHistoryList();
+                    statusLabel.setText(tr("plugin.diary.deleted", "🗑 Deleted entry ({0})", item.date));
+                    DiaryRuntime.getInstance().notifyChanged();
+                }
+            }
+        });
     }
 
     /**
@@ -493,6 +648,10 @@ public class DiaryView extends BorderPane {
                 requestTherapistPrompt();
             }
         } else {
+            DiaryVoicePlayer.stop();
+            if (context != null) {
+                context.stopSpeaking();
+            }
             mainVerticalSplit.getItems().remove(therapistPanel);
             statusLabel.setText(tr("plugin.diary.conversation_ended",
                     "Therapist conversation saved to diary."));
@@ -607,6 +766,7 @@ public class DiaryView extends BorderPane {
                         null
                 );
                 DiaryEntry latest = null;
+                StringBuilder spokenAccumulator = new StringBuilder();
                 if (turns != null && !turns.isEmpty()) {
                     for (PluginChatTurn turn : turns) {
                         if (turn != null && turn.text() != null && !turn.text().isBlank()) {
@@ -615,10 +775,18 @@ public class DiaryView extends BorderPane {
                                     : DiaryRuntime.THERAPIST_STAFF_NAME;
                             latest = DiaryRuntime.getInstance().getStorage().appendConversationTurn(
                                     targetUserId, targetUserName, targetDate, speaker, turn.text(), sessionId);
+                            String cleanedSpeech = TherapistSpeechSanitizer.stripDisclaimerForSpeech(turn.text());
+                            if (!cleanedSpeech.isEmpty()) {
+                                if (!spokenAccumulator.isEmpty()) {
+                                    spokenAccumulator.append(' ');
+                                }
+                                spokenAccumulator.append(cleanedSpeech);
+                            }
                         }
                     }
                 }
                 DiaryEntry finalEntry = latest;
+                String speechPayload = spokenAccumulator.toString().trim();
                 Platform.runLater(() -> {
                     therapistBusy.set(false);
                     setTherapistControlsDisabled(false);
@@ -631,6 +799,16 @@ public class DiaryView extends BorderPane {
                     refreshHistoryList();
                     statusLabel.setText(tr("plugin.diary.recorded", "Recorded in diary."));
                     chatInputArea.requestFocus();
+
+                    // Vocalize the Therapist response (with AI disclaimer stripped) when voice is enabled
+                    if (voiceEnabled && !speechPayload.isEmpty()) {
+                        statusLabel.setText(tr("plugin.diary.speaking", "🔊 Therapist is speaking..."));
+                        DiaryVoicePlayer.speakAsync(speechPayload, () -> Platform.runLater(() -> {
+                            if (!therapistBusy.get()) {
+                                statusLabel.setText(tr("plugin.diary.recorded", "Recorded in diary."));
+                            }
+                        }));
+                    }
                 });
             } catch (Exception ex) {
                 Platform.runLater(() -> {
@@ -859,6 +1037,71 @@ public class DiaryView extends BorderPane {
             markdownEditor.requestFocus();
         });
         return btn;
+    }
+
+    /**
+     * Loads the persisted Therapist voice readback preference from {@link NadiaPluginContext},
+     * defaulting to {@code true} (enabled) when unset.
+     *
+     * @param ctx host plugin context (may be {@code null})
+     * @return {@code true} if Therapist voice readback should be active
+     */
+    static boolean loadVoicePreference(NadiaPluginContext ctx) {
+        if (ctx == null) {
+            return true;
+        }
+        String raw = ctx.getProperty(DiaryPlugin.PROP_VOICE_ENABLED, "true");
+        if (raw == null || raw.isBlank()) {
+            return true;
+        }
+        return !"false".equalsIgnoreCase(raw.trim());
+    }
+
+    /**
+     * Updates the Therapist voice toggle state, persists it across restarts via
+     * {@link NadiaPluginContext#setProperty(String, String)}, and stops active playback if disabled.
+     *
+     * @param enabled {@code true} to enable TTS vocalization, {@code false} to mute
+     */
+    private void setVoiceEnabled(boolean enabled) {
+        this.voiceEnabled = enabled;
+        if (context != null) {
+            context.setProperty(DiaryPlugin.PROP_VOICE_ENABLED, Boolean.toString(enabled));
+            if (!enabled) {
+                context.stopSpeaking();
+            }
+        }
+        if (!enabled) {
+            DiaryVoicePlayer.stop();
+        }
+        updateVoiceButtonVisuals();
+        statusLabel.setText(enabled
+                ? tr("plugin.diary.voice_on", "🔊 Therapist voice enabled")
+                : tr("plugin.diary.voice_off", "🔇 Therapist voice muted"));
+    }
+
+    /**
+     * Synchronizes the speaker toggle button's icon, tooltip, and color with {@link #voiceEnabled}.
+     */
+    private void updateVoiceButtonVisuals() {
+        if (voiceToggleButton == null) {
+            return;
+        }
+        if (voiceEnabled) {
+            voiceToggleButton.setText("🔊");
+            voiceToggleButton.setTooltip(new Tooltip(tr("plugin.diary.voice_tooltip_on",
+                    "Therapist voice is ON (click to mute)")));
+            voiceToggleButton.setStyle(
+                    "-fx-background-color: #0284c7; -fx-text-fill: #ffffff; -fx-font-size: 13px; "
+                            + "-fx-padding: 5 10 5 10; -fx-background-radius: 6; -fx-cursor: hand;");
+        } else {
+            voiceToggleButton.setText("🔇");
+            voiceToggleButton.setTooltip(new Tooltip(tr("plugin.diary.voice_tooltip_off",
+                    "Therapist voice is OFF (click to enable)")));
+            voiceToggleButton.setStyle(
+                    "-fx-background-color: #334155; -fx-text-fill: #94a3b8; -fx-font-size: 13px; "
+                            + "-fx-padding: 5 10 5 10; -fx-background-radius: 6; -fx-cursor: hand;");
+        }
     }
 
     /**

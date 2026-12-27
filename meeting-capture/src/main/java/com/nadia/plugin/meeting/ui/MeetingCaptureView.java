@@ -45,6 +45,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
@@ -193,6 +195,17 @@ public class MeetingCaptureView extends BorderPane {
         return topCard;
     }
 
+    /** Local timestamp formatter used on Meeting Archive cards. */
+    private static final DateTimeFormatter ARCHIVE_DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+            .withZone(ZoneId.systemDefault());
+
+    /**
+     * Builds the left-hand Meeting Archive rail displaying each archived {@link MeetingSession}
+     * as its own styled card with title, timestamp, duration/slide pills, optional summary snippet,
+     * and an inline delete icon button.
+     *
+     * @return configured Meeting Archive rail {@link VBox}
+     */
     private VBox buildArchiveRail() {
         Label heading = new Label("Meeting Archive");
         heading.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 13px;");
@@ -201,40 +214,102 @@ public class MeetingCaptureView extends BorderPane {
         archiveSearchField.setStyle(darkInputStyle());
         archiveSearchField.textProperty().addListener((obs, o, n) -> refreshArchive(n));
 
-        archiveList.setStyle(darkListStyle());
+        archiveList.setStyle(
+                "-fx-background-color: transparent; -fx-control-inner-background: #0b1120; "
+                        + "-fx-background-insets: 0; -fx-padding: 2;");
         archiveList.setCellFactory(lv -> new ListCell<>() {
+            private VBox cardBox;
+
+            {
+                // Keep card border and highlight synchronized immediately when selection changes
+                selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
+                    if (cardBox != null) {
+                        applyMeetingCardStyle(cardBox, isNowSelected);
+                    }
+                });
+            }
+
             @Override
             protected void updateItem(MeetingSession item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
+                    cardBox = null;
                     setGraphic(null);
                     setText(null);
-                    setStyle("-fx-background-color: transparent;");
+                    setStyle("-fx-background-color: transparent; -fx-padding: 0;");
                     return;
                 }
-                Label badge = new Label("●");
+
+                Label badge = new Label("🎙");
                 badge.setMinSize(22, 22);
                 badge.setMaxSize(22, 22);
                 badge.setAlignment(Pos.CENTER);
                 badge.setStyle(
-                        "-fx-background-color: rgba(99, 102, 241, 0.25); -fx-text-fill: #818cf8;"
+                        "-fx-background-color: rgba(99, 102, 241, 0.25); -fx-text-fill: #a5b4fc;"
                                 + "-fx-font-size: 11px; -fx-background-radius: 11;");
 
-                Label t = new Label(item.title != null ? item.title : "Untitled Meeting");
-                t.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 12px;");
-                Label meta = new Label(item.durationSeconds + "s • "
-                        + (item.slidePaths != null ? item.slidePaths.size() : 0) + " slides");
-                meta.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 10.5px;");
-                VBox textCol = new VBox(2, t, meta);
-                HBox.setHgrow(textCol, Priority.ALWAYS);
+                Label titleLbl = new Label(item.title != null && !item.title.isBlank() ? item.title : "Untitled Meeting");
+                titleLbl.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 12.5px;");
+                titleLbl.setMaxWidth(155);
 
-                HBox row = new HBox(8, badge, textCol);
-                row.setAlignment(Pos.CENTER_LEFT);
-                row.setPadding(new Insets(5, 6, 5, 6));
-                setGraphic(row);
-                setStyle(isSelected()
-                        ? "-fx-background-color: rgba(99, 102, 241, 0.22); -fx-border-color: rgba(99,102,241,0.5); -fx-border-width: 0 0 1 0;"
-                        : "-fx-background-color: transparent; -fx-border-color: rgba(30,41,59,0.7); -fx-border-width: 0 0 1 0;");
+                Region headerSpacer = new Region();
+                HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+
+                Button cardDeleteBtn = new Button("🗑");
+                cardDeleteBtn.setTooltip(new javafx.scene.control.Tooltip("Delete archived meeting"));
+                cardDeleteBtn.setFocusTraversable(false);
+                cardDeleteBtn.setStyle(
+                        "-fx-background-color: rgba(239, 68, 68, 0.14); -fx-text-fill: #f87171; "
+                                + "-fx-font-size: 11px; -fx-padding: 2 6 2 6; -fx-background-radius: 6; -fx-cursor: hand;");
+                cardDeleteBtn.setOnAction(e -> {
+                    e.consume();
+                    if (storage.deleteSession(item.id)) {
+                        refreshArchive(archiveSearchField.getText());
+                    }
+                });
+
+                HBox headerRow = new HBox(7, badge, titleLbl, headerSpacer, cardDeleteBtn);
+                headerRow.setAlignment(Pos.CENTER_LEFT);
+
+                Label dateLbl = new Label(formatMeetingTimestamp(item.startedAtIso));
+                dateLbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 10.5px;");
+
+                int slideCount = item.slidePaths != null ? item.slidePaths.size() : 0;
+                Label durationPill = new Label("⏱ " + formatDurationShort(item.durationSeconds));
+                durationPill.setStyle(
+                        "-fx-background-color: rgba(56, 189, 248, 0.16); -fx-text-fill: #7dd3fc; "
+                                + "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 6 2 6; -fx-background-radius: 8;");
+
+                Label slidesPill = new Label("📷 " + slideCount + (slideCount == 1 ? " slide" : " slides"));
+                slidesPill.setStyle(
+                        "-fx-background-color: rgba(167, 139, 250, 0.18); -fx-text-fill: #c4b5fd; "
+                                + "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 6 2 6; -fx-background-radius: 8;");
+
+                HBox pillsRow = new HBox(6, durationPill, slidesPill);
+                pillsRow.setAlignment(Pos.CENTER_LEFT);
+
+                cardBox = new VBox(5, headerRow, dateLbl, pillsRow);
+
+                // Include a compact summary preview when AI analysis has already been generated
+                if (item.summaryMarkdown != null && !item.summaryMarkdown.isBlank()) {
+                    String collapsed = item.summaryMarkdown.replaceAll("[#>*_`\\r\\n]+", " ").replaceAll("\\s+", " ").trim();
+                    if (collapsed.length() > 70) {
+                        collapsed = collapsed.substring(0, 67) + "...";
+                    }
+                    Label summaryLbl = new Label(collapsed);
+                    summaryLbl.setWrapText(true);
+                    summaryLbl.setMaxWidth(215);
+                    summaryLbl.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 10.5px;");
+                    cardBox.getChildren().add(summaryLbl);
+                }
+
+                cardBox.setPadding(new Insets(8, 10, 8, 10));
+                applyMeetingCardStyle(cardBox, isSelected());
+
+                setText(null);
+                setGraphic(cardBox);
+                // Transparent cell chrome with vertical padding so every meeting renders as a distinct card
+                setStyle("-fx-background-color: transparent; -fx-padding: 4 2 4 2;");
             }
         });
         archiveList.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> {
@@ -253,13 +328,63 @@ public class MeetingCaptureView extends BorderPane {
         });
 
         VBox rail = new VBox(8, heading, archiveSearchField, archiveList, deleteBtn);
-        rail.setPrefWidth(235);
+        rail.setPrefWidth(260);
         rail.setPadding(new Insets(10));
         rail.setStyle(
                 "-fx-background-color: rgba(15, 23, 42, 0.85); -fx-background-radius: 12;"
                         + "-fx-border-color: rgba(148, 163, 184, 0.2); -fx-border-radius: 12;");
         BorderPane.setMargin(rail, new Insets(0, 10, 0, 0));
         return rail;
+    }
+
+    /**
+     * Applies normal or selected card styling to a Meeting Archive card container.
+     *
+     * @param card     the card {@link VBox}
+     * @param selected {@code true} if the card's cell is currently selected
+     */
+    private static void applyMeetingCardStyle(VBox card, boolean selected) {
+        if (selected) {
+            card.setStyle(
+                    "-fx-background-color: rgba(49, 46, 129, 0.72); -fx-background-radius: 10; "
+                            + "-fx-border-color: #818cf8; -fx-border-radius: 10; -fx-border-width: 1.2;");
+        } else {
+            card.setStyle(
+                    "-fx-background-color: #1e293b; -fx-background-radius: 10; "
+                            + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 10; -fx-border-width: 1;");
+        }
+    }
+
+    /**
+     * Formats an ISO-8601 meeting start timestamp into a readable local date/time label.
+     *
+     * @param startedAtIso ISO-8601 timestamp string (may be {@code null} or blank)
+     * @return formatted local date/time string, or {@code "Recorded meeting"} if unavailable
+     */
+    private static String formatMeetingTimestamp(String startedAtIso) {
+        if (startedAtIso == null || startedAtIso.isBlank()) {
+            return "Recorded meeting";
+        }
+        try {
+            return ARCHIVE_DATE_FMT.format(Instant.parse(startedAtIso));
+        } catch (Exception e) {
+            return startedAtIso;
+        }
+    }
+
+    /**
+     * Formats a duration in seconds as a concise human-readable label (e.g., {@code "45s"} or {@code "12m 05s"}).
+     *
+     * @param durationSeconds total duration in seconds
+     * @return concise duration string
+     */
+    private static String formatDurationShort(long durationSeconds) {
+        if (durationSeconds < 60) {
+            return durationSeconds + "s";
+        }
+        long mins = durationSeconds / 60;
+        long secs = durationSeconds % 60;
+        return String.format(Locale.ROOT, "%dm %02ds", mins, secs);
     }
 
     private TabPane buildMainWorkspace() {

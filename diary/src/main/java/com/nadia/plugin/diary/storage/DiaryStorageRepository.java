@@ -212,6 +212,36 @@ public class DiaryStorageRepository {
     }
 
     /**
+     * Permanently deletes a user's daily diary entry (both structured JSON and Markdown mirror)
+     * for the specified date.
+     *
+     * @param userId owning user identifier
+     * @param date   calendar date ({@code YYYY-MM-DD}, {@code "today"}, or {@code "yesterday"})
+     * @return {@code true} if at least one backing file existed and was deleted, {@code false} otherwise
+     */
+    public boolean deleteEntry(String userId, String date) {
+        String normalizedDate = normalizeDate(date);
+        String safeUserId = sanitizeUserId(userId);
+        Path userDir = usersRootDir.resolve(safeUserId);
+        Path jsonFile = userDir.resolve(normalizedDate + ".json");
+        Path mdFile = userDir.resolve(normalizedDate + ".md");
+
+        synchronized (ioLock) {
+            boolean deleted = false;
+            try {
+                // Remove both the authoritative JSON file and its combined Markdown mirror
+                deleted |= Files.deleteIfExists(jsonFile);
+                deleted |= Files.deleteIfExists(mdFile);
+            } catch (IOException e) {
+                logger.warn("[DiaryStorage] Failed to delete diary entry for user '{}' on {}: {}",
+                        safeUserId, normalizedDate, e.getMessage());
+                return false;
+            }
+            return deleted;
+        }
+    }
+
+    /**
      * Appends a recorded conversation turn (from either the user or Therapist) to a daily diary entry
      * and persists the updated entry immediately so no part of the conversation is ever lost.
      *
