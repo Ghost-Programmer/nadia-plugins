@@ -44,7 +44,7 @@ public class WorldMapUiExtension implements NadiaUiExtension {
         WorldMapRuntime runtime = WorldMapRuntime.getOrCreate(context);
         return Optional.of(new PluginDockableDescriptor(
                 WorldMapRuntime.DOCKABLE_ID,
-                tr(context, "plugin.map.title", "🗺️ World Map Viewer"),
+                tr(context, "plugin.map.title", "🌐 World Map Viewer"),
                 "left-top",
                 () -> new MapWindowView(
                         runtime.getMapService(),

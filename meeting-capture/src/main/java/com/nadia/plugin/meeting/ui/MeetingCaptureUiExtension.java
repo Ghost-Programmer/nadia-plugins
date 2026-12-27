@@ -31,7 +31,7 @@ public class MeetingCaptureUiExtension implements NadiaUiExtension {
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
         return Optional.of(new PluginDockableDescriptor(
                 DOCKABLE_ID,
-                "🎙️ Meeting Capture",
+                "🎤 Meeting Capture",
                 "left-top",
                 () -> new MeetingCaptureView(context)
         ));
@@ -39,7 +39,7 @@ public class MeetingCaptureUiExtension implements NadiaUiExtension {
 
     @Override
     public Optional<Tab> createSettingsTab(NadiaPluginContext context) {
-        Tab tab = new Tab("🎙️ Meeting Capture");
+        Tab tab = new Tab("🎤 Meeting Capture");
         tab.setClosable(false);
 
         Label heading = new Label("🎙️ Meeting Capture & Transcription Settings");

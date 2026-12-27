@@ -58,7 +58,7 @@ public class BambuExtensions implements NadiaUiExtension, NadiaDiagnosticExtensi
         BambuRuntime rt = BambuRuntime.getOrCreate(context);
         return Optional.of(new PluginDockableDescriptor(
                 BambuRuntime.DOCKABLE_ID,
-                tr(context, "plugin.bambu.title", "🖨️ Bambu 3D Printer Hub"),
+                tr(context, "plugin.bambu.title", "⚙ Bambu 3D Printer Hub"),
                 "center-right",
                 () -> {
                     var printers = rt.getPrinterStore().findByIgnoredFalse();

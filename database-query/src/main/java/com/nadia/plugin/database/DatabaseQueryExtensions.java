@@ -207,7 +207,7 @@ public class DatabaseQueryExtensions implements NadiaUiExtension, NadiaDiagnosti
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: -window-bg; -fx-background: -window-bg;");
 
-        Tab tab = new Tab(tr(context, "plugin.db.tab_title", "🗄️ Databases"), scroll);
+        Tab tab = new Tab(tr(context, "plugin.db.tab_title", "💾 Databases"), scroll);
         tab.setClosable(false);
         return Optional.of(tab);
     }
