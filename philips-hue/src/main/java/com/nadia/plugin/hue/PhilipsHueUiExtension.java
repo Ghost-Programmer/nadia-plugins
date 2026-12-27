@@ -4,14 +4,18 @@ import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.app.plugin.api.NadiaUiExtension;
 import com.nadia.app.plugin.api.PluginDeviceCardDescriptor;
 import com.nadia.app.plugin.api.PluginDockableDescriptor;
+import com.nadia.plugin.hue.PhilipsHueService.HueBridge;
 import com.nadia.plugin.hue.PhilipsHueService.HueLight;
+import com.nadia.plugin.hue.PhilipsHueService.HuePairResult;
 import com.nadia.plugin.hue.PhilipsHueService.HueRoom;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -77,7 +81,7 @@ public class PhilipsHueUiExtension implements NadiaUiExtension {
         PhilipsHueRuntime runtime = PhilipsHueRuntime.getOrCreate(context);
         PhilipsHueService hueService = runtime.getHueService();
         if (!hueService.isConfigured()) {
-            return List.of();
+            return List.of(createBridgeConnectCard(context, hueService, "Not paired"));
         }
 
         List<HueLight> lights;
@@ -86,10 +90,10 @@ public class PhilipsHueUiExtension implements NadiaUiExtension {
             lights = hueService.getLights();
             rooms = hueService.getRooms();
         } catch (Exception ex) {
-            return List.of();
+            return List.of(createBridgeConnectCard(context, hueService, "Bridge unreachable (" + hueService.getBridgeIp() + ")"));
         }
         if (lights == null || lights.isEmpty()) {
-            return List.of();
+            return List.of(createBridgeConnectCard(context, hueService, "Bridge paired (" + hueService.getBridgeIp() + ") • No lights found"));
         }
 
         // Map each light ID to its room name for card subtitle display
@@ -199,6 +203,112 @@ public class PhilipsHueUiExtension implements NadiaUiExtension {
         dimRow.setAlignment(Pos.CENTER_LEFT);
 
         return new VBox(8, topControls, dimRow, feedbackLbl);
+    }
+
+    /**
+     * Creates a Hue Bridge onboarding/connection card displayed in the Smart Home &amp; Devices Hub
+     * when no bridge is paired yet (or when the configured bridge is unreachable), allowing one-click
+     * bridge discovery and link-button pairing directly from the Hub.
+     *
+     * @param context    host {@link NadiaPluginContext} used to refresh the Hub after pairing
+     * @param hueService Hue bridge API service
+     * @param subtitle   current bridge status subtitle
+     * @return bridge connection {@link PluginDeviceCardDescriptor}
+     */
+    private static PluginDeviceCardDescriptor createBridgeConnectCard(
+            NadiaPluginContext context, PhilipsHueService hueService, String subtitle) {
+        return new PluginDeviceCardDescriptor(
+                "hue-bridge-connect",
+                "🌉",
+                "Philips Hue Bridge",
+                subtitle,
+                "Lighting",
+                () -> buildBridgeConnectCardBody(context, hueService)
+        );
+    }
+
+    /**
+     * Builds the interactive Philips Hue Bridge discovery and pairing card body.
+     *
+     * @param context    optional host plugin context for triggering a Hub refresh on pair success
+     * @param hueService Hue bridge API service
+     * @return JavaFX {@link VBox} with Bridge IP field, Discover button, and Connect Bridge button
+     */
+    private static VBox buildBridgeConnectCardBody(NadiaPluginContext context, PhilipsHueService hueService) {
+        TextField ipField = new TextField(hueService.getBridgeIp() != null ? hueService.getBridgeIp() : "");
+        ipField.setPromptText("Bridge IP (e.g. 192.168.1.50)");
+        HBox.setHgrow(ipField, Priority.ALWAYS);
+
+        Label statusLbl = new Label("Discover your Hue Bridge or enter its IP, press the link button on the bridge, then click Connect.");
+        statusLbl.setWrapText(true);
+        statusLbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+
+        Button discoverBtn = new Button("🔍 Discover");
+        discoverBtn.setStyle("-fx-background-color: #38bdf833; -fx-text-fill: #f8fafc; -fx-border-color: #38bdf888; "
+                + "-fx-border-radius: 6; -fx-background-radius: 6; -fx-font-size: 11px; -fx-font-weight: bold; "
+                + "-fx-padding: 5 10; -fx-cursor: hand;");
+
+        Button connectBtn = new Button("🔗 Connect Hue Bridge");
+        connectBtn.setStyle("-fx-background-color: #f59e0b; -fx-text-fill: #1c1917; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6; -fx-font-size: 11.5px; -fx-padding: 5 12; -fx-cursor: hand;");
+
+        discoverBtn.setOnAction(e -> {
+            discoverBtn.setDisable(true);
+            statusLbl.setText("🔍 Searching network for Philips Hue Bridges...");
+            statusLbl.setStyle("-fx-text-fill: #38bdf8; -fx-font-size: 11px;");
+            Thread.ofVirtual().name("hue-hub-discover").start(() -> {
+                List<HueBridge> bridges = hueService.discoverBridges();
+                Platform.runLater(() -> {
+                    discoverBtn.setDisable(false);
+                    if (bridges != null && !bridges.isEmpty()) {
+                        HueBridge first = bridges.get(0);
+                        ipField.setText(first.ip());
+                        statusLbl.setText("✅ Found " + first.name() + " at " + first.ip()
+                                + ". Press the link button on top of the bridge, then click Connect Hue Bridge.");
+                        statusLbl.setStyle("-fx-text-fill: #6ee7b7; -fx-font-size: 11px;");
+                    } else {
+                        statusLbl.setText("⚠️ No Hue Bridge auto-discovered. Enter its IP address manually.");
+                        statusLbl.setStyle("-fx-text-fill: #fbbf24; -fx-font-size: 11px;");
+                    }
+                });
+            });
+        });
+
+        connectBtn.setOnAction(e -> {
+            String ip = ipField.getText() != null ? ipField.getText().trim() : "";
+            if (ip.isBlank()) {
+                statusLbl.setText("⚠️ Enter a Bridge IP or click Discover first.");
+                statusLbl.setStyle("-fx-text-fill: #fbbf24; -fx-font-size: 11px;");
+                return;
+            }
+            connectBtn.setDisable(true);
+            statusLbl.setText("⏳ Pairing with Hue Bridge at " + ip + "...");
+            statusLbl.setStyle("-fx-text-fill: #38bdf8; -fx-font-size: 11px;");
+            Thread.ofVirtual().name("hue-hub-pair").start(() -> {
+                HuePairResult res = hueService.pair(ip);
+                Platform.runLater(() -> {
+                    connectBtn.setDisable(false);
+                    if (res != null && res.success()) {
+                        statusLbl.setText("✅ " + res.message() + " Loading lights...");
+                        statusLbl.setStyle("-fx-text-fill: #6ee7b7; -fx-font-size: 11px; -fx-font-weight: bold;");
+                        if (context != null) {
+                            context.requestDeviceHubRefresh();
+                        }
+                    } else {
+                        statusLbl.setText("⚠️ " + (res != null ? res.message() : "Pairing failed."));
+                        statusLbl.setStyle("-fx-text-fill: #fbbf24; -fx-font-size: 11px;");
+                    }
+                });
+            });
+        });
+
+        HBox ipRow = new HBox(6, ipField, discoverBtn);
+        ipRow.setAlignment(Pos.CENTER_LEFT);
+
+        HBox btnRow = new HBox(8, connectBtn);
+        btnRow.setAlignment(Pos.CENTER_LEFT);
+
+        return new VBox(8, ipRow, btnRow, statusLbl);
     }
 
     /**
