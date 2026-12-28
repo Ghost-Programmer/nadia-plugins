@@ -95,7 +95,7 @@ public class MeetingCaptureView extends BorderPane {
 
     // Ambient Meeting Recall controls (consolidated from Activity & Scale Center)
     private final Label ambientStatusLabel = new Label("Idle");
-    private final Button ambientStartStopBtn = new Button("🎙️ Start Ambient Recall");
+    private final Button ambientStartStopBtn = new Button("🎙 Start Ambient Recall");
     private final TextField ambientTitleField = new TextField("Engineering Sync");
     private final TextField ambientDenylistField = new TextField();
     private final ListView<PluginAmbientMeetingRecord> ambientHistoryList = new ListView<>();
@@ -114,7 +114,8 @@ public class MeetingCaptureView extends BorderPane {
         this.transcriptionService = rt.getTranscriptionService();
         this.analysisService = rt.getAnalysisService();
 
-        getStyleClass().add("workspace-canvas");
+        getStyleClass().addAll("workspace-canvas", "settings-tab-content");
+        setStyle("-fx-background-color: -window-bg;");
         setPadding(new Insets(12));
 
         setTop(buildTopCaptureBar());
@@ -127,11 +128,14 @@ public class MeetingCaptureView extends BorderPane {
     }
 
     private VBox buildTopCaptureBar() {
+        titleField.getStyleClass().add("settings-input");
         titleField.setStyle(darkInputStyle());
         titleField.setPrefWidth(185);
         titleField.setPromptText("Meeting title...");
 
         monitorCombo.setPrefWidth(220);
+        monitorCombo.getStyleClass().add("settings-input");
+        monitorCombo.setStyle(darkComboStyle());
         monitorCombo.setOnAction(e -> refreshScreenPreviewAsync());
 
         Button identifyDisplaysBtn = new Button("🆔");
@@ -143,11 +147,13 @@ public class MeetingCaptureView extends BorderPane {
         });
 
         micCombo.setPrefWidth(175);
+        micCombo.getStyleClass().add("settings-input");
+        micCombo.setStyle(darkComboStyle());
         speakerCombo.setPrefWidth(210);
+        speakerCombo.getStyleClass().add("settings-input");
+        speakerCombo.setStyle(darkComboStyle());
 
-        recordBtn.setStyle(
-                "-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
-                        + "-fx-background-radius: 10; -fx-padding: 7 14; -fx-cursor: hand;");
+        recordBtn.setStyle(positiveBtnStyle());
         recordBtn.setOnAction(e -> toggleRecording());
 
         snapSlideBtn.setStyle(actionBtnStyle("#6366f1"));
@@ -163,8 +169,10 @@ public class MeetingCaptureView extends BorderPane {
             }
         });
 
-        elapsedLabel.setStyle("-fx-text-fill: #f8fafc; -fx-font-family: 'Consolas', monospace; -fx-font-size: 13px; -fx-font-weight: bold;");
-        statusBadge.setStyle("-fx-background-color: rgba(56,189,248,0.2); -fx-text-fill: #7dd3fc; -fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 12;");
+        elapsedLabel.setStyle("-fx-text-fill: -title-color; -fx-font-family: 'Consolas', monospace; -fx-font-size: 13px; -fx-font-weight: bold;");
+        statusBadge.setStyle("-fx-background-color: rgba(56, 189, 248, 0.16); -fx-text-fill: #7dd3fc; "
+                + "-fx-border-color: rgba(56, 189, 248, 0.40); -fx-border-radius: 12; -fx-background-radius: 12; "
+                + "-fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 3 10;");
 
         HBox row1 = new HBox(8, labelMuted("Title:"), titleField, labelMuted("Display:"), monitorCombo,
                 identifyDisplaysBtn, recordBtn, snapSlideBtn, floatingPillBtn, elapsedLabel, statusBadge);
@@ -175,6 +183,12 @@ public class MeetingCaptureView extends BorderPane {
         screenPreview.setFitHeight(84);
         screenPreview.setPreserveRatio(true);
 
+        VBox previewFrame = new VBox(screenPreview);
+        previewFrame.setAlignment(Pos.CENTER);
+        previewFrame.setMinSize(156, 90);
+        previewFrame.setStyle("-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                + "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 3;");
+
         Button refreshPreviewBtn = new Button("↻ Preview");
         refreshPreviewBtn.setStyle(actionBtnStyle("#38bdf8"));
         refreshPreviewBtn.setOnAction(e -> refreshScreenPreviewAsync());
@@ -184,22 +198,25 @@ public class MeetingCaptureView extends BorderPane {
         micMeter.setStyle("-fx-accent: #10b981;");
         speakerMeter.setStyle("-fx-accent: #38bdf8;");
 
-        VBox audioControls = new VBox(6,
-                new HBox(8, labelMuted("🎤 Mic:"), micCombo, micMeter),
-                new HBox(8, labelMuted("🔊 Speakers:"), speakerCombo, speakerMeter));
+        HBox micRow = new HBox(8, labelMuted("🎤 Mic:"), micCombo, micMeter);
+        micRow.setAlignment(Pos.CENTER_LEFT);
+        HBox spkRow = new HBox(8, labelMuted("🔊 Speakers:"), speakerCombo, speakerMeter);
+        spkRow.setAlignment(Pos.CENTER_LEFT);
+
+        VBox audioControls = new VBox(6, micRow, spkRow);
         audioControls.setAlignment(Pos.CENTER_LEFT);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox row2 = new HBox(12, screenPreview, refreshPreviewBtn, audioControls, spacer);
+        HBox row2 = new HBox(12, previewFrame, refreshPreviewBtn, audioControls, spacer);
         row2.setAlignment(Pos.CENTER_LEFT);
 
         VBox topCard = new VBox(10, row1, row2);
         topCard.setPadding(new Insets(12));
         topCard.setStyle(
-                "-fx-background-color: rgba(15, 23, 42, 0.9); -fx-background-radius: 12;"
-                        + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 12;");
+                "-fx-background-color: -header-bg; -fx-background-radius: 10;"
+                        + "-fx-border-color: -window-border; -fx-border-radius: 10; -fx-border-width: 1;");
         BorderPane.setMargin(topCard, new Insets(0, 0, 10, 0));
         return topCard;
     }
@@ -217,14 +234,15 @@ public class MeetingCaptureView extends BorderPane {
      */
     private VBox buildArchiveRail() {
         Label heading = new Label("Meeting Archive");
-        heading.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 13px;");
+        heading.setStyle("-fx-text-fill: -title-color; -fx-font-weight: bold; -fx-font-size: 13px;");
 
         archiveSearchField.setPromptText("Search meetings...");
+        archiveSearchField.getStyleClass().add("settings-input");
         archiveSearchField.setStyle(darkInputStyle());
         archiveSearchField.textProperty().addListener((obs, o, n) -> refreshArchive(n));
 
         archiveList.setStyle(
-                "-fx-background-color: transparent; -fx-control-inner-background: #0b1120; "
+                "-fx-background-color: transparent; -fx-control-inner-background: -header-bg; "
                         + "-fx-background-insets: 0; -fx-padding: 2;");
         archiveList.setCellFactory(lv -> new ListCell<>() {
             private VBox cardBox;
@@ -258,7 +276,7 @@ public class MeetingCaptureView extends BorderPane {
                                 + "-fx-font-size: 11px; -fx-background-radius: 11;");
 
                 Label titleLbl = new Label(item.title != null && !item.title.isBlank() ? item.title : "Untitled Meeting");
-                titleLbl.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 12.5px;");
+                titleLbl.setStyle("-fx-text-fill: -title-color; -fx-font-weight: bold; -fx-font-size: 12.5px;");
                 titleLbl.setMaxWidth(155);
 
                 Region headerSpacer = new Region();
@@ -268,8 +286,9 @@ public class MeetingCaptureView extends BorderPane {
                 cardDeleteBtn.setTooltip(new javafx.scene.control.Tooltip("Delete archived meeting"));
                 cardDeleteBtn.setFocusTraversable(false);
                 cardDeleteBtn.setStyle(
-                        "-fx-background-color: rgba(239, 68, 68, 0.14); -fx-text-fill: #f87171; "
-                                + "-fx-font-size: 11px; -fx-padding: 2 6 2 6; -fx-background-radius: 6; -fx-cursor: hand;");
+                        "-fx-background-color: rgba(239, 68, 68, 0.14); -fx-text-fill: #fca5a5; "
+                                + "-fx-border-color: rgba(239, 68, 68, 0.40); -fx-border-radius: 6; "
+                                + "-fx-font-size: 11px; -fx-padding: 2 6; -fx-background-radius: 6; -fx-cursor: hand;");
                 cardDeleteBtn.setOnAction(e -> {
                     e.consume();
                     if (storage.deleteSession(item.id)) {
@@ -281,7 +300,7 @@ public class MeetingCaptureView extends BorderPane {
                 headerRow.setAlignment(Pos.CENTER_LEFT);
 
                 Label dateLbl = new Label(formatMeetingTimestamp(item.startedAtIso));
-                dateLbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 10.5px;");
+                dateLbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 10.5px;");
 
                 int slideCount = item.slidePaths != null ? item.slidePaths.size() : 0;
                 Label durationPill = new Label("⏱ " + formatDurationShort(item.durationSeconds));
@@ -308,7 +327,7 @@ public class MeetingCaptureView extends BorderPane {
                     Label summaryLbl = new Label(collapsed);
                     summaryLbl.setWrapText(true);
                     summaryLbl.setMaxWidth(215);
-                    summaryLbl.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 10.5px;");
+                    summaryLbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 10.5px;");
                     cardBox.getChildren().add(summaryLbl);
                 }
 
@@ -337,11 +356,11 @@ public class MeetingCaptureView extends BorderPane {
         });
 
         VBox rail = new VBox(8, heading, archiveSearchField, archiveList, deleteBtn);
-        rail.setPrefWidth(260);
+        rail.setPrefWidth(264);
         rail.setPadding(new Insets(10));
         rail.setStyle(
-                "-fx-background-color: rgba(15, 23, 42, 0.85); -fx-background-radius: 12;"
-                        + "-fx-border-color: rgba(148, 163, 184, 0.2); -fx-border-radius: 12;");
+                "-fx-background-color: -header-bg; -fx-background-radius: 10;"
+                        + "-fx-border-color: -window-border; -fx-border-radius: 10; -fx-border-width: 1;");
         BorderPane.setMargin(rail, new Insets(0, 10, 0, 0));
         return rail;
     }
@@ -355,12 +374,12 @@ public class MeetingCaptureView extends BorderPane {
     private static void applyMeetingCardStyle(VBox card, boolean selected) {
         if (selected) {
             card.setStyle(
-                    "-fx-background-color: rgba(49, 46, 129, 0.72); -fx-background-radius: 10; "
-                            + "-fx-border-color: #818cf8; -fx-border-radius: 10; -fx-border-width: 1.2;");
+                    "-fx-background-color: rgba(56, 189, 248, 0.14); -fx-background-radius: 10; "
+                            + "-fx-border-color: -accent-color; -fx-border-radius: 10; -fx-border-width: 1.2;");
         } else {
             card.setStyle(
-                    "-fx-background-color: #1e293b; -fx-background-radius: 10; "
-                            + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 10; -fx-border-width: 1;");
+                    "-fx-background-color: -input-bg; -fx-background-radius: 10; "
+                            + "-fx-border-color: -window-border; -fx-border-radius: 10; -fx-border-width: 1;");
         }
     }
 
@@ -404,21 +423,27 @@ public class MeetingCaptureView extends BorderPane {
         // Tab 1: Transcript
         transcriptArea.setEditable(false);
         transcriptArea.setWrapText(true);
-        transcriptArea.setStyle("-fx-control-inner-background: #070b14; -fx-text-fill: #e2e8f0; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12.5px;");
+        transcriptArea.getStyleClass().add("settings-input");
+        transcriptArea.setStyle(
+                "-fx-control-inner-background: -input-bg; -fx-text-fill: -text-color; "
+                        + "-fx-border-color: -window-border; -fx-border-radius: 8; -fx-background-radius: 8; "
+                        + "-fx-font-family: 'Consolas', monospace; -fx-font-size: 12.5px;");
         Button retranscribeBtn = new Button("🔄 Re-Transcribe Audio");
         retranscribeBtn.setStyle(actionBtnStyle("#38bdf8"));
         retranscribeBtn.setOnAction(e -> reprocessSelected(true, false));
         VBox.setVgrow(transcriptArea, Priority.ALWAYS);
         VBox transcriptTab = new VBox(8, new HBox(8, retranscribeBtn), transcriptArea);
-        transcriptTab.setPadding(new Insets(10));
+        transcriptTab.setPadding(new Insets(10, 0, 0, 0));
 
         // Tab 2: Summary & Analysis (Rendered Markdown)
         analysisMarkdownContainer.setPadding(new Insets(14));
         analysisMarkdownContainer.setFillWidth(true);
-        analysisMarkdownContainer.setStyle("-fx-background-color: #070b14;");
+        analysisMarkdownContainer.setStyle("-fx-background-color: -input-bg;");
         analysisScroll.setContent(analysisMarkdownContainer);
         analysisScroll.setFitToWidth(true);
-        analysisScroll.setStyle("-fx-background: #070b14; -fx-background-color: #070b14; -fx-border-color: #1e293b; -fx-border-radius: 8;");
+        analysisScroll.setStyle(
+                "-fx-background: -input-bg; -fx-background-color: -input-bg; "
+                        + "-fx-border-color: -window-border; -fx-border-radius: 8; -fx-background-radius: 8;");
         Button reanalyzeBtn = new Button("✨ Re-Analyze with Nadia");
         reanalyzeBtn.setStyle(actionBtnStyle("#8b5cf6"));
         reanalyzeBtn.setOnAction(e -> reprocessSelected(false, true));
@@ -430,22 +455,34 @@ public class MeetingCaptureView extends BorderPane {
         briefBtn.setOnAction(e -> storeSelectedAsBrief());
         VBox.setVgrow(analysisScroll, Priority.ALWAYS);
         VBox analysisTab = new VBox(8, new HBox(8, reanalyzeBtn, saveMemBtn, briefBtn), analysisScroll);
-        analysisTab.setPadding(new Insets(10));
+        analysisTab.setPadding(new Insets(10, 0, 0, 0));
 
         // Tab 3: Captured Slides
-        slidesGallery.setPadding(new Insets(10));
+        slidesGallery.setPadding(new Insets(12));
+        slidesGallery.setStyle("-fx-background-color: -input-bg;");
         ScrollPane slidesScroll = new ScrollPane(slidesGallery);
         slidesScroll.setFitToWidth(true);
-        slidesScroll.setStyle("-fx-background: #070b14; -fx-background-color: transparent;");
+        slidesScroll.setStyle(
+                "-fx-background: -input-bg; -fx-background-color: -input-bg; "
+                        + "-fx-border-color: -window-border; -fx-border-radius: 8; -fx-background-radius: 8;");
+        VBox slidesTab = new VBox(slidesScroll);
+        VBox.setVgrow(slidesScroll, Priority.ALWAYS);
+        slidesTab.setPadding(new Insets(10, 0, 0, 0));
 
         // Tab 4: Audio & Files
         audioFilesBox.setPadding(new Insets(12));
+        audioFilesBox.setStyle(
+                "-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                        + "-fx-border-radius: 8; -fx-background-radius: 8;");
+        VBox audioTab = new VBox(audioFilesBox);
+        VBox.setVgrow(audioFilesBox, Priority.ALWAYS);
+        audioTab.setPadding(new Insets(10, 0, 0, 0));
 
         tabs.getTabs().addAll(
                 new Tab("📝 Transcript", transcriptTab),
                 new Tab("✨ Summary & Analysis", analysisTab),
-                new Tab("📷 Captured Slides", slidesScroll),
-                new Tab("🎧 Audio & Files", audioFilesBox),
+                new Tab("📷 Captured Slides", slidesTab),
+                new Tab("🎧 Audio & Files", audioTab),
                 new Tab("🧠 Ambient Recall", buildAmbientRecallTab())
         );
         return tabs;
@@ -472,12 +509,11 @@ public class MeetingCaptureView extends BorderPane {
             return fallback;
         }
 
+        ambientTitleField.getStyleClass().add("settings-input");
         ambientTitleField.setStyle(darkInputStyle());
         ambientTitleField.setPrefWidth(230);
 
-        ambientStartStopBtn.setStyle(
-                "-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
-                        + "-fx-background-radius: 8; -fx-padding: 7 14; -fx-cursor: hand;");
+        ambientStartStopBtn.setStyle(positiveBtnStyle());
         ambientStartStopBtn.setOnAction(e -> {
             if (bridge.isRecording()) {
                 bridge.stopAndSummarizeSession();
@@ -487,18 +523,20 @@ public class MeetingCaptureView extends BorderPane {
             refreshAmbientRecall(bridge);
         });
 
-        ambientStatusLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 12px; -fx-font-weight: bold;");
+        ambientStatusLabel.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         HBox controls = new HBox(10, labelMuted("Meeting:"), ambientTitleField, ambientStartStopBtn, ambientStatusLabel);
         controls.setAlignment(Pos.CENTER_LEFT);
 
         // Live manual note / transcript augmentation with automatic secret redaction
         TextField noteSpeakerField = new TextField("Me");
+        noteSpeakerField.getStyleClass().add("settings-input");
         noteSpeakerField.setStyle(darkInputStyle());
         noteSpeakerField.setPrefWidth(100);
 
         TextField noteTextField = new TextField();
         noteTextField.setPromptText("Add live meeting note or 'Action: follow up with design team'...");
+        noteTextField.getStyleClass().add("settings-input");
         noteTextField.setStyle(darkInputStyle());
         HBox.setHgrow(noteTextField, Priority.ALWAYS);
 
@@ -515,6 +553,7 @@ public class MeetingCaptureView extends BorderPane {
         noteRow.setAlignment(Pos.CENTER_LEFT);
 
         // Privacy denylist editor
+        ambientDenylistField.getStyleClass().add("settings-input");
         ambientDenylistField.setStyle(darkInputStyle());
         ambientDenylistField.setText(String.join(", ", bridge.getPrivacyDenylist()));
         HBox.setHgrow(ambientDenylistField, Priority.ALWAYS);
@@ -528,8 +567,8 @@ public class MeetingCaptureView extends BorderPane {
 
         // Card-based Ambient Recall history list
         ambientHistoryList.setStyle(
-                "-fx-background-color: transparent; -fx-control-inner-background: #0b1120; "
-                        + "-fx-background-insets: 0; -fx-padding: 2;");
+                "-fx-background-color: transparent; -fx-control-inner-background: -window-bg; "
+                        + "-fx-border-color: -window-border; -fx-border-radius: 8; -fx-background-insets: 0; -fx-padding: 4;");
         ambientHistoryList.setCellFactory(lv -> new ListCell<>() {
             @Override
             protected void updateItem(PluginAmbientMeetingRecord item, boolean empty) {
@@ -540,11 +579,11 @@ public class MeetingCaptureView extends BorderPane {
                     setStyle("-fx-background-color: transparent; -fx-padding: 0;");
                     return;
                 }
-                Label titleLbl = new Label("🎙️ " + item.title());
-                titleLbl.setStyle("-fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 12.5px;");
+                Label titleLbl = new Label("🎙 " + item.title());
+                titleLbl.setStyle("-fx-text-fill: -title-color; -fx-font-weight: bold; -fx-font-size: 12.5px;");
                 Label summaryLbl = new Label(item.summary());
                 summaryLbl.setWrapText(true);
-                summaryLbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+                summaryLbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11px;");
 
                 VBox card = new VBox(4, titleLbl, summaryLbl);
                 if (item.extractedActionItems() != null && !item.extractedActionItems().isEmpty()) {
@@ -555,8 +594,8 @@ public class MeetingCaptureView extends BorderPane {
                 }
                 card.setPadding(new Insets(8, 10, 8, 10));
                 card.setStyle(
-                        "-fx-background-color: #1e293b; -fx-background-radius: 10; "
-                                + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 10; -fx-border-width: 1;");
+                        "-fx-background-color: -input-bg; -fx-background-radius: 10; "
+                                + "-fx-border-color: -window-border; -fx-border-radius: 10; -fx-border-width: 1;");
                 setGraphic(card);
                 setStyle("-fx-background-color: transparent; -fx-padding: 4 2 4 2;");
             }
@@ -566,7 +605,7 @@ public class MeetingCaptureView extends BorderPane {
         refreshAmbientRecall(bridge);
 
         VBox box = new VBox(10, controls, noteRow, denyRow, ambientHistoryList);
-        box.setPadding(new Insets(12));
+        box.setPadding(new Insets(10, 0, 0, 0));
         return box;
     }
 
@@ -582,16 +621,12 @@ public class MeetingCaptureView extends BorderPane {
         }
         if (bridge.isRecording()) {
             ambientStartStopBtn.setText("⏹ Stop & Summarize");
-            ambientStartStopBtn.setStyle(
-                    "-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold;"
-                            + "-fx-background-radius: 8; -fx-padding: 7 14; -fx-cursor: hand;");
+            ambientStartStopBtn.setStyle(dangerBtnStyle());
             ambientStatusLabel.setText("🔴 Recording: " + bridge.getActiveMeetingTitle()
                     + " (" + bridge.getActiveSegmentCount() + " segments)");
         } else {
-            ambientStartStopBtn.setText("🎙️ Start Ambient Recall");
-            ambientStartStopBtn.setStyle(
-                    "-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
-                            + "-fx-background-radius: 8; -fx-padding: 7 14; -fx-cursor: hand;");
+            ambientStartStopBtn.setText("🎙 Start Ambient Recall");
+            ambientStartStopBtn.setStyle(positiveBtnStyle());
             ambientStatusLabel.setText("Idle — " + bridge.getHistory().size() + " archived session(s)");
         }
         ambientHistoryList.getItems().setAll(bridge.getHistory());
@@ -652,7 +687,7 @@ public class MeetingCaptureView extends BorderPane {
                 lvl -> Platform.runLater(() -> speakerMeter.setProgress(lvl))
         );
         if (!started) {
-            statusBadge.setText("⚠️ No audio device available");
+            statusBadge.setText("⚠ No audio device available");
             return;
         }
         activeRecordingSession = session;
@@ -660,8 +695,7 @@ public class MeetingCaptureView extends BorderPane {
         recordingStartedEpochSec = Instant.now().getEpochSecond();
 
         recordBtn.setText("⏹ Stop & Process");
-        recordBtn.setStyle("-fx-background-color: #dc2626; -fx-text-fill: white; -fx-font-weight: bold;"
-                + "-fx-background-radius: 10; -fx-padding: 7 14; -fx-cursor: hand;");
+        recordBtn.setStyle(dangerBtnStyle());
         snapSlideBtn.setDisable(false);
         statusBadge.setText("🔴 Recording");
 
@@ -713,8 +747,7 @@ public class MeetingCaptureView extends BorderPane {
         activeRecordingSession = null;
 
         recordBtn.setText("🔴 Start Capture");
-        recordBtn.setStyle("-fx-background-color: #10b981; -fx-text-fill: #052e16; -fx-font-weight: bold;"
-                + "-fx-background-radius: 10; -fx-padding: 7 14; -fx-cursor: hand;");
+        recordBtn.setStyle(positiveBtnStyle());
         snapSlideBtn.setDisable(true);
         micMeter.setProgress(0.0);
         speakerMeter.setProgress(0.0);
@@ -809,6 +842,8 @@ public class MeetingCaptureView extends BorderPane {
                 }
             } catch (Exception ignored) {}
         });
+        rendered.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(rendered, Priority.ALWAYS);
         analysisMarkdownContainer.getChildren().setAll(rendered);
 
         slidesGallery.getChildren().clear();
@@ -818,10 +853,10 @@ public class MeetingCaptureView extends BorderPane {
                 if (!f.exists()) continue;
                 ImageView iv = new ImageView(new Image(f.toURI().toString(), 220, 130, true, true));
                 Label lbl = new Label(f.getName());
-                lbl.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+                lbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11px;");
                 VBox card = new VBox(4, iv, lbl);
                 card.setPadding(new Insets(6));
-                card.setStyle("-fx-background-color: #0f172a; -fx-background-radius: 8; -fx-border-color: #1e293b; -fx-border-radius: 8; -fx-cursor: hand;");
+                card.setStyle("-fx-background-color: -header-bg; -fx-background-radius: 8; -fx-border-color: -window-border; -fx-border-radius: 8; -fx-cursor: hand;");
                 card.setOnMouseClicked(e -> {
                     if (context != null) context.openFile(f);
                 });
@@ -841,7 +876,7 @@ public class MeetingCaptureView extends BorderPane {
         if (pathStr == null) return;
         File f = new File(pathStr);
         Label l = new Label(label + "  (" + (f.exists() ? f.getName() : "not recorded") + ")");
-        l.setStyle("-fx-text-fill: " + (f.exists() ? "#e2e8f0" : "#64748b") + "; -fx-font-size: 12px;");
+        l.setStyle("-fx-text-fill: " + (f.exists() ? "-text-color" : "-text-muted") + "; -fx-font-size: 12px;");
         Button openBtn = new Button("Open");
         openBtn.setStyle(actionBtnStyle("#38bdf8"));
         openBtn.setDisable(!f.exists());
@@ -857,23 +892,35 @@ public class MeetingCaptureView extends BorderPane {
 
     private static Label labelMuted(String text) {
         Label l = new Label(text);
-        l.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11.5px; -fx-font-weight: bold;");
+        l.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11.5px; -fx-font-weight: bold;");
         return l;
     }
 
     private static String darkInputStyle() {
-        return "-fx-background-color: #0b1120; -fx-text-fill: #f8fafc; -fx-prompt-text-fill: #64748b;"
-                + "-fx-border-color: #334155; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 6 9;";
+        return "-fx-background-color: -input-bg; -fx-text-fill: -text-color; -fx-prompt-text-fill: -text-muted;"
+                + "-fx-border-color: -input-border; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 5 9;";
     }
 
-    private static String darkListStyle() {
-        return "-fx-background-color: #070b14; -fx-control-inner-background: #070b14;"
-                + "-fx-border-color: #1e293b; -fx-border-radius: 8;";
+    private static String darkComboStyle() {
+        return "-fx-background-color: -input-bg; -fx-border-color: -input-border; "
+                + "-fx-border-radius: 6; -fx-background-radius: 6;";
+    }
+
+    private static String positiveBtnStyle() {
+        return "-fx-background-color: rgba(16, 185, 129, 0.22); -fx-text-fill: #6ee7b7; "
+                + "-fx-border-color: rgba(16, 185, 129, 0.55); -fx-border-radius: 8; -fx-background-radius: 8; "
+                + "-fx-font-weight: bold; -fx-font-size: 11.5px; -fx-padding: 6 14; -fx-cursor: hand;";
+    }
+
+    private static String dangerBtnStyle() {
+        return "-fx-background-color: rgba(239, 68, 68, 0.24); -fx-text-fill: #fca5a5; "
+                + "-fx-border-color: rgba(239, 68, 68, 0.60); -fx-border-radius: 8; -fx-background-radius: 8; "
+                + "-fx-font-weight: bold; -fx-font-size: 11.5px; -fx-padding: 6 14; -fx-cursor: hand;";
     }
 
     private static String actionBtnStyle(String colorHex) {
-        return "-fx-background-color: " + colorHex + "33; -fx-text-fill: #f8fafc; -fx-font-weight: bold;"
-                + "-fx-border-color: " + colorHex + "88; -fx-border-radius: 8; -fx-background-radius: 8;"
-                + "-fx-padding: 6 11; -fx-font-size: 11.5px; -fx-cursor: hand;";
+        return "-fx-background-color: " + colorHex + "28; -fx-text-fill: -text-color; -fx-font-weight: bold;"
+                + "-fx-border-color: " + colorHex + "77; -fx-border-radius: 6; -fx-background-radius: 6;"
+                + "-fx-padding: 5 11; -fx-font-size: 11.5px; -fx-cursor: hand;";
     }
 }
