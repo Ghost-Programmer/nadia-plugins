@@ -8,12 +8,10 @@ import com.nadia.app.plugin.api.PluginDeviceCardDescriptor;
 import com.nadia.app.plugin.api.PluginDiagnosticCategory;
 import com.nadia.app.plugin.api.PluginDiagnosticProbe;
 import com.nadia.app.plugin.api.PluginDiagnosticResult;
-import com.nadia.app.plugin.api.PluginDockableDescriptor;
 import com.nadia.app.plugin.api.PluginScheduledTask;
 import com.nadia.app.plugin.api.ui.FxUi;
 import com.nadia.plugin.bambu.model.BambuPrinterEntity;
 import com.nadia.plugin.bambu.service.BambuService;
-import com.nadia.plugin.bambu.ui.BambuMonitorWindowView;
 import eu.hansolo.tilesfx.Tile;
 import eu.hansolo.tilesfx.TileBuilder;
 import javafx.animation.KeyFrame;
@@ -78,23 +76,11 @@ public class BambuExtensions implements NadiaUiExtension, NadiaDiagnosticExtensi
         return (resolved == null || resolved.equals(key)) ? fallback : resolved;
     }
 
-    @Override
-    public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
-        BambuRuntime rt = BambuRuntime.getOrCreate(context);
-        return Optional.of(new PluginDockableDescriptor(
-                BambuRuntime.DOCKABLE_ID,
-                tr(context, "plugin.bambu.title", "⚙ Bambu 3D Printer Hub"),
-                "center-right",
-                () -> {
-                    var printers = rt.getPrinterStore().findByIgnoredFalse();
-                    String ip = printers.isEmpty() ? "" : printers.get(0).getHostname();
-                    return new BambuMonitorWindowView(rt.getBambuService(), ip);
-                }));
-    }
-
     /**
-     * Pushes one full-control device card per configured Bambu Lab 3D printer directly onto
-     * Nadia's Smart Home &amp; Devices Hub.
+     * Pushes one full-control device card per configured Bambu Lab 3D printer (plus the top-bar
+     * {@code ➕ Add 3D Printer} toolbar action) directly onto Nadia's Smart Home &amp; Devices Hub.
+     * Standalone dockable window registration is intentionally omitted so all 3D printer controls
+     * live exclusively inside the Smart Home &amp; Devices Hub.
      *
      * @param context host {@link NadiaPluginContext}
      * @return list of per-printer {@link PluginDeviceCardDescriptor} instances
@@ -371,9 +357,9 @@ public class BambuExtensions implements NadiaUiExtension, NadiaDiagnosticExtensi
     }
 
     /**
-     * Builds an interactive 3D printer control card combining the 3D Printer Hub's TilesFX
-     * telemetry dashboard ({@link BambuMonitorWindowView} tiles), live TLS chamber camera preview
-     * with expandable viewer, and direct print controls (Resume, Pause, Stop, Chamber Light, Refresh).
+     * Builds an interactive 3D printer control card combining a compact TilesFX telemetry
+     * dashboard, live TLS chamber camera preview with expandable viewer, and direct print controls
+     * (Resume, Pause, Stop, Chamber Light, Edit, Refresh).
      *
      * @param bambuService Bambu MQTT/control service
      * @param ip           target printer IP/hostname
