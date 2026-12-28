@@ -189,8 +189,14 @@ public class PersonalAssistantWindowView extends BorderPane {
     private final VBox taskListContainer = new VBox(6);
 
     // Staff Briefs Specific UI
-    /** Vertical list container rendering dismissible brief entries submitted by staff personas. */
+    /** Container holding either the empty-state label or the per-staff {@link #briefStaffTabPane}. */
     private final VBox briefListContainer = new VBox(8);
+
+    /** Themed {@link TabPane} creating one tab per staff member with their brief reports underneath. */
+    private final TabPane briefStaffTabPane = new TabPane();
+
+    /** Tracks the last selected staff tab key so live brief refreshes keep the user's active tab. */
+    private String selectedBriefStaffKey = null;
 
     /** Badge displaying the count of open staff brief entries in the card header. */
     private final Label briefCountBadge = new Label("0");
@@ -1090,26 +1096,31 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         briefListContainer.setFillWidth(true);
         VBox.setVgrow(briefListContainer, Priority.ALWAYS);
+        briefListContainer.setPrefHeight(260);
 
-        ScrollPane sp = new ScrollPane(briefListContainer);
-        sp.setFitToWidth(true);
-        sp.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-        sp.setPrefHeight(230);
-        VBox.setVgrow(sp, Priority.ALWAYS);
+        briefStaffTabPane.getStyleClass().addAll("settings-tab-pane", "wave5-tab-pane");
+        briefStaffTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox.setVgrow(briefStaffTabPane, Priority.ALWAYS);
+        briefStaffTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab != null && newTab.getUserData() instanceof String staffKey) {
+                selectedBriefStaffKey = staffKey;
+            }
+        });
 
-        content.getChildren().add(sp);
+        content.getChildren().add(briefListContainer);
 
         Node wrapped = wrapInDraggableCard("card-briefs", "Staff Briefs & Updates", "📋", controls, content);
         cardNodes.put("card-briefs", wrapped);
     }
 
     /**
-     * Renders {@link #staffBriefs} into {@link #briefListContainer}. Each entry includes a
-     * click-off {@link CheckBox} and close ({@code ✕}) button allowing the user to dismiss and
-     * remove the brief entry from the Personal Assistant view and persistent brief store.
+     * Renders {@link #staffBriefs} grouped into one tab per staff member inside
+     * {@link #briefStaffTabPane}. Each report entry includes a click-off {@link CheckBox} and
+     * close ({@code ✕}) button allowing the user to dismiss and remove it from the brief store.
      */
     private void renderStaffBriefs() {
         briefListContainer.getChildren().clear();
+        briefStaffTabPane.getTabs().clear();
 
         int count = staffBriefs != null ? staffBriefs.size() : 0;
         briefCountBadge.setText(String.valueOf(count));
@@ -1124,55 +1135,103 @@ public class PersonalAssistantWindowView extends BorderPane {
             return;
         }
 
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM d, h:mm a");
+        // Group briefs by staff persona name (alphabetical tab order)
+        Map<String, List<StaffBriefItem>> byStaff = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (StaffBriefItem item : staffBriefs) {
-            VBox row = new VBox(6);
-            row.getStyleClass().add("pa-brief-row");
-            row.setStyle("-fx-background-color: rgba(255, 255, 255, 0.04); -fx-background-radius: 6px; -fx-padding: 8px 10px; -fx-border-color: rgba(99, 102, 241, 0.25); -fx-border-width: 1px; -fx-border-radius: 6px;");
-
-            HBox top = new HBox(6);
-            top.setAlignment(Pos.CENTER_LEFT);
-
-            // Click-off checkbox to mark brief reviewed and close it out of the view
-            CheckBox checkOff = new CheckBox();
-            checkOff.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.check_off_to_close_this_brief", "Check off to close this brief entry")));
-            checkOff.setCursor(Cursor.HAND);
-            checkOff.setOnAction(e -> {
-                if (checkOff.isSelected()) {
-                    dismissBriefEntry(item);
-                }
-            });
-
-            String staffLabelText = (item.staffName() != null && !item.staffName().isBlank()) ? item.staffName() : "Staff";
-            Label staffBadge = new Label("👤 " + staffLabelText);
-            staffBadge.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
-
-            String catText = (item.category() != null && !item.category().isBlank()) ? item.category().toUpperCase(Locale.ROOT) : "BRIEF";
-            Label categoryBadge = new Label(catText);
-            categoryBadge.setStyle("-fx-background-color: rgba(14, 165, 233, 0.22); -fx-text-fill: #38bdf8; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
-
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-
-            Label timeLbl = new Label(item.dateTime() != null ? item.dateTime().format(fmt) : "Recent");
-            timeLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
-
-            Button closeBtn = new Button("✕");
-            closeBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.close_and_dismiss_brief_entry", "Close and dismiss brief entry")));
-            closeBtn.setCursor(Cursor.HAND);
-            closeBtn.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 2px 6px;");
-            closeBtn.setOnAction(e -> dismissBriefEntry(item));
-
-            top.getChildren().addAll(checkOff, staffBadge, categoryBadge, spacer, timeLbl, closeBtn);
-
-            VBox bodyMarkdown = com.nadia.app.plugin.api.ui.PluginMarkdownRenderer.render(
-                    item.text() != null ? item.text().trim() : "",
-                    this::openUrlInBrowser);
-            bodyMarkdown.setPadding(new Insets(2, 0, 0, 24));
-
-            row.getChildren().addAll(top, bodyMarkdown);
-            briefListContainer.getChildren().add(row);
+            String staffName = (item.staffName() != null && !item.staffName().isBlank())
+                    ? item.staffName().trim() : "Staff";
+            byStaff.computeIfAbsent(staffName, k -> new ArrayList<>()).add(item);
         }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM d, h:mm a");
+        Tab tabToSelect = null;
+
+        for (Map.Entry<String, List<StaffBriefItem>> entry : byStaff.entrySet()) {
+            String staffName = entry.getKey();
+            List<StaffBriefItem> items = entry.getValue();
+
+            VBox staffReportsBox = new VBox(8);
+            staffReportsBox.setFillWidth(true);
+            staffReportsBox.setPadding(new Insets(10, 8, 10, 8));
+            staffReportsBox.setStyle("-fx-background-color: transparent;");
+
+            for (StaffBriefItem item : items) {
+                staffReportsBox.getChildren().add(buildBriefReportRow(item, fmt));
+            }
+
+            ScrollPane staffScroll = new ScrollPane(staffReportsBox);
+            staffScroll.setFitToWidth(true);
+            staffScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+
+            Tab staffTab = new Tab("👤 " + staffName + " (" + items.size() + ")", staffScroll);
+            staffTab.setClosable(false);
+            staffTab.setUserData(staffName);
+            briefStaffTabPane.getTabs().add(staffTab);
+
+            if (staffName.equalsIgnoreCase(selectedBriefStaffKey)) {
+                tabToSelect = staffTab;
+            }
+        }
+
+        if (tabToSelect != null) {
+            briefStaffTabPane.getSelectionModel().select(tabToSelect);
+        } else if (!briefStaffTabPane.getTabs().isEmpty()) {
+            briefStaffTabPane.getSelectionModel().select(0);
+        }
+
+        briefListContainer.getChildren().add(briefStaffTabPane);
+    }
+
+    /**
+     * Builds a single dismissible staff brief report card row with click-off checkbox, category
+     * badge, timestamp, close button, and rendered Markdown body.
+     *
+     * @param item staff brief record
+     * @param fmt  timestamp formatter
+     * @return styled {@link VBox} report card
+     */
+    private VBox buildBriefReportRow(StaffBriefItem item, DateTimeFormatter fmt) {
+        VBox row = new VBox(6);
+        row.getStyleClass().add("pa-brief-row");
+        row.setStyle("-fx-background-color: rgba(255, 255, 255, 0.04); -fx-background-radius: 6px; -fx-padding: 8px 10px; -fx-border-color: rgba(99, 102, 241, 0.25); -fx-border-width: 1px; -fx-border-radius: 6px;");
+
+        HBox top = new HBox(6);
+        top.setAlignment(Pos.CENTER_LEFT);
+
+        CheckBox checkOff = new CheckBox();
+        checkOff.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.check_off_to_close_this_brief", "Check off to close this brief entry")));
+        checkOff.setCursor(Cursor.HAND);
+        checkOff.setOnAction(e -> {
+            if (checkOff.isSelected()) {
+                dismissBriefEntry(item);
+            }
+        });
+
+        String catText = (item.category() != null && !item.category().isBlank()) ? item.category().toUpperCase(Locale.ROOT) : "BRIEF";
+        Label categoryBadge = new Label(catText);
+        categoryBadge.setStyle("-fx-background-color: rgba(14, 165, 233, 0.22); -fx-text-fill: #38bdf8; -fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2px 6px; -fx-background-radius: 4px;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Label timeLbl = new Label(item.dateTime() != null ? item.dateTime().format(fmt) : "Recent");
+        timeLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: -text-muted;");
+
+        Button closeBtn = new Button("✕");
+        closeBtn.setTooltip(new Tooltip(com.nadia.app.plugin.api.PluginI18n.t("plugin.pa.tooltip.close_and_dismiss_brief_entry", "Close and dismiss brief entry")));
+        closeBtn.setCursor(Cursor.HAND);
+        closeBtn.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 2px 6px;");
+        closeBtn.setOnAction(e -> dismissBriefEntry(item));
+
+        top.getChildren().addAll(checkOff, categoryBadge, spacer, timeLbl, closeBtn);
+
+        VBox bodyMarkdown = com.nadia.app.plugin.api.ui.PluginMarkdownRenderer.render(
+                item.text() != null ? item.text().trim() : "",
+                this::openUrlInBrowser);
+        bodyMarkdown.setPadding(new Insets(2, 0, 0, 24));
+
+        row.getChildren().addAll(top, bodyMarkdown);
+        return row;
     }
 
     /**
