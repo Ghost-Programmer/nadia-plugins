@@ -32,10 +32,14 @@ class PhilipsHuePluginTest {
     }
 
     @Test
-    void roomTypeIconsMatchArchetypes() {
-        assertEquals("🛋️", PhilipsHuePanel.getRoomTypeIcon("Living room", "Main"));
-        assertEquals("🖥️", PhilipsHuePanel.getRoomTypeIcon(null, "Jeff Office"));
-        assertEquals("🏠", PhilipsHuePanel.getRoomTypeIcon(null, null));
+    void uiExtensionHostsCardsInHubWithoutStandaloneDockable() {
+        NadiaPluginContext ctx = mock(NadiaPluginContext.class);
+        when(ctx.getProperty(anyString(), anyString())).thenReturn("");
+        PhilipsHueUiExtension ext = new PhilipsHueUiExtension();
+        assertTrue(ext.createDockableWindow(ctx).isEmpty());
+        var cards = ext.createDeviceCards(ctx);
+        assertEquals(1, cards.size());
+        assertEquals("hue-bridge-connect", cards.get(0).id());
     }
 
     @Test

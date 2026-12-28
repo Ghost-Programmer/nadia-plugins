@@ -11,7 +11,6 @@ import java.util.Map;
 public final class PhilipsHueRuntime {
 
     public static final String PLUGIN_ID = "philips-hue";
-    public static final String DOCKABLE_ID = "philips-hue";
 
     public static final String PROP_BRIDGE_IP = "nadia.prop.hue.bridgeIp";
     public static final String PROP_USERNAME = "nadia.prop.hue.username";

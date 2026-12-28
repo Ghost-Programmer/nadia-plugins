@@ -13,7 +13,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -30,42 +29,17 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * PF4J {@link NadiaUiExtension} contributing the interactive {@link PhilipsHuePanel}
- * dockable and live per-light device cards (name/room, on/off, dimmer slider, color picker)
- * to Nadia's unified {@code 🏠 Smart Home & Devices} hub.
+ * PF4J {@link NadiaUiExtension} contributing live room-grouped per-light device cards
+ * (name/room, on/off, dimmer slider, color picker) and Hue Bridge pairing directly to
+ * Nadia's unified {@code 🏠 Smart Home & Devices} hub.
  */
 @Extension
 public class PhilipsHueUiExtension implements NadiaUiExtension {
 
-    /**
-     * Resolves a localized string via {@link NadiaPluginContext#translate(String, Object...)},
-     * falling back to {@code fallback} when no context is bound or the key is undefined.
-     *
-     * @param ctx      optional host plugin context
-     * @param key      i18n message key
-     * @param fallback default English label when translation is unavailable
-     * @return localized string or fallback
-     */
-    private static String tr(NadiaPluginContext ctx, String key, String fallback) {
-        if (ctx == null) return fallback;
-        String resolved = ctx.translate(key);
-        return (resolved == null || resolved.equals(key)) ? fallback : resolved;
-    }
-
     @Override
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
-        PhilipsHueRuntime runtime = PhilipsHueRuntime.getOrCreate(context);
-        return Optional.of(new PluginDockableDescriptor(
-                PhilipsHueRuntime.DOCKABLE_ID,
-                tr(context, "plugin.hue.title", "💡 Philips Hue"),
-                "center-right",
-                () -> {
-                    PhilipsHuePanel panel = new PhilipsHuePanel(runtime.getHueService());
-                    ScrollPane scroll = new ScrollPane(panel);
-                    scroll.setFitToWidth(true);
-                    scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-                    return scroll;
-                }));
+        // Philips Hue lights and bridge pairing are hosted directly in the Smart Home & Devices Hub.
+        return Optional.empty();
     }
 
     /**
@@ -96,21 +70,36 @@ public class PhilipsHueUiExtension implements NadiaUiExtension {
             return List.of(createBridgeConnectCard(context, hueService, "Bridge paired (" + hueService.getBridgeIp() + ") • No lights found"));
         }
 
-        // Map each light ID to its room name for card subtitle display
+        // Map each light ID to its room name for card grouping and subtitle display
         Map<String, String> lightToRoom = new HashMap<>();
         if (rooms != null) {
             for (HueRoom room : rooms) {
                 if (room.lightIds() != null) {
                     for (String lid : room.lightIds()) {
-                        lightToRoom.put(lid, room.name());
+                        lightToRoom.putIfAbsent(lid, room.name());
                     }
                 }
             }
         }
 
+        // Sort lights by room name (alphabetically, with Unassigned last) and then by light name
+        List<HueLight> sortedLights = new ArrayList<>(lights);
+        sortedLights.sort((a, b) -> {
+            String roomA = lightToRoom.getOrDefault(a.id(), "Unassigned");
+            String roomB = lightToRoom.getOrDefault(b.id(), "Unassigned");
+            boolean unassignedA = "Unassigned".equals(roomA);
+            boolean unassignedB = "Unassigned".equals(roomB);
+            if (unassignedA != unassignedB) {
+                return unassignedA ? 1 : -1;
+            }
+            int cmp = roomA.compareToIgnoreCase(roomB);
+            if (cmp != 0) return cmp;
+            return a.name().compareToIgnoreCase(b.name());
+        });
+
         List<PluginDeviceCardDescriptor> cards = new ArrayList<>();
-        for (HueLight light : lights) {
-            String roomName = lightToRoom.getOrDefault(light.id(), "Philips Hue");
+        for (HueLight light : sortedLights) {
+            String roomName = lightToRoom.getOrDefault(light.id(), "Unassigned");
             cards.add(new PluginDeviceCardDescriptor(
                     "hue-light-" + light.id(),
                     "💡",
