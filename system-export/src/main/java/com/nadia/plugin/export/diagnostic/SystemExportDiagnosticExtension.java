@@ -44,9 +44,18 @@ public class SystemExportDiagnosticExtension implements NadiaDiagnosticExtension
                     boolean homeOk = home != null && Files.isDirectory(home);
                     Optional<PluginSystemTransferBridge> bridgeOpt = active.getSystemTransferBridge();
                     boolean dsOk = bridgeOpt.flatMap(PluginSystemTransferBridge::getDataSource).isPresent();
+                    String defaultDir = active.getProperty(SystemExportPlugin.PROP_DEFAULT_EXPORT_DIR, "").trim();
+                    boolean defaultDirValid = defaultDir.isEmpty() || Files.isDirectory(Path.of(defaultDir));
+                    if (!defaultDirValid) {
+                        return PluginDiagnosticResult.warning(
+                                "Configured default export directory does not exist: " + defaultDir,
+                                "Update " + SystemExportPlugin.PROP_DEFAULT_EXPORT_DIR + " in Settings -> Properties or leave blank for ~/.nadia/exports.");
+                    }
                     if (homeOk && bridgeOpt.isPresent() && dsOk) {
                         return PluginDiagnosticResult.passed(
-                                "System Export ready (home=" + home + ", DataSource connected).");
+                                "System Export ready (home=" + home
+                                        + ", defaultDir=" + (defaultDir.isEmpty() ? "~/.nadia/exports" : defaultDir)
+                                        + ", DataSource connected).");
                     }
                     return PluginDiagnosticResult.warning(
                             "Partial readiness (homeOk=" + homeOk + ", bridge=" + bridgeOpt.isPresent()
