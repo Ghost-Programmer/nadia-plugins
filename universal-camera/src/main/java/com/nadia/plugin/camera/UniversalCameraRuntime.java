@@ -11,8 +11,6 @@ import com.nadia.plugin.camera.service.EmeetPixyServiceImpl;
  */
 public final class UniversalCameraRuntime {
 
-    public static final String DOCKABLE_ID = "camera";
-
     private static volatile UniversalCameraRuntime instance;
 
     private final NadiaPluginContext context;

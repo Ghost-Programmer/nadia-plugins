@@ -13,7 +13,6 @@ import com.nadia.plugin.camera.model.CameraFrame;
 import com.nadia.plugin.camera.model.CameraStatus;
 import com.nadia.plugin.camera.service.CameraService;
 import com.nadia.plugin.camera.service.EmeetPixyService;
-import com.nadia.plugin.camera.ui.CameraWindowView;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -44,10 +43,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * PF4J UI &amp; Diagnostic extensions for {@code universal-camera}, contributing the dockable
- * monitor, the Left Side Panel {@code 📷 Cameras} section, and live per-camera device cards
- * (live video preview, expand-to-large-view, connect/disconnect, PTZ turning controls, snapshot)
- * to Nadia's unified {@code 🏠 Smart Home & Devices} hub.
+ * PF4J UI &amp; Diagnostic extensions for {@code universal-camera}, contributing the Left Side Panel
+ * {@code 📷 Cameras} section and live per-camera device cards (live video preview, expand-to-large-view,
+ * connect/disconnect, PTZ turning controls, snapshot) to Nadia's unified
+ * {@code 🏠 Smart Home & Devices} hub.
  */
 @Extension
 public class UniversalCameraExtensions implements NadiaUiExtension, NadiaDiagnosticExtension {
@@ -69,12 +68,8 @@ public class UniversalCameraExtensions implements NadiaUiExtension, NadiaDiagnos
 
     @Override
     public Optional<PluginDockableDescriptor> createDockableWindow(NadiaPluginContext context) {
-        UniversalCameraRuntime rt = UniversalCameraRuntime.getOrCreate(context);
-        return Optional.of(new PluginDockableDescriptor(
-                UniversalCameraRuntime.DOCKABLE_ID,
-                tr(context, "plugin.camera.title", "📷 Universal Camera"),
-                "center-right",
-                () -> new CameraWindowView(rt.getCameraService(), rt.getEmeetPixyService())));
+        // Cameras are managed directly inside the unified Smart Home & Devices Hub.
+        return Optional.empty();
     }
 
     /**
@@ -107,18 +102,18 @@ public class UniversalCameraExtensions implements NadiaUiExtension, NadiaDiagnos
 
         camerasListView.setOnMouseClicked(event -> {
             if (camerasListView.getSelectionModel().getSelectedItem() != null && context != null) {
-                context.openDockable(UniversalCameraRuntime.DOCKABLE_ID);
+                context.openDockable("smartHomeHub");
             }
         });
 
-        Button openCameraBtn = new Button(tr(context, "panel.cameras.open", "Open Camera Monitor"));
+        Button openCameraBtn = new Button(tr(context, "panel.cameras.open_hub", "Open Smart Home Hub"));
         openCameraBtn.getStyleClass().add("btn-primary");
         openCameraBtn.setMaxWidth(Double.MAX_VALUE);
         openCameraBtn.setTooltip(new Tooltip(tr(context, "tooltip.open_the_camera_monitor_dockable",
-                "Open the Universal Camera monitor dockable")));
+                "Open Smart Home & Devices Hub to view live cameras")));
         openCameraBtn.setOnAction(e -> {
             if (context != null) {
-                context.openDockable(UniversalCameraRuntime.DOCKABLE_ID);
+                context.openDockable("smartHomeHub");
             }
         });
 

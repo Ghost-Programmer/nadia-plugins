@@ -29,6 +29,7 @@ class UniversalCameraPluginTest {
         assertNotNull(rt.getEmeetPixyService());
 
         UniversalCameraExtensions ext = new UniversalCameraExtensions();
+        assertTrue(ext.createDockableWindow(ctx).isEmpty());
         var probes = ext.getDiagnosticProbes(ctx);
         assertEquals(1, probes.size());
         assertEquals("PASSED", probes.get(0).execute(ctx).status().name());

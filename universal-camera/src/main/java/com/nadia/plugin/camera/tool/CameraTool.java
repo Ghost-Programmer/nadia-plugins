@@ -343,7 +343,7 @@ public class CameraTool implements NadiaToolExtension {
         try {
             // Allow null cameraId to open the viewer without pre-selecting a specific feed
             CameraDevice cam = (cameraId != null) ? cameraService.getCamera(cameraId).orElse(null) : null;
-            if (pluginContext != null) { pluginContext.openDockable(UniversalCameraRuntime.DOCKABLE_ID); }
+            if (pluginContext != null) { pluginContext.openDockable("smartHomeHub"); }
             return "{\"success\": true, \"message\": \"Opened Camera Viewer in desktop interface.\"}";
         } catch (Exception e) {
             logger.error("[CameraTool] Error opening camera viewer", e);

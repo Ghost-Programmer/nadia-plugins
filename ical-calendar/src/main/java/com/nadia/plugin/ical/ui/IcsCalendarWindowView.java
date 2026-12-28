@@ -95,8 +95,9 @@ public final class IcsCalendarWindowView extends BorderPane {
         this.fileService = fileService;
         this.currentFile = initialFile;
 
-        getStyleClass().add("ical-calendar-window-view");
-        setPadding(new Insets(10));
+        getStyleClass().addAll("ical-calendar-window-view", "settings-tab-content");
+        setStyle("-fx-background-color: -window-bg;");
+        setPadding(new Insets(12));
 
         setTop(buildToolbar());
 
@@ -127,30 +128,35 @@ public final class IcsCalendarWindowView extends BorderPane {
 
     private VBox buildToolbar() {
         VBox topBox = new VBox(8);
-        topBox.setPadding(new Insets(0, 0, 8, 0));
+        topBox.setPadding(new Insets(10, 14, 10, 14));
+        topBox.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; "
+                + "-fx-border-width: 1px; -fx-border-radius: 10px; -fx-background-radius: 10px;");
+        BorderPane.setMargin(topBox, new Insets(0, 0, 10, 0));
 
         // Row 1: Title, event count, open/add/reload actions
         HBox headerRow = new HBox(10);
         headerRow.setAlignment(Pos.CENTER_LEFT);
 
-        fileTitleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
-        eventCountBadge.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 2px 8px; -fx-background-radius: 10px;");
+        fileTitleLabel.setStyle("-fx-font-size: 15.5px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+        eventCountBadge.setStyle("-fx-background-color: rgba(99, 102, 241, 0.22); -fx-text-fill: #c7d2fe; "
+                + "-fx-border-color: rgba(99, 102, 241, 0.50); -fx-border-radius: 10px; "
+                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 2px 9px; -fx-background-radius: 10px;");
 
         Region spacer1 = new Region();
         HBox.setHgrow(spacer1, Priority.ALWAYS);
 
         Button addEventBtn = new Button("➕ Add Event");
-        addEventBtn.setStyle("-fx-background-color: #4f46e5; -fx-text-fill: #ffffff; -fx-font-weight: bold;");
+        addEventBtn.setStyle(primaryBtnStyle());
         addEventBtn.setTooltip(new Tooltip("Add a new event to this iCalendar (.ics) file"));
         addEventBtn.setOnAction(e -> showEventEditorDialog(null, anchorDate));
 
         Button openBtn = new Button("📂 Open .ics");
-        openBtn.getStyleClass().add("action-button");
+        openBtn.setStyle(secondaryBtnStyle());
         openBtn.setTooltip(new Tooltip("Open another .ics / .ical calendar file"));
         openBtn.setOnAction(e -> chooseAndOpenFile());
 
         Button reloadBtn = new Button("🔄");
-        reloadBtn.getStyleClass().add("action-button");
+        reloadBtn.setStyle(secondaryBtnStyle());
         reloadBtn.setTooltip(new Tooltip("Reload calendar events from disk"));
         reloadBtn.setOnAction(e -> reloadFromDisk());
 
@@ -161,12 +167,12 @@ public final class IcsCalendarWindowView extends BorderPane {
         navRow.setAlignment(Pos.CENTER_LEFT);
 
         Button prevBtn = new Button("◀");
-        prevBtn.getStyleClass().add("action-button");
+        prevBtn.setStyle(secondaryBtnStyle());
         prevBtn.setTooltip(new Tooltip("Previous period"));
         prevBtn.setOnAction(e -> navigate(-1));
 
         Button todayBtn = new Button("Today");
-        todayBtn.getStyleClass().add("action-button");
+        todayBtn.setStyle(secondaryBtnStyle());
         todayBtn.setTooltip(new Tooltip("Jump to today"));
         todayBtn.setOnAction(e -> {
             anchorDate = LocalDate.now();
@@ -174,7 +180,7 @@ public final class IcsCalendarWindowView extends BorderPane {
         });
 
         Button nextBtn = new Button("▶");
-        nextBtn.getStyleClass().add("action-button");
+        nextBtn.setStyle(secondaryBtnStyle());
         nextBtn.setTooltip(new Tooltip("Next period"));
         nextBtn.setOnAction(e -> navigate(1));
 
@@ -189,6 +195,7 @@ public final class IcsCalendarWindowView extends BorderPane {
         monthBtn.setToggleGroup(modeGroup);
         yearBtn.setToggleGroup(modeGroup);
         monthBtn.setSelected(true);
+        styleViewModeButtons();
 
         dayBtn.setTooltip(new Tooltip("Show Day view"));
         weekBtn.setTooltip(new Tooltip("Show Week view"));
@@ -215,7 +222,33 @@ public final class IcsCalendarWindowView extends BorderPane {
         weekBtn.setSelected(mode == ViewMode.WEEK);
         monthBtn.setSelected(mode == ViewMode.MONTH);
         yearBtn.setSelected(mode == ViewMode.YEAR);
+        styleViewModeButtons();
         renderActiveView();
+    }
+
+    private void styleViewModeButtons() {
+        for (ToggleButton btn : new ToggleButton[]{dayBtn, weekBtn, monthBtn, yearBtn}) {
+            if (btn.isSelected()) {
+                btn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: #ffffff; "
+                        + "-fx-border-color: -accent-color; -fx-border-radius: 6; -fx-background-radius: 6; "
+                        + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 4 11; -fx-cursor: hand;");
+            } else {
+                btn.setStyle("-fx-background-color: -input-bg; -fx-text-fill: -text-muted; "
+                        + "-fx-border-color: -input-border; -fx-border-radius: 6; -fx-background-radius: 6; "
+                        + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 4 11; -fx-cursor: hand;");
+            }
+        }
+    }
+
+    private static String primaryBtnStyle() {
+        return "-fx-background-color: -accent-color; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
+                + "-fx-background-radius: 6; -fx-font-size: 11.5px; -fx-padding: 5 12; -fx-cursor: hand;";
+    }
+
+    private static String secondaryBtnStyle() {
+        return "-fx-background-color: -input-bg; -fx-text-fill: -text-color; "
+                + "-fx-border-color: -input-border; -fx-border-radius: 6; -fx-background-radius: 6; "
+                + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 5 10; -fx-cursor: hand;";
     }
 
     private void navigate(int delta) {
@@ -303,7 +336,8 @@ public final class IcsCalendarWindowView extends BorderPane {
 
         // Hourly timeline grid (00:00 .. 23:00)
         GridPane hourGrid = new GridPane();
-        hourGrid.setStyle("-fx-border-color: -window-border; -fx-border-width: 1px; -fx-border-radius: 6px;");
+        hourGrid.setStyle("-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                + "-fx-border-width: 1px; -fx-border-radius: 8px; -fx-background-radius: 8px;");
         ColumnConstraints timeCol = new ColumnConstraints(72);
         ColumnConstraints slotCol = new ColumnConstraints();
         slotCol.setHgrow(Priority.ALWAYS);
@@ -352,7 +386,8 @@ public final class IcsCalendarWindowView extends BorderPane {
 
         GridPane grid = new GridPane();
         grid.setMaxWidth(Double.MAX_VALUE);
-        grid.setStyle("-fx-border-color: -window-border; -fx-border-width: 1px; -fx-border-radius: 6px;");
+        grid.setStyle("-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                + "-fx-border-width: 1px; -fx-border-radius: 8px; -fx-background-radius: 8px;");
 
         for (int c = 0; c < 7; c++) {
             ColumnConstraints cc = new ColumnConstraints();
@@ -432,7 +467,8 @@ public final class IcsCalendarWindowView extends BorderPane {
 
         GridPane grid = new GridPane();
         grid.setMaxWidth(Double.MAX_VALUE);
-        grid.setStyle("-fx-border-color: -window-border; -fx-border-width: 1px; -fx-border-radius: 6px;");
+        grid.setStyle("-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                + "-fx-border-width: 1px; -fx-border-radius: 8px; -fx-background-radius: 8px;");
 
         for (int c = 0; c < 7; c++) {
             ColumnConstraints cc = new ColumnConstraints();
@@ -553,7 +589,7 @@ public final class IcsCalendarWindowView extends BorderPane {
             YearMonth ym = YearMonth.of(year, m);
             VBox miniCard = new VBox(4);
             miniCard.setPadding(new Insets(8));
-            miniCard.setStyle("-fx-background-color: rgba(255, 255, 255, 0.02); -fx-border-color: -window-border; -fx-border-radius: 6px; -fx-background-radius: 6px;");
+            miniCard.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; -fx-border-radius: 8px; -fx-background-radius: 8px;");
 
             Label monthTitle = new Label(Month.of(m).getDisplayName(TextStyle.FULL, Locale.getDefault()));
             monthTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
@@ -704,6 +740,10 @@ public final class IcsCalendarWindowView extends BorderPane {
     private void showEventEditorDialog(IcsEvent existing, LocalDate defaultDate, LocalTime defaultTime) {
         if (currentFile == null) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION, "Please open or create an .ics file first.");
+            if (getScene() != null && getScene().getWindow() != null) {
+                alert.initOwner(getScene().getWindow());
+            }
+            applyDialogTheme(alert.getDialogPane());
             alert.showAndWait();
             return;
         }
@@ -712,6 +752,9 @@ public final class IcsCalendarWindowView extends BorderPane {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle(isEdit ? "Edit Calendar Event" : "Add Calendar Event");
         dialog.setHeaderText(isEdit ? existing.getSummary() : "New Event in " + currentFile.getName());
+        if (getScene() != null && getScene().getWindow() != null) {
+            dialog.initOwner(getScene().getWindow());
+        }
         applyDialogTheme(dialog.getDialogPane());
 
         ButtonType saveBtnType = new ButtonType("Save", ButtonBar.ButtonData.OK_DONE);
@@ -729,10 +772,12 @@ public final class IcsCalendarWindowView extends BorderPane {
 
         TextField summaryField = new TextField(isEdit ? existing.getSummary() : "");
         summaryField.setPromptText("Event title");
+        summaryField.getStyleClass().add("settings-input");
         summaryField.setPrefWidth(300);
 
         CheckBox allDayCheck = new CheckBox("All-day event");
         allDayCheck.setSelected(isEdit && existing.isAllDay());
+        allDayCheck.setStyle("-fx-text-fill: -text-color;");
 
         LocalDate initStartDate = isEdit ? existing.getStartDate() : (defaultDate != null ? defaultDate : LocalDate.now());
         LocalDate initEndDate = isEdit ? existing.getInclusiveEndDate() : initStartDate;
@@ -740,36 +785,43 @@ public final class IcsCalendarWindowView extends BorderPane {
         LocalTime initEndTime = isEdit ? existing.getEnd().toLocalTime() : defaultTime.plusHours(1);
 
         DatePicker startDatePicker = new DatePicker(initStartDate);
+        startDatePicker.getStyleClass().add("settings-input");
         TextField startTimeField = new TextField(TIME_FMT.format(initStartTime));
+        startTimeField.getStyleClass().add("settings-input");
         startTimeField.setPrefWidth(80);
 
         DatePicker endDatePicker = new DatePicker(initEndDate);
+        endDatePicker.getStyleClass().add("settings-input");
         TextField endTimeField = new TextField(TIME_FMT.format(initEndTime));
+        endTimeField.getStyleClass().add("settings-input");
         endTimeField.setPrefWidth(80);
 
         startTimeField.disableProperty().bind(allDayCheck.selectedProperty());
         endTimeField.disableProperty().bind(allDayCheck.selectedProperty());
 
         TextField locationField = new TextField(isEdit ? existing.getLocation() : "");
+        locationField.getStyleClass().add("settings-input");
         locationField.setPromptText("Optional location or meeting link");
 
         ComboBox<String> rruleBox = new ComboBox<>();
         rruleBox.setEditable(true);
+        rruleBox.getStyleClass().add("settings-input");
         rruleBox.getItems().addAll("", "FREQ=DAILY", "FREQ=WEEKLY", "FREQ=MONTHLY", "FREQ=YEARLY");
         rruleBox.setValue(isEdit ? existing.getRrule() : "");
         rruleBox.setPrefWidth(220);
 
         TextArea descArea = new TextArea(isEdit ? existing.getDescription() : "");
+        descArea.getStyleClass().add("settings-input");
         descArea.setPrefRowCount(3);
         descArea.setWrapText(true);
 
-        form.addRow(0, new Label("Title:"), summaryField);
+        form.addRow(0, formLabel("Title:"), summaryField);
         form.add(allDayCheck, 1, 1);
-        form.addRow(2, new Label("Start:"), new HBox(6, startDatePicker, startTimeField));
-        form.addRow(3, new Label("End:"), new HBox(6, endDatePicker, endTimeField));
-        form.addRow(4, new Label("Location:"), locationField);
-        form.addRow(5, new Label("Repeat (RRULE):"), rruleBox);
-        form.addRow(6, new Label("Description:"), descArea);
+        form.addRow(2, formLabel("Start:"), new HBox(6, startDatePicker, startTimeField));
+        form.addRow(3, formLabel("End:"), new HBox(6, endDatePicker, endTimeField));
+        form.addRow(4, formLabel("Location:"), locationField);
+        form.addRow(5, formLabel("Repeat (RRULE):"), rruleBox);
+        form.addRow(6, formLabel("Description:"), descArea);
 
         dialog.getDialogPane().setContent(form);
 
@@ -858,6 +910,7 @@ public final class IcsCalendarWindowView extends BorderPane {
             dp.getStylesheets().addAll(getScene().getStylesheets());
         }
         dp.getStyleClass().add("settings-dialog");
+        dp.setStyle("-fx-background-color: -window-bg; -fx-border-color: -window-border;");
         if (getScene() != null && getScene().getRoot() != null) {
             for (String sc : getScene().getRoot().getStyleClass()) {
                 if (sc.startsWith("theme-")) {
@@ -865,6 +918,12 @@ public final class IcsCalendarWindowView extends BorderPane {
                 }
             }
         }
+    }
+
+    private static Label formLabel(String text) {
+        Label l = new Label(text);
+        l.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
+        return l;
     }
 
     private static LocalTime parseTimeOrDefault(String text, LocalTime fallback) {
