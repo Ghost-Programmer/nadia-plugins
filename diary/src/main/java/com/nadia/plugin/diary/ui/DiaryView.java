@@ -24,7 +24,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.ToggleButton;
@@ -171,7 +170,8 @@ public class DiaryView extends BorderPane {
         this.activeUserName = DiaryRuntime.getInstance().getCurrentUserName();
         this.voiceEnabled = loadVoicePreference(context);
 
-        setStyle("-fx-background-color: #0f172a;");
+        getStyleClass().add("settings-tab-content");
+        setStyle("-fx-background-color: -window-bg;");
         setTop(buildTopBar());
         setLeft(buildHistorySidebar());
         setCenter(buildMainWorkspace());
@@ -200,19 +200,24 @@ public class DiaryView extends BorderPane {
      */
     private VBox buildTopBar() {
         Label titleLabel = new Label(tr("plugin.diary.header", "📓 Daily Diary"));
-        titleLabel.setStyle("-fx-text-fill: #f8fafc; -fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.setStyle("-fx-text-fill: -title-color; -fx-font-size: 15.5px; -fx-font-weight: bold;");
 
         userBadgeLabel = new Label("👤 " + activeUserName);
         userBadgeLabel.setStyle(
-                "-fx-background-color: #1e293b; -fx-text-fill: #93c5fd; -fx-padding: 4 10 4 10; "
-                        + "-fx-background-radius: 12; -fx-font-size: 12px; -fx-font-weight: bold;");
+                "-fx-background-color: -input-bg; -fx-text-fill: #93c5fd; "
+                        + "-fx-border-color: -input-border; -fx-border-radius: 12; -fx-background-radius: 12; "
+                        + "-fx-padding: 3 10; -fx-font-size: 11.5px; -fx-font-weight: bold;");
 
         Button prevDayBtn = new Button("◀");
         prevDayBtn.setTooltip(new Tooltip(tr("plugin.diary.prev_day", "Previous Day")));
+        prevDayBtn.setStyle(secondaryBtnStyle());
         prevDayBtn.setOnAction(e -> switchToDate(selectedDate.minusDays(1)));
 
         datePicker = new DatePicker(selectedDate);
         datePicker.setPrefWidth(135);
+        datePicker.getStyleClass().add("settings-input");
+        datePicker.setStyle("-fx-background-color: -input-bg; -fx-border-color: -input-border; "
+                + "-fx-border-radius: 6; -fx-background-radius: 6;");
         datePicker.setOnAction(e -> {
             LocalDate picked = datePicker.getValue();
             if (picked != null && !picked.equals(selectedDate)) {
@@ -222,21 +227,22 @@ public class DiaryView extends BorderPane {
 
         Button nextDayBtn = new Button("▶");
         nextDayBtn.setTooltip(new Tooltip(tr("plugin.diary.next_day", "Next Day")));
+        nextDayBtn.setStyle(secondaryBtnStyle());
         nextDayBtn.setOnAction(e -> switchToDate(selectedDate.plusDays(1)));
 
         Button todayBtn = new Button(tr("plugin.diary.today", "Today"));
+        todayBtn.setStyle(secondaryBtnStyle());
         todayBtn.setOnAction(e -> switchToDate(LocalDate.now()));
 
         Button yesterdayBtn = new Button(tr("plugin.diary.yesterday", "Yesterday"));
+        yesterdayBtn.setStyle(secondaryBtnStyle());
         yesterdayBtn.setOnAction(e -> switchToDate(LocalDate.now().minusDays(1)));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         therapistModeButton = new ToggleButton(tr("plugin.diary.chat_therapist", "💬 Chat with Therapist"));
-        therapistModeButton.setStyle(
-                "-fx-background-color: #0ea5e9; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
-                        + "-fx-padding: 6 14 6 14; -fx-background-radius: 6; -fx-cursor: hand;");
+        updateTherapistModeButtonVisuals(false);
         therapistModeButton.setOnAction(e -> setConversationMode(therapistModeButton.isSelected()));
 
         voiceToggleButton = new ToggleButton();
@@ -245,16 +251,18 @@ public class DiaryView extends BorderPane {
         voiceToggleButton.setOnAction(e -> setVoiceEnabled(voiceToggleButton.isSelected()));
 
         Button saveBtn = new Button(tr("plugin.diary.save", "💾 Save"));
+        saveBtn.getStyleClass().add("settings-btn");
         saveBtn.setStyle(
-                "-fx-background-color: #10b981; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
-                        + "-fx-padding: 6 12 6 12; -fx-background-radius: 6;");
+                "-fx-background-color: rgba(16, 185, 129, 0.22); -fx-text-fill: #6ee7b7; "
+                        + "-fx-border-color: rgba(16, 185, 129, 0.55); -fx-border-radius: 6; -fx-background-radius: 6; "
+                        + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 5 12; -fx-cursor: hand;");
         saveBtn.setOnAction(e -> saveCurrentEntry(true));
 
-        HBox row1 = new HBox(8, titleLabel, userBadgeLabel, new Separator(Orientation.VERTICAL),
+        HBox row1 = new HBox(8, titleLabel, userBadgeLabel,
                 prevDayBtn, datePicker, nextDayBtn, todayBtn, yesterdayBtn, spacer,
                 voiceToggleButton, therapistModeButton, saveBtn);
         row1.setAlignment(Pos.CENTER_LEFT);
-        row1.setPadding(new Insets(10, 12, 6, 12));
+        row1.setPadding(new Insets(10, 14, 8, 14));
 
         // Second row: Markdown formatting helpers + view mode switch + status label
         Button boldBtn = createFormatButton("B", tr("plugin.diary.fmt.bold", "Bold"), "**", "**");
@@ -272,25 +280,39 @@ public class DiaryView extends BorderPane {
         splitModeBtn.setToggleGroup(viewModeGroup);
         previewModeBtn.setToggleGroup(viewModeGroup);
         splitModeBtn.setSelected(true);
+        styleViewModeButtons();
 
-        writeModeBtn.setOnAction(e -> applyEditorViewMode("write"));
-        splitModeBtn.setOnAction(e -> applyEditorViewMode("split"));
-        previewModeBtn.setOnAction(e -> applyEditorViewMode("preview"));
+        writeModeBtn.setOnAction(e -> {
+            writeModeBtn.setSelected(true);
+            styleViewModeButtons();
+            applyEditorViewMode("write");
+        });
+        splitModeBtn.setOnAction(e -> {
+            splitModeBtn.setSelected(true);
+            styleViewModeButtons();
+            applyEditorViewMode("split");
+        });
+        previewModeBtn.setOnAction(e -> {
+            previewModeBtn.setSelected(true);
+            styleViewModeButtons();
+            applyEditorViewMode("preview");
+        });
 
         Region spacer2 = new Region();
         HBox.setHgrow(spacer2, Priority.ALWAYS);
 
         statusLabel = new Label("");
-        statusLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+        statusLabel.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11.5px;");
 
         HBox row2 = new HBox(6, boldBtn, italicBtn, headingBtn, listBtn, quoteBtn, hrBtn,
-                new Separator(Orientation.VERTICAL), writeModeBtn, splitModeBtn, previewModeBtn,
+                writeModeBtn, splitModeBtn, previewModeBtn,
                 spacer2, statusLabel);
         row2.setAlignment(Pos.CENTER_LEFT);
-        row2.setPadding(new Insets(4, 12, 8, 12));
+        row2.setPadding(new Insets(6, 14, 8, 14));
+        row2.setStyle("-fx-background-color: -window-bg; -fx-border-color: -window-border; -fx-border-width: 1 0 0 0;");
 
-        VBox topBox = new VBox(row1, row2, new Separator());
-        topBox.setStyle("-fx-background-color: #1e293b;");
+        VBox topBox = new VBox(row1, row2);
+        topBox.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; -fx-border-width: 0 0 1 0;");
         return topBox;
     }
 
@@ -302,12 +324,12 @@ public class DiaryView extends BorderPane {
      */
     private VBox buildHistorySidebar() {
         Label heading = new Label(tr("plugin.diary.entries_heading", "Daily Entries"));
-        heading.setStyle("-fx-text-fill: #e2e8f0; -fx-font-size: 13px; -fx-font-weight: bold;");
+        heading.setStyle("-fx-text-fill: -title-color; -fx-font-size: 13px; -fx-font-weight: bold;");
 
         entryListView = new ListView<>(entryHistory);
-        entryListView.setPrefWidth(240);
+        entryListView.setPrefWidth(248);
         entryListView.setStyle(
-                "-fx-background-color: transparent; -fx-control-inner-background: #0b1120; "
+                "-fx-background-color: transparent; -fx-control-inner-background: -header-bg; "
                         + "-fx-background-insets: 0; -fx-padding: 2;");
         entryListView.setCellFactory(lv -> new ListCell<>() {
             private VBox cardBox;
@@ -333,7 +355,7 @@ public class DiaryView extends BorderPane {
                 }
 
                 Label dateLabel = new Label("📅 " + item.date);
-                dateLabel.setStyle("-fx-text-fill: #f8fafc; -fx-font-size: 12.5px; -fx-font-weight: bold;");
+                dateLabel.setStyle("-fx-text-fill: -title-color; -fx-font-size: 12.5px; -fx-font-weight: bold;");
 
                 Region headerSpacer = new Region();
                 HBox.setHgrow(headerSpacer, Priority.ALWAYS);
@@ -342,8 +364,9 @@ public class DiaryView extends BorderPane {
                 deleteBtn.setTooltip(new Tooltip(tr("plugin.diary.delete_entry_tooltip", "Delete daily entry")));
                 deleteBtn.setFocusTraversable(false);
                 deleteBtn.setStyle(
-                        "-fx-background-color: rgba(239, 68, 68, 0.14); -fx-text-fill: #f87171; "
-                                + "-fx-font-size: 11px; -fx-padding: 2 6 2 6; -fx-background-radius: 6; -fx-cursor: hand;");
+                        "-fx-background-color: rgba(239, 68, 68, 0.14); -fx-text-fill: #fca5a5; "
+                                + "-fx-border-color: rgba(239, 68, 68, 0.40); -fx-border-radius: 6; "
+                                + "-fx-font-size: 11px; -fx-padding: 2 6; -fx-background-radius: 6; -fx-cursor: hand;");
                 deleteBtn.setOnAction(e -> {
                     e.consume();
                     confirmAndDeleteEntry(item);
@@ -358,7 +381,7 @@ public class DiaryView extends BorderPane {
                 snippetLabel.setWrapText(true);
                 snippetLabel.setMaxWidth(200);
                 snippetLabel.setMaxHeight(34);
-                snippetLabel.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 11px;");
+                snippetLabel.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11px;");
 
                 int turns = item.conversationTurns != null ? item.conversationTurns.size() : 0;
                 boolean hasNotes = item.personalMarkdown != null && !item.personalMarkdown.isBlank();
@@ -401,7 +424,7 @@ public class DiaryView extends BorderPane {
 
         VBox sidebar = new VBox(8, heading, entryListView);
         sidebar.setPadding(new Insets(10));
-        sidebar.setStyle("-fx-background-color: #0b1120; -fx-border-color: #1e293b; -fx-border-width: 0 1 0 0;");
+        sidebar.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; -fx-border-width: 0 1 0 0;");
         return sidebar;
     }
 
@@ -414,12 +437,12 @@ public class DiaryView extends BorderPane {
     private static void applyDiaryCardStyle(VBox card, boolean selected) {
         if (selected) {
             card.setStyle(
-                    "-fx-background-color: #1e3a5f; -fx-background-radius: 10; "
-                            + "-fx-border-color: #38bdf8; -fx-border-radius: 10; -fx-border-width: 1.2;");
+                    "-fx-background-color: rgba(56, 189, 248, 0.14); -fx-background-radius: 10; "
+                            + "-fx-border-color: -accent-color; -fx-border-radius: 10; -fx-border-width: 1.2;");
         } else {
             card.setStyle(
-                    "-fx-background-color: #1e293b; -fx-background-radius: 10; "
-                            + "-fx-border-color: rgba(148, 163, 184, 0.22); -fx-border-radius: 10; -fx-border-width: 1;");
+                    "-fx-background-color: -input-bg; -fx-background-radius: 10; "
+                            + "-fx-border-color: -window-border; -fx-border-radius: 10; -fx-border-width: 1;");
         }
     }
 
@@ -462,6 +485,13 @@ public class DiaryView extends BorderPane {
         confirm.setHeaderText(tr("plugin.diary.delete_confirm_header", "Delete diary entry for {0}?", item.date));
         confirm.setContentText(tr("plugin.diary.delete_confirm_body",
                 "This will permanently delete your personal notes and recorded Therapist conversation for this day."));
+        if (getScene() != null) {
+            if (getScene().getWindow() != null) {
+                confirm.initOwner(getScene().getWindow());
+            }
+            confirm.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+        confirm.getDialogPane().setStyle("-fx-background-color: -window-bg; -fx-border-color: -window-border;");
 
         confirm.showAndWait().ifPresent(choice -> {
             if (choice == ButtonType.OK) {
@@ -490,14 +520,16 @@ public class DiaryView extends BorderPane {
     private SplitPane buildMainWorkspace() {
         // Markdown Editor pane
         Label editorHeading = new Label(tr("plugin.diary.editor_label", "Personal Thoughts (Markdown)"));
-        editorHeading.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 12px; -fx-font-weight: bold;");
+        editorHeading.setStyle("-fx-text-fill: -title-color; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         markdownEditor = new TextArea();
         markdownEditor.setWrapText(true);
+        markdownEditor.getStyleClass().add("settings-input");
         markdownEditor.setPromptText(tr("plugin.diary.editor_prompt",
                 "Write your thoughts for today in Markdown..."));
         markdownEditor.setStyle(
-                "-fx-control-inner-background: #0f172a; -fx-text-fill: #f1f5f9; "
+                "-fx-control-inner-background: -input-bg; -fx-text-fill: -text-color; "
+                        + "-fx-border-color: -input-border; -fx-border-radius: 8; -fx-background-radius: 8; "
                         + "-fx-font-family: 'Consolas', 'Monospaced', monospace; -fx-font-size: 13px;");
         markdownEditor.textProperty().addListener((obs, oldText, newText) -> {
             if (!suppressEditorEvents && currentEntry != null) {
@@ -509,38 +541,42 @@ public class DiaryView extends BorderPane {
 
         VBox editorPane = new VBox(6, editorHeading, markdownEditor);
         editorPane.setPadding(new Insets(10));
-        editorPane.setStyle("-fx-background-color: #0f172a;");
+        editorPane.setStyle("-fx-background-color: -window-bg;");
 
         // Rendered Markdown Preview pane
         Label previewHeading = new Label(tr("plugin.diary.preview_label", "Daily Log Preview (Thoughts + Therapist Transcript)"));
-        previewHeading.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 12px; -fx-font-weight: bold;");
+        previewHeading.setStyle("-fx-text-fill: -title-color; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         previewContainer = new VBox(8);
         previewContainer.setPadding(new Insets(12));
         previewContainer.setFillWidth(true);
-        previewContainer.setStyle("-fx-background-color: #111827;");
+        previewContainer.setStyle("-fx-background-color: -input-bg;");
 
         previewScrollPane = new ScrollPane(previewContainer);
         previewScrollPane.setFitToWidth(true);
-        previewScrollPane.setStyle("-fx-background: #111827; -fx-background-color: #111827;");
+        previewScrollPane.setStyle(
+                "-fx-background: -input-bg; -fx-background-color: -input-bg; "
+                        + "-fx-border-color: -window-border; -fx-border-radius: 8; -fx-background-radius: 8;");
         VBox.setVgrow(previewScrollPane, Priority.ALWAYS);
 
         VBox previewPane = new VBox(6, previewHeading, previewScrollPane);
         previewPane.setPadding(new Insets(10));
-        previewPane.setStyle("-fx-background-color: #0f172a;");
+        previewPane.setStyle("-fx-background-color: -window-bg;");
 
         editorPreviewSplit = new SplitPane(editorPane, previewPane);
         editorPreviewSplit.setDividerPositions(0.5);
+        editorPreviewSplit.setStyle("-fx-background-color: -window-bg; -fx-padding: 0;");
 
         therapistPanel = buildTherapistConversationPanel();
 
         mainVerticalSplit = new SplitPane(editorPreviewSplit);
         mainVerticalSplit.setOrientation(Orientation.VERTICAL);
+        mainVerticalSplit.setStyle("-fx-background-color: -window-bg; -fx-padding: 0;");
         return mainVerticalSplit;
     }
 
     /**
-     * Builds the Therapist Conversation Mode panel featuring the mandatory AI Staff & crisis
+     * Builds the Therapist Conversation Mode panel featuring the mandatory AI Staff &amp; crisis
      * hotline banner, scrollable recorded transcript, prompt request button, and message composer.
      *
      * @return configured Therapist conversation {@link VBox}
@@ -550,36 +586,43 @@ public class DiaryView extends BorderPane {
                 "🟢 Conversation Mode with Therapist — Every message is directed to Therapist and recorded in this diary"));
         conversationModeBanner.setWrapText(true);
         conversationModeBanner.setStyle(
-                "-fx-background-color: #064e3b; -fx-text-fill: #a7f3d0; -fx-padding: 6 10 6 10; "
-                        + "-fx-background-radius: 6; -fx-font-size: 12px; -fx-font-weight: bold;");
+                "-fx-background-color: rgba(16, 185, 129, 0.14); -fx-text-fill: #6ee7b7; "
+                        + "-fx-border-color: rgba(16, 185, 129, 0.40); -fx-border-radius: 6; -fx-background-radius: 6; "
+                        + "-fx-padding: 6 10; -fx-font-size: 11.5px; -fx-font-weight: bold;");
         conversationModeBanner.setMaxWidth(Double.MAX_VALUE);
 
         Label disclaimerBanner = new Label(tr("plugin.diary.therapist_disclaimer",
-                "ℹ️ Reminder: Therapist is an AI Staff member, not a licensed professional therapist. Seek professional help if needed. Crisis support (US/Canada): Call or text 988 | Text HOME to 741741 | Emergency: 911."));
+                "ℹ Reminder: Therapist is an AI Staff member, not a licensed professional therapist. Seek professional help if needed. Crisis support (US/Canada): Call or text 988 | Text HOME to 741741 | Emergency: 911."));
         disclaimerBanner.setWrapText(true);
         disclaimerBanner.setStyle(
-                "-fx-background-color: #1e293b; -fx-text-fill: #fde68a; -fx-padding: 6 10 6 10; "
-                        + "-fx-background-radius: 6; -fx-font-size: 11px;");
+                "-fx-background-color: rgba(245, 158, 11, 0.12); -fx-text-fill: #fde68a; "
+                        + "-fx-border-color: rgba(245, 158, 11, 0.35); -fx-border-radius: 6; -fx-background-radius: 6; "
+                        + "-fx-padding: 6 10; -fx-font-size: 11px;");
         disclaimerBanner.setMaxWidth(Double.MAX_VALUE);
 
         transcriptContainer = new VBox(10);
         transcriptContainer.setPadding(new Insets(10));
         transcriptContainer.setFillWidth(true);
-        transcriptContainer.setStyle("-fx-background-color: #0b1120;");
+        transcriptContainer.setStyle("-fx-background-color: -window-bg;");
 
         transcriptScrollPane = new ScrollPane(transcriptContainer);
         transcriptScrollPane.setFitToWidth(true);
         transcriptScrollPane.setPrefHeight(220);
-        transcriptScrollPane.setStyle("-fx-background: #0b1120; -fx-background-color: #0b1120;");
+        transcriptScrollPane.setStyle(
+                "-fx-background: -window-bg; -fx-background-color: -window-bg; "
+                        + "-fx-border-color: -window-border; -fx-border-radius: 8; -fx-background-radius: 8;");
         VBox.setVgrow(transcriptScrollPane, Priority.ALWAYS);
 
         chatInputArea = new TextArea();
         chatInputArea.setPrefRowCount(2);
         chatInputArea.setWrapText(true);
+        chatInputArea.getStyleClass().add("settings-input");
         chatInputArea.setPromptText(tr("plugin.diary.chat_prompt",
                 "Share what is on your mind with Therapist... (Enter to send, Shift+Enter for newline)"));
         chatInputArea.setStyle(
-                "-fx-control-inner-background: #1e293b; -fx-text-fill: #f8fafc; -fx-font-size: 13px;");
+                "-fx-control-inner-background: -input-bg; -fx-text-fill: -text-color; "
+                        + "-fx-border-color: -input-border; -fx-border-radius: 8; -fx-background-radius: 8; "
+                        + "-fx-font-size: 13px;");
         chatInputArea.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER && !event.isShiftDown()) {
                 event.consume();
@@ -589,23 +632,25 @@ public class DiaryView extends BorderPane {
         HBox.setHgrow(chatInputArea, Priority.ALWAYS);
 
         sendToTherapistButton = new Button(tr("plugin.diary.send", "Send"));
+        sendToTherapistButton.setPrefWidth(140);
         sendToTherapistButton.setStyle(
-                "-fx-background-color: #0ea5e9; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
-                        + "-fx-padding: 8 16 8 16; -fx-background-radius: 6;");
+                "-fx-background-color: -accent-color; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
+                        + "-fx-font-size: 11.5px; -fx-padding: 7 14; -fx-background-radius: 6; -fx-cursor: hand;");
         sendToTherapistButton.setOnAction(e -> sendMessageToTherapist());
 
         askPromptButton = new Button(tr("plugin.diary.ask_prompt", "✨ Prompt Me"));
+        askPromptButton.setPrefWidth(140);
         askPromptButton.setTooltip(new Tooltip(tr("plugin.diary.ask_prompt_tooltip",
                 "Ask Therapist to prompt you with a reflective question")));
         askPromptButton.setStyle(
-                "-fx-background-color: #6366f1; -fx-text-fill: #ffffff; -fx-font-weight: bold; "
-                        + "-fx-padding: 8 12 8 12; -fx-background-radius: 6;");
+                "-fx-background-color: rgba(99, 102, 241, 0.24); -fx-text-fill: #c7d2fe; "
+                        + "-fx-border-color: rgba(99, 102, 241, 0.55); -fx-border-radius: 6; -fx-background-radius: 6; "
+                        + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 7 12; -fx-cursor: hand;");
         askPromptButton.setOnAction(e -> requestTherapistPrompt());
 
         endConversationButton = new Button(tr("plugin.diary.end_chat", "End Conversation"));
-        endConversationButton.setStyle(
-                "-fx-background-color: #475569; -fx-text-fill: #f8fafc; "
-                        + "-fx-padding: 8 12 8 12; -fx-background-radius: 6;");
+        endConversationButton.setPrefWidth(140);
+        endConversationButton.setStyle(secondaryBtnStyle());
         endConversationButton.setOnAction(e -> setConversationMode(false));
 
         VBox buttonColumn = new VBox(6, sendToTherapistButton, askPromptButton, endConversationButton);
@@ -615,8 +660,8 @@ public class DiaryView extends BorderPane {
         composerRow.setAlignment(Pos.CENTER_LEFT);
 
         VBox panel = new VBox(8, conversationModeBanner, disclaimerBanner, transcriptScrollPane, composerRow);
-        panel.setPadding(new Insets(10));
-        panel.setStyle("-fx-background-color: #111827; -fx-border-color: #0ea5e9; -fx-border-width: 2 0 0 0;");
+        panel.setPadding(new Insets(10, 12, 12, 12));
+        panel.setStyle("-fx-background-color: -header-bg; -fx-border-color: -accent-color; -fx-border-width: 2 0 0 0;");
         return panel;
     }
 
@@ -633,6 +678,7 @@ public class DiaryView extends BorderPane {
         if (therapistModeButton != null && therapistModeButton.isSelected() != active) {
             therapistModeButton.setSelected(active);
         }
+        updateTherapistModeButtonVisuals(active);
         if (active) {
             saveCurrentEntry(false);
             if (!mainVerticalSplit.getItems().contains(therapistPanel)) {
@@ -958,6 +1004,8 @@ public class DiaryView extends BorderPane {
             return;
         }
         VBox rendered = PluginMarkdownRenderer.render(currentEntry.toCombinedMarkdown(), null);
+        rendered.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(rendered, Priority.ALWAYS);
         previewContainer.getChildren().add(rendered);
     }
 
@@ -995,8 +1043,11 @@ public class DiaryView extends BorderPane {
             VBox body = PluginMarkdownRenderer.render(turn.message, null);
             VBox bubble = new VBox(4, header, body);
             bubble.setPadding(new Insets(8, 12, 8, 12));
-            bubble.setStyle("-fx-background-radius: 8; -fx-background-color: "
-                    + (isTherapist ? "#1e293b" : "#064e3b") + ";");
+            bubble.setStyle(isTherapist
+                    ? "-fx-background-radius: 8; -fx-border-radius: 8; -fx-background-color: -input-bg; "
+                            + "-fx-border-color: rgba(56, 189, 248, 0.35); -fx-border-width: 1 1 1 3;"
+                    : "-fx-background-radius: 8; -fx-border-radius: 8; -fx-background-color: rgba(16, 185, 129, 0.12); "
+                            + "-fx-border-color: rgba(16, 185, 129, 0.45); -fx-border-width: 1 1 1 3;");
             transcriptContainer.getChildren().add(bubble);
         }
 
@@ -1031,7 +1082,10 @@ public class DiaryView extends BorderPane {
     private Button createFormatButton(String label, String tooltip, String prefix, String suffix) {
         Button btn = new Button(label);
         btn.setTooltip(new Tooltip(tooltip));
-        btn.setStyle("-fx-background-color: #334155; -fx-text-fill: #f8fafc; -fx-font-size: 11px; -fx-padding: 3 8 3 8;");
+        btn.setStyle(
+                "-fx-background-color: -input-bg; -fx-text-fill: -text-color; "
+                        + "-fx-border-color: -input-border; -fx-border-radius: 5; -fx-background-radius: 5; "
+                        + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 3 8; -fx-cursor: hand;");
         btn.setOnAction(e -> {
             int start = markdownEditor.getSelection().getStart();
             int end = markdownEditor.getSelection().getEnd();
@@ -1041,6 +1095,57 @@ public class DiaryView extends BorderPane {
             markdownEditor.requestFocus();
         });
         return btn;
+    }
+
+    /**
+     * Updates the Write / Split / Preview segmented mode toggle styles to clearly highlight the active mode.
+     */
+    private void styleViewModeButtons() {
+        for (ToggleButton btn : new ToggleButton[]{writeModeBtn, splitModeBtn, previewModeBtn}) {
+            if (btn == null) continue;
+            if (btn.isSelected()) {
+                btn.setStyle(
+                        "-fx-background-color: -accent-color; -fx-text-fill: #ffffff; "
+                                + "-fx-border-color: -accent-color; -fx-border-radius: 5; -fx-background-radius: 5; "
+                                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 3 10; -fx-cursor: hand;");
+            } else {
+                btn.setStyle(
+                        "-fx-background-color: -input-bg; -fx-text-fill: -text-muted; "
+                                + "-fx-border-color: -input-border; -fx-border-radius: 5; -fx-background-radius: 5; "
+                                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 3 10; -fx-cursor: hand;");
+            }
+        }
+    }
+
+    /**
+     * Synchronizes the Therapist Conversation Mode toggle button appearance with active state.
+     *
+     * @param active {@code true} when Conversation Mode is open
+     */
+    private void updateTherapistModeButtonVisuals(boolean active) {
+        if (therapistModeButton == null) return;
+        if (active) {
+            therapistModeButton.setStyle(
+                    "-fx-background-color: rgba(16, 185, 129, 0.22); -fx-text-fill: #6ee7b7; "
+                            + "-fx-border-color: rgba(16, 185, 129, 0.55); -fx-border-radius: 6; -fx-background-radius: 6; "
+                            + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 5 12; -fx-cursor: hand;");
+        } else {
+            therapistModeButton.setStyle(
+                    "-fx-background-color: -accent-color; -fx-text-fill: #ffffff; "
+                            + "-fx-background-radius: 6; -fx-font-size: 11.5px; -fx-font-weight: bold; "
+                            + "-fx-padding: 5 12; -fx-cursor: hand;");
+        }
+    }
+
+    /**
+     * Returns Nadia's standard dark-themed secondary button style.
+     *
+     * @return inline JavaFX CSS style string
+     */
+    private static String secondaryBtnStyle() {
+        return "-fx-background-color: -input-bg; -fx-text-fill: -text-color; "
+                + "-fx-border-color: -input-border; -fx-border-radius: 6; -fx-background-radius: 6; "
+                + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 5 10; -fx-cursor: hand;";
     }
 
     /**
@@ -1096,15 +1201,17 @@ public class DiaryView extends BorderPane {
             voiceToggleButton.setTooltip(new Tooltip(tr("plugin.diary.voice_tooltip_on",
                     "Therapist voice is ON (click to mute)")));
             voiceToggleButton.setStyle(
-                    "-fx-background-color: #0284c7; -fx-text-fill: #ffffff; -fx-font-size: 13px; "
-                            + "-fx-padding: 5 10 5 10; -fx-background-radius: 6; -fx-cursor: hand;");
+                    "-fx-background-color: rgba(14, 165, 233, 0.22); -fx-text-fill: #7dd3fc; "
+                            + "-fx-border-color: rgba(56, 189, 248, 0.55); -fx-border-radius: 6; -fx-background-radius: 6; "
+                            + "-fx-font-size: 13px; -fx-padding: 4 10; -fx-cursor: hand;");
         } else {
             voiceToggleButton.setText("🔇");
             voiceToggleButton.setTooltip(new Tooltip(tr("plugin.diary.voice_tooltip_off",
                     "Therapist voice is OFF (click to enable)")));
             voiceToggleButton.setStyle(
-                    "-fx-background-color: #334155; -fx-text-fill: #94a3b8; -fx-font-size: 13px; "
-                            + "-fx-padding: 5 10 5 10; -fx-background-radius: 6; -fx-cursor: hand;");
+                    "-fx-background-color: -input-bg; -fx-text-fill: -text-muted; "
+                            + "-fx-border-color: -input-border; -fx-border-radius: 6; -fx-background-radius: 6; "
+                            + "-fx-font-size: 13px; -fx-padding: 4 10; -fx-cursor: hand;");
         }
     }
 
