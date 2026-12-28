@@ -7,6 +7,7 @@ import com.nadia.plugin.network.service.PassiveNetworkListenerService;
 import com.nadia.plugin.network.service.PassiveNetworkListenerServiceImpl;
 import com.nadia.plugin.network.store.ApprovedNetworkStore;
 import com.nadia.plugin.network.store.MacVendorStore;
+import com.nadia.plugin.network.store.NetworkDeviceMetadataStore;
 
 /**
  * Shared singleton runtime for {@code network-ops-center}.
@@ -20,6 +21,7 @@ public final class NetworkOpsRuntime {
     private final NadiaPluginContext context;
     private final ApprovedNetworkStore approvedNetworkStore;
     private final MacVendorStore macVendorStore;
+    private final NetworkDeviceMetadataStore deviceMetadataStore;
     private final NetworkScannerService networkScannerService;
     private final PassiveNetworkListenerService passiveListenerService;
 
@@ -27,6 +29,7 @@ public final class NetworkOpsRuntime {
         this.context = context;
         this.approvedNetworkStore = new ApprovedNetworkStore(context);
         this.macVendorStore = new MacVendorStore(context);
+        this.deviceMetadataStore = new NetworkDeviceMetadataStore(context);
         this.networkScannerService = new NetworkScannerServiceImpl(macVendorStore, approvedNetworkStore, context);
         this.passiveListenerService = new PassiveNetworkListenerServiceImpl(context, networkScannerService, approvedNetworkStore);
     }
@@ -57,6 +60,10 @@ public final class NetworkOpsRuntime {
 
     public MacVendorStore getMacVendorStore() {
         return macVendorStore;
+    }
+
+    public NetworkDeviceMetadataStore getDeviceMetadataStore() {
+        return deviceMetadataStore;
     }
 
     public NetworkScannerService getNetworkScannerService() {
