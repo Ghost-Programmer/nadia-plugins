@@ -130,8 +130,27 @@ public class PersonalAssistantWindowView extends BorderPane {
     /** Registry mapping stable card IDs (e.g., {@code "card-email"}) to their wrapped card nodes. */
     private final Map<String, Node> cardNodes = new LinkedHashMap<>();
 
-    /** Ordered list of side card IDs controlling right-column layout placement and drag-and-drop persistence. */
-    private List<String> cardOrder = new ArrayList<>(List.of("card-calendar", "card-email", "card-tasks", "card-blogs", "card-weather"));
+    /** Default ordered list of blocks in the left column. */
+    private static final List<String> DEFAULT_LEFT_ORDER = List.of("card-calendar", "card-briefs");
+
+    /** Default ordered list of blocks in the right column. */
+    private static final List<String> DEFAULT_RIGHT_ORDER = List.of("card-email", "card-tasks", "card-blogs", "card-weather");
+
+    /** Ordered list of card IDs currently placed in the left column. */
+    private List<String> leftColumnOrder = new ArrayList<>(DEFAULT_LEFT_ORDER);
+
+    /** Ordered list of card IDs currently placed in the right column. */
+    private List<String> rightColumnOrder = new ArrayList<>(DEFAULT_RIGHT_ORDER);
+
+    /** Baseline card CSS style restored after drag-over highlights clear. */
+    private static final String CARD_BASE_STYLE =
+            "-fx-background-color: -window-bg; -fx-background-radius: 8px; "
+                    + "-fx-border-color: -window-border; -fx-border-radius: 8px; -fx-border-width: 1px; -fx-padding: 12px;";
+
+    /** Drop-target highlight CSS applied while another block is dragged over a card. */
+    private static final String CARD_DROP_HIGHLIGHT_STYLE =
+            "-fx-background-color: -window-bg; -fx-background-radius: 8px; "
+                    + "-fx-border-color: -accent-color; -fx-border-radius: 8px; -fx-border-width: 2px; -fx-padding: 11px;";
 
     // Calendar Specific UI
     /** Header label displaying the active month/year or full selected date. */
@@ -242,29 +261,71 @@ public class PersonalAssistantWindowView extends BorderPane {
 
             String savedOrder = paService.getSavedSetting(SETTING_CARD_ORDER, null);
             if (savedOrder != null && !savedOrder.isBlank()) {
-                String[] parts = savedOrder.split(",");
-                List<String> list = new ArrayList<>();
-                for (String p : parts) {
-                    String trimmed = p.trim();
-                    if (!trimmed.isEmpty()) list.add(trimmed);
-                }
-                // Guard against truncated or corrupted settings overriding the default card set
-                if (list.size() >= 3) {
-                    // Staff Briefs & Updates is pinned below Google Calendar in the left pane
-                    list.remove("card-briefs");
-                    this.cardOrder = list;
+                Set<String> allKnown = new LinkedHashSet<>();
+                allKnown.addAll(DEFAULT_LEFT_ORDER);
+                allKnown.addAll(DEFAULT_RIGHT_ORDER);
+
+                if (savedOrder.contains("LEFT:") && savedOrder.contains("|RIGHT:")) {
+                    String[] cols = savedOrder.split("\\|RIGHT:", 2);
+                    String leftStr = cols[0].replace("LEFT:", "").trim();
+                    String rightStr = cols.length > 1 ? cols[1].trim() : "";
+                    List<String> loadedLeft = parseValidIds(leftStr, allKnown);
+                    List<String> loadedRight = parseValidIds(rightStr, allKnown);
+                    // Ensure no duplicate IDs across columns and append any missing cards to right column
+                    Set<String> seen = new LinkedHashSet<>(loadedLeft);
+                    loadedRight.removeIf(seen::contains);
+                    seen.addAll(loadedRight);
+                    for (String id : allKnown) {
+                        if (!seen.contains(id)) {
+                            loadedRight.add(id);
+                        }
+                    }
+                    if (!loadedLeft.isEmpty() || !loadedRight.isEmpty()) {
+                        this.leftColumnOrder = loadedLeft;
+                        this.rightColumnOrder = loadedRight;
+                    }
+                } else {
+                    // Legacy single-list format: keep calendar & briefs on left, restore saved order on right
+                    List<String> legacy = parseValidIds(savedOrder, allKnown);
+                    legacy.removeAll(DEFAULT_LEFT_ORDER);
+                    for (String id : DEFAULT_RIGHT_ORDER) {
+                        if (!legacy.contains(id)) legacy.add(id);
+                    }
+                    this.leftColumnOrder = new ArrayList<>(DEFAULT_LEFT_ORDER);
+                    this.rightColumnOrder = legacy;
                 }
             }
         }
     }
 
     /**
-     * Persists the current calendar view mode and side-card ordering via {@link #paService}.
+     * Parses a comma-separated list of persisted card IDs, keeping only valid known IDs without duplicates.
+     *
+     * @param csv      comma-separated card ID string
+     * @param allKnown set of recognized dashboard card IDs
+     * @return ordered mutable list of valid card IDs
+     */
+    private static List<String> parseValidIds(String csv, Set<String> allKnown) {
+        List<String> result = new ArrayList<>();
+        if (csv == null || csv.isBlank()) return result;
+        for (String p : csv.split(",")) {
+            String trimmed = p.trim();
+            if (!trimmed.isEmpty() && allKnown.contains(trimmed) && !result.contains(trimmed)) {
+                result.add(trimmed);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Persists the current calendar view mode and two-column block arrangement via {@link #paService}.
      */
     private void savePersistedSettings() {
         if (paService != null) {
             paService.saveSetting(SETTING_CALENDAR_MODE, calendarViewMode);
-            paService.saveSetting(SETTING_CARD_ORDER, String.join(",", cardOrder));
+            String encoded = "LEFT:" + String.join(",", leftColumnOrder)
+                    + "|RIGHT:" + String.join(",", rightColumnOrder);
+            paService.saveSetting(SETTING_CARD_ORDER, encoded);
         }
     }
 
@@ -282,7 +343,7 @@ public class PersonalAssistantWindowView extends BorderPane {
         HBox topRow = new HBox(12);
         topRow.setAlignment(Pos.CENTER_LEFT);
 
-        Label titleEmoji = new Label("👩‍💼");
+        Label titleEmoji = new Label("👤");
         titleEmoji.setStyle("-fx-font-size: 24px;");
 
         VBox titleBox = new VBox(2);
@@ -325,13 +386,16 @@ public class PersonalAssistantWindowView extends BorderPane {
     // =========================================================================
 
     /**
-     * Assembles the two-column {@link #mainSplitPane}, stacking Google Calendar (top) and
-     * Staff Briefs &amp; Updates (bottom) in the left pane and populating the scrollable
-     * right column with reorderable secondary cards in {@link #cardOrder}.
+     * Assembles the two-column {@link #mainSplitPane}, populating the left column from
+     * {@link #leftColumnOrder} and the scrollable right column from {@link #rightColumnOrder}.
+     * Every block can be dragged and dropped to reorder within either column or move across columns.
      */
     private void assembleLayout() {
+        double prevMainDiv = mainSplitPane.getDividerPositions().length > 0
+                ? mainSplitPane.getDividerPositions()[0] : 0.62;
+
         mainSplitPane.getItems().clear();
-        mainSplitPane.setDividerPositions(0.62); // 62% for Calendar & Briefs, 38% for Side Widgets
+        mainSplitPane.getStyleClass().add("staff-config-split-pane");
 
         calendarCardContainer.getChildren().clear();
         calendarCardContainer.setFillWidth(true);
@@ -339,6 +403,7 @@ public class PersonalAssistantWindowView extends BorderPane {
 
         leftSplitPane.getItems().clear();
         leftSplitPane.setOrientation(Orientation.VERTICAL);
+        leftSplitPane.getStyleClass().add("staff-config-split-pane");
         leftSplitPane.setStyle("-fx-background-color: transparent;");
         VBox.setVgrow(leftSplitPane, Priority.ALWAYS);
 
@@ -350,48 +415,86 @@ public class PersonalAssistantWindowView extends BorderPane {
         sideScrollPane.setFitToWidth(true);
         sideScrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
 
-        // Primary Calendar Card on Top-Left, Staff Briefs & Updates directly underneath
-        Node calCard = cardNodes.get("card-calendar");
-        if (calCard != null) {
-            leftSplitPane.getItems().add(calCard);
-        }
-        Node briefsCard = cardNodes.get("card-briefs");
-        if (briefsCard != null) {
-            leftSplitPane.getItems().add(briefsCard);
-        }
-        if (leftSplitPane.getItems().size() == 2) {
-            leftSplitPane.setDividerPositions(0.60);
-        }
-        calendarCardContainer.getChildren().add(leftSplitPane);
-
-        // Secondary Cards on Right in Saved Order (calendar and briefs stay pinned on the left)
-        for (String cardId : cardOrder) {
-            if (!isLeftColumnCard(cardId)) {
+        // Populate left column in persisted order
+        if (leftColumnOrder.size() <= 2) {
+            for (String cardId : leftColumnOrder) {
                 Node node = cardNodes.get(cardId);
                 if (node != null) {
-                    sideCardsContainer.getChildren().add(node);
+                    leftSplitPane.getItems().add(node);
                 }
+            }
+            if (leftSplitPane.getItems().size() == 2) {
+                leftSplitPane.setDividerPositions(0.60);
+            }
+            calendarCardContainer.getChildren().add(leftSplitPane);
+        } else {
+            VBox leftStack = new VBox(14);
+            leftStack.setFillWidth(true);
+            leftStack.setPadding(new Insets(0, 4, 20, 0));
+            for (String cardId : leftColumnOrder) {
+                Node node = cardNodes.get(cardId);
+                if (node != null) {
+                    leftStack.getChildren().add(node);
+                }
+            }
+            ScrollPane leftScroll = new ScrollPane(leftStack);
+            leftScroll.setFitToWidth(true);
+            leftScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+            VBox.setVgrow(leftScroll, Priority.ALWAYS);
+            calendarCardContainer.getChildren().add(leftScroll);
+        }
+
+        // Populate right column in persisted order
+        for (String cardId : rightColumnOrder) {
+            Node node = cardNodes.get(cardId);
+            if (node != null) {
+                sideCardsContainer.getChildren().add(node);
             }
         }
 
+        // Allow dropping blocks onto empty column containers as well
+        attachColumnDropTarget(calendarCardContainer, true);
+        attachColumnDropTarget(sideCardsContainer, false);
+
         mainSplitPane.getItems().addAll(calendarCardContainer, sideScrollPane);
+        mainSplitPane.setDividerPositions(prevMainDiv);
     }
 
     /**
-     * Returns whether the given card ID is pinned to the primary left column.
+     * Allows dropping a dragged block onto a column container (appending it to that column when
+     * dropped outside a specific card).
      *
-     * @param cardId dashboard card identifier
-     * @return {@code true} for {@code card-calendar} and {@code card-briefs}
+     * @param container  target column pane
+     * @param isLeftCol  {@code true} for the left column, {@code false} for the right column
      */
-    private static boolean isLeftColumnCard(String cardId) {
-        return "card-calendar".equals(cardId) || "card-briefs".equals(cardId);
+    private void attachColumnDropTarget(Pane container, boolean isLeftCol) {
+        container.setOnDragOver(event -> {
+            if (event.getDragboard().hasString()) {
+                event.acceptTransferModes(TransferMode.MOVE);
+            }
+            event.consume();
+        });
+        container.setOnDragDropped(event -> {
+            Dragboard db = event.getDragboard();
+            boolean success = false;
+            if (db.hasString()) {
+                String sourceId = db.getString();
+                if (cardNodes.containsKey(sourceId)) {
+                    moveCardToColumnEnd(sourceId, isLeftCol);
+                    success = true;
+                }
+            }
+            event.setDropCompleted(success);
+            event.consume();
+        });
     }
 
     /**
-     * Wraps a widget's content in a styled dashboard card with a title bar, optional header controls,
-     * and drag-and-drop reordering support (for all cards except the pinned calendar card).
+     * Wraps a widget's content in a styled, draggable dashboard card with a title bar, drag handle
+     * ({@code ⠿}), optional header controls, drop-target highlight feedback, and cross-column
+     * drag-and-drop reordering support.
      *
-     * @param cardId         unique card identifier used in {@link #cardOrder} and drag payloads
+     * @param cardId         unique card identifier used in layout persistence and drag payloads
      * @param title          display title shown in the card header
      * @param emoji          leading emoji icon shown in the card header
      * @param headerControls optional control node placed on the right side of the header, or {@code null}
@@ -401,21 +504,17 @@ public class PersonalAssistantWindowView extends BorderPane {
     private Node wrapInDraggableCard(String cardId, String title, String emoji, Node headerControls, Node content) {
         VBox card = new VBox(8);
         card.getStyleClass().add("pa-card-container");
-        card.setStyle("-fx-background-color: -window-bg; -fx-background-radius: 8px; -fx-border-color: -window-border; -fx-border-radius: 8px; -fx-border-width: 1px; -fx-padding: 12px;");
+        card.setStyle(CARD_BASE_STYLE);
 
-        // Drag Handle & Header Bar
-        boolean draggable = !isLeftColumnCard(cardId);
+        // Drag Handle & Header Bar (all blocks are draggable to rearrange)
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
-        if (draggable) {
-            header.setCursor(Cursor.MOVE);
-        }
+        header.setCursor(Cursor.MOVE);
         header.setStyle("-fx-padding: 0 0 8px 0; -fx-border-color: -window-border; -fx-border-width: 0 0 1px 0;");
 
         Label dragHandle = new Label("⠿");
+        dragHandle.setTooltip(new Tooltip("Drag to rearrange this block"));
         dragHandle.setStyle("-fx-font-size: 16px; -fx-text-fill: -text-muted; -fx-cursor: move;");
-        dragHandle.setVisible(draggable);
-        dragHandle.setManaged(draggable);
 
         Label iconLbl = new Label(emoji);
         iconLbl.setStyle("-fx-font-size: 16px;");
@@ -431,41 +530,59 @@ public class PersonalAssistantWindowView extends BorderPane {
             header.getChildren().add(headerControls);
         }
 
-        // Setup Drag and Drop events for reordering side cards; calendar & briefs remain pinned to the left pane
-        if (draggable) {
-            header.setOnDragDetected(event -> {
-                Dragboard db = card.startDragAndDrop(TransferMode.MOVE);
-                ClipboardContent contentMap = new ClipboardContent();
-                contentMap.putString(cardId);
-                db.setContent(contentMap);
-                card.setOpacity(0.6); // Dim dragged card for visual feedback
-                event.consume();
-            });
+        // Drag from the card header to rearrange within or across columns
+        header.setOnDragDetected(event -> {
+            Dragboard db = card.startDragAndDrop(TransferMode.MOVE);
+            ClipboardContent contentMap = new ClipboardContent();
+            contentMap.putString(cardId);
+            db.setContent(contentMap);
+            db.setDragView(card.snapshot(null, null));
+            card.setOpacity(0.55);
+            event.consume();
+        });
 
-            card.setOnDragOver(event -> {
-                if (event.getGestureSource() != card && event.getDragboard().hasString()) {
-                    event.acceptTransferModes(TransferMode.MOVE);
-                }
-                event.consume();
-            });
+        card.setOnDragOver(event -> {
+            if (event.getGestureSource() != card && event.getDragboard().hasString()
+                    && cardNodes.containsKey(event.getDragboard().getString())) {
+                event.acceptTransferModes(TransferMode.MOVE);
+            }
+            event.consume();
+        });
 
-            card.setOnDragDropped(event -> {
-                Dragboard db = event.getDragboard();
-                boolean success = false;
-                if (db.hasString()) {
-                    String sourceId = db.getString();
-                    reorderSideCards(sourceId, cardId);
+        card.setOnDragEntered(event -> {
+            if (event.getGestureSource() != card && event.getDragboard().hasString()
+                    && cardNodes.containsKey(event.getDragboard().getString())) {
+                card.setStyle(CARD_DROP_HIGHLIGHT_STYLE);
+            }
+            event.consume();
+        });
+
+        card.setOnDragExited(event -> {
+            card.setStyle(CARD_BASE_STYLE);
+            event.consume();
+        });
+
+        card.setOnDragDropped(event -> {
+            card.setStyle(CARD_BASE_STYLE);
+            Dragboard db = event.getDragboard();
+            boolean success = false;
+            if (db.hasString()) {
+                String sourceId = db.getString();
+                if (cardNodes.containsKey(sourceId)) {
+                    reorderCards(sourceId, cardId);
                     success = true;
                 }
-                event.setDropCompleted(success);
-                event.consume();
-            });
+            }
+            event.setDropCompleted(success);
+            event.consume();
+        });
 
-            header.setOnDragDone(event -> {
-                card.setOpacity(1.0);
-                event.consume();
-            });
-        }
+        // Attach onDragDone to card (the gesture source) so opacity always restores cleanly
+        card.setOnDragDone(event -> {
+            card.setOpacity(1.0);
+            card.setStyle(CARD_BASE_STYLE);
+            event.consume();
+        });
 
         VBox.setVgrow(content, Priority.ALWAYS);
         card.getChildren().addAll(header, content);
@@ -473,22 +590,48 @@ public class PersonalAssistantWindowView extends BorderPane {
     }
 
     /**
-     * Moves {@code sourceCardId} to the position currently occupied by {@code targetCardId}
-     * in {@link #cardOrder}, reassembles the layout, and persists the updated order.
+     * Moves {@code sourceCardId} to the column and position occupied by {@code targetCardId},
+     * reassembles the layout, and persists the updated arrangement.
      *
      * @param sourceCardId identifier of the dragged card
      * @param targetCardId identifier of the drop-target card
      */
-    private void reorderSideCards(String sourceCardId, String targetCardId) {
+    private void reorderCards(String sourceCardId, String targetCardId) {
         if (sourceCardId.equals(targetCardId)) return;
-        int srcIdx = cardOrder.indexOf(sourceCardId);
-        int tgtIdx = cardOrder.indexOf(targetCardId);
-        if (srcIdx != -1 && tgtIdx != -1) {
-            cardOrder.remove(srcIdx);
-            cardOrder.add(tgtIdx, sourceCardId);
-            assembleLayout();
-            savePersistedSettings();
+
+        boolean targetInLeft = leftColumnOrder.contains(targetCardId);
+        List<String> targetList = targetInLeft ? leftColumnOrder : rightColumnOrder;
+
+        leftColumnOrder.remove(sourceCardId);
+        rightColumnOrder.remove(sourceCardId);
+
+        int tgtIdx = targetList.indexOf(targetCardId);
+        if (tgtIdx >= 0) {
+            targetList.add(tgtIdx, sourceCardId);
+        } else {
+            targetList.add(sourceCardId);
         }
+
+        assembleLayout();
+        savePersistedSettings();
+    }
+
+    /**
+     * Appends {@code sourceCardId} to the end of the left or right column and persists the layout.
+     *
+     * @param sourceCardId identifier of the dragged card
+     * @param toLeftColumn {@code true} to move into the left column, {@code false} for the right column
+     */
+    private void moveCardToColumnEnd(String sourceCardId, boolean toLeftColumn) {
+        leftColumnOrder.remove(sourceCardId);
+        rightColumnOrder.remove(sourceCardId);
+        if (toLeftColumn) {
+            leftColumnOrder.add(sourceCardId);
+        } else {
+            rightColumnOrder.add(sourceCardId);
+        }
+        assembleLayout();
+        savePersistedSettings();
     }
 
     // =========================================================================
