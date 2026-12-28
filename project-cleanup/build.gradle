@@ -1,0 +1,13 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Project Files Cleanup plugin: lists Project Files, sorts directories by date last accessed, displays file created/modified/accessed dates, and allows multi-selecting folders and files for safe deletion.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
+
+nadiaPlugin 'com.nadia.plugin.cleanup.ProjectCleanupPlugin'
