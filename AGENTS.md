@@ -88,3 +88,17 @@ Every plugin UI component (`NadiaUiExtension` dockables, Settings tabs, Smart Ho
 3. **Dialogs & Icons**:
    - Always configure modal dialogs via `FxUi.configureDialog(...)` so they inherit Nadia's active theme stylesheet.
    - Use clean single-codepoint Unicode icons on tabs, cards, and buttons; avoid multi-codepoint ZWJ emoji sequences that render inconsistently in JavaFX on Windows.
+
+---
+
+## 6. Mandatory System Export & Import Synchronization Rules
+
+Every agent and developer building or modifying plugins in `nadia-plugins` **MUST** keep the companion [`system-export`](./system-export) and [`system-import`](./system-import) plugins accurate and up to date:
+
+1. **Store Persistent Plugin State in Canonical Locations**:
+   - Always store plugin configuration in `nadia.prop.*` (`~/.nadia/nadia.properties`) and plugin data inside `context.getPluginDataDir(pluginId)` (`~/.nadia/plugins/data/<pluginId>`), so `system-export` and `system-import` automatically include them without special-case hacks.
+   - If a plugin introduces a new top-level configuration file or directory under `~/.nadia`, update `SystemExportService` and `SystemImportService` in the same change set.
+2. **Maintain Manifest Schema & Checksum Parity**:
+   - Any change to `SystemExportManifest` or the archive layout in `system-export` MUST be mirrored immediately in `system-import` (`SystemImportModels` & `SystemImportService`), preserving SHA-256 verification, Zip-Slip protection, and the mandatory **Action Inbox** HITL approval gate.
+3. **Keep Command-Palette Progress Dialog & Tests Updated**:
+   - When adding or reordering export/import stages, update the localized step lists across all 5 language files (`en_US`, `en_GB`, `es`, `de`, `fr`) in both plugins and verify `./gradlew :system-export:test :system-import:test` passes.

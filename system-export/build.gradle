@@ -1,0 +1,18 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Full Nadia System Export plugin: packages System Settings, configuration files, relational database, plugins, skills, and staff into a verified archive with a Command-Palette-style progress dialog.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    testImplementation 'com.h2database:h2:2.3.232'
+}
+
+nadiaPlugin 'com.nadia.plugin.export.SystemExportPlugin'

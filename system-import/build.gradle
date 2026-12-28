@@ -1,0 +1,18 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Full Nadia System Import plugin: validates export archives, enforces mandatory Action Inbox HITL approval, restores configuration, database, plugins, skills, and staff with a Command-Palette-style progress dialog.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    testImplementation 'com.h2database:h2:2.3.232'
+}
+
+nadiaPlugin 'com.nadia.plugin.importer.SystemImportPlugin'
