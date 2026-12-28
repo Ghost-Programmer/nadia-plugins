@@ -13,6 +13,7 @@ import com.nadia.plugin.network.service.NetworkScannerService.Device;
 import com.nadia.plugin.network.service.NetworkScannerService.NodeDetails;
 import com.nadia.plugin.network.service.NetworkScannerService.PrinterServiceInfo;
 import com.nadia.plugin.network.ui.NetworkOpsWindowView;
+import com.nadia.plugin.network.ui.NetworkPrinter2DPanel;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -60,7 +61,10 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
                 NetworkOpsRuntime.DOCKABLE_ID,
                 tr(context, "plugin.network.title", "🌐 Network Operations Center"),
                 "center-right",
-                () -> new NetworkOpsWindowView(rt.getNetworkScannerService(), rt.getPassiveListenerService())));
+                () -> new NetworkOpsWindowView(
+                        rt.getNetworkScannerService(),
+                        rt.getPassiveListenerService(),
+                        context != null ? context::requestDeviceHubRefresh : null)));
     }
 
     /**
@@ -98,11 +102,11 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
                     String sub = (p.modelOrDetails() != null && !p.modelOrDetails().isBlank() ? p.modelOrDetails() + " • " : "") + p.ip();
                     cards.add(new PluginDeviceCardDescriptor(
                             "net-2d-printer-" + p.ip(),
-                            "🖨️",
+                            "🖨",
                             title,
                             sub,
                             "2D Printers",
-                            () -> build2dPrinterCardBody(scanner, p)
+                            () -> new NetworkPrinter2DPanel(scanner, p)
                     ));
                 }
             }
@@ -116,6 +120,27 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
             if (devices != null) {
                 for (Device dev : devices) {
                     if (dev == null || dev.ip() == null || dev.ip().isBlank() || printerIps.contains(dev.ip())) {
+                        continue;
+                    }
+                    // Promote LAN-discovered 2D printers (HP, Epson, Canon, Brother, etc.) into the 2D Printers category
+                    if (is2dPrinterDevice(dev)) {
+                        printerIps.add(dev.ip());
+                        String title = (dev.name() != null && !dev.name().isBlank() && !"Unknown".equalsIgnoreCase(dev.name()))
+                                ? dev.name()
+                                : ("Network Printer " + dev.ip());
+                        String sub = (dev.vendor() != null && !dev.vendor().isBlank() && !"Unknown".equalsIgnoreCase(dev.vendor())
+                                ? dev.vendor() + " • " : "") + dev.ip();
+                        PrinterServiceInfo synthesized = new PrinterServiceInfo(
+                                dev.ip(), dev.mac(), title, "2D Network Printer", dev.vendor(),
+                                List.of(631, 9100), List.of("IPP", "HTTP"), dev.vendor(), null);
+                        cards.add(new PluginDeviceCardDescriptor(
+                                "net-2d-printer-" + dev.ip(),
+                                "🖨",
+                                title,
+                                sub,
+                                "2D Printers",
+                                () -> new NetworkPrinter2DPanel(scanner, synthesized)
+                        ));
                         continue;
                     }
                     String icon = resolveDeviceTypeIcon(dev);
@@ -139,6 +164,25 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
         }
 
         return cards;
+    }
+
+    /**
+     * Determines whether a LAN-discovered {@link Device} is a 2D network printer (excluding Bambu 3D printers).
+     *
+     * @param dev discovered LAN device
+     * @return {@code true} if the device is a 2D network printer
+     */
+    private static boolean is2dPrinterDevice(Device dev) {
+        String text = ((dev.type() != null ? dev.type() : "") + " "
+                + (dev.name() != null ? dev.name() : "") + " "
+                + (dev.vendor() != null ? dev.vendor() : "")).toLowerCase(Locale.ROOT);
+        if (text.contains("bambu") || text.contains("3d printer")) {
+            return false;
+        }
+        return text.contains("printer") || text.contains("officejet") || text.contains("laserjet")
+                || text.contains("deskjet") || text.contains("epson") || text.contains("canon")
+                || text.contains("brother") || text.contains("xerox") || text.contains("lexmark")
+                || text.contains("ricoh") || text.contains("kyocera");
     }
 
     /**
