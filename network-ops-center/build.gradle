@@ -2,7 +2,7 @@ plugins {
     id 'org.openjfx.javafxplugin'
 }
 
-description = 'Network Operations Center (NOC), Zero-Trust LAN approval, Nmap/ARP/mDNS/SSDP discovery, 2D topology graph, and 2D printer telemetry PF4J plugin for Nadia.'
+description = 'Network Operations Center (NOC), Spring Discovery & Actuator System Dashboard (TilesFX), Zero-Trust LAN approval, Nmap/ARP/mDNS/SSDP discovery, 2D topology graph, and 2D printer telemetry PF4J plugin for Nadia.'
 
 javafx {
     version = '23'
@@ -15,6 +15,9 @@ dependencies {
     compileOnly 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2'
     implementation 'dnsjava:dnsjava:3.6.5'
     implementation 'commons-net:commons-net:3.13.0'
+    implementation('eu.hansolo:tilesfx:21.0.9') {
+        exclude group: 'org.openjfx'
+    }
 }
 
 tasks.named('jar') {

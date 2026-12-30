@@ -5,33 +5,55 @@ import com.nadia.plugin.network.service.NetworkScannerService;
 import com.nadia.plugin.network.service.NetworkScannerServiceImpl;
 import com.nadia.plugin.network.service.PassiveNetworkListenerService;
 import com.nadia.plugin.network.service.PassiveNetworkListenerServiceImpl;
+import com.nadia.plugin.network.service.SpringDiscoveryService;
 import com.nadia.plugin.network.store.ApprovedNetworkStore;
 import com.nadia.plugin.network.store.MacVendorStore;
 import com.nadia.plugin.network.store.NetworkDeviceMetadataStore;
+import com.nadia.plugin.network.store.SpringDiscoveryStore;
 
 /**
- * Shared singleton runtime for {@code network-ops-center}.
+ * Shared singleton runtime for {@code network-ops-center}, owning LAN discovery stores,
+ * zero-trust approval state, passive mDNS/SSDP listeners, and Spring Discovery/Actuator services.
  */
 public final class NetworkOpsRuntime {
 
+    /** BentoFX dockable identifier for the Network Operations Center workspace. */
     public static final String DOCKABLE_ID = "network-ops-center";
 
+    /** Active singleton runtime instance. */
     private static volatile NetworkOpsRuntime instance;
 
+    /** Host plugin context provided by Nadia. */
     private final NadiaPluginContext context;
+    /** Store for zero-trust approved LAN subnets. */
     private final ApprovedNetworkStore approvedNetworkStore;
+    /** Store for MAC OUI hardware vendor prefixes. */
     private final MacVendorStore macVendorStore;
+    /** Store for operator-assigned device nicknames and trust flags. */
     private final NetworkDeviceMetadataStore deviceMetadataStore;
+    /** Store for configured Spring Discovery Servers and Actuator credentials. */
+    private final SpringDiscoveryStore springDiscoveryStore;
+    /** Active LAN scanner and zero-trust guard service. */
     private final NetworkScannerService networkScannerService;
+    /** Passive mDNS/SSDP network event listener. */
     private final PassiveNetworkListenerService passiveListenerService;
+    /** Spring service discovery and Actuator telemetry client service. */
+    private final SpringDiscoveryService springDiscoveryService;
 
+    /**
+     * Initializes the shared NOC runtime and all plugin-local stores and services.
+     *
+     * @param context optional host plugin context
+     */
     private NetworkOpsRuntime(NadiaPluginContext context) {
         this.context = context;
         this.approvedNetworkStore = new ApprovedNetworkStore(context);
         this.macVendorStore = new MacVendorStore(context);
         this.deviceMetadataStore = new NetworkDeviceMetadataStore(context);
+        this.springDiscoveryStore = new SpringDiscoveryStore(context);
         this.networkScannerService = new NetworkScannerServiceImpl(macVendorStore, approvedNetworkStore, context);
         this.passiveListenerService = new PassiveNetworkListenerServiceImpl(context, networkScannerService, approvedNetworkStore);
+        this.springDiscoveryService = new SpringDiscoveryService(springDiscoveryStore);
     }
 
     public static synchronized NetworkOpsRuntime getOrCreate(NadiaPluginContext context) {
@@ -70,7 +92,30 @@ public final class NetworkOpsRuntime {
         return networkScannerService;
     }
 
+    /**
+     * Returns the passive mDNS/SSDP network listener service.
+     *
+     * @return passive listener service
+     */
     public PassiveNetworkListenerService getPassiveListenerService() {
         return passiveListenerService;
+    }
+
+    /**
+     * Returns the Spring Discovery Server configuration store.
+     *
+     * @return Spring discovery store
+     */
+    public SpringDiscoveryStore getSpringDiscoveryStore() {
+        return springDiscoveryStore;
+    }
+
+    /**
+     * Returns the Spring Discovery and Actuator telemetry service.
+     *
+     * @return Spring discovery service
+     */
+    public SpringDiscoveryService getSpringDiscoveryService() {
+        return springDiscoveryService;
     }
 }

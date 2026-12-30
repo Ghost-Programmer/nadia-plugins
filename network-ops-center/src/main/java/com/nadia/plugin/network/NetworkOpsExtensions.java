@@ -86,6 +86,7 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
                         rt.getNetworkScannerService(),
                         rt.getPassiveListenerService(),
                         rt.getDeviceMetadataStore(),
+                        rt.getSpringDiscoveryService(),
                         context != null ? context::requestDeviceHubRefresh : null)));
     }
 
@@ -680,6 +681,22 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
                                         "Active subnet " + net.subnetPrefix() + " (approved=" + net.isApproved() + ", saved approved networks=" + approvedCount + ")");
                             }
                             return PluginDiagnosticResult.warning("No active LAN interface detected (saved approved networks=" + approvedCount + ")");
+                        }
+                ),
+                PluginDiagnosticProbe.of(
+                        "network_spring_discovery",
+                        "Network Ops Center: Spring Discovery & Actuator",
+                        PluginDiagnosticCategory.EXTERNAL,
+                        "Reports configured Spring Discovery Servers and cached discovered Spring server counts",
+                        ctx -> {
+                            NetworkOpsRuntime rt = NetworkOpsRuntime.getOrCreate(ctx);
+                            int registries = rt.getSpringDiscoveryService().listDiscoveryServers().size();
+                            int instances = rt.getSpringDiscoveryService().getAllCachedServers().size();
+                            if (registries == 0) {
+                                return PluginDiagnosticResult.passed("No Spring Discovery Servers configured yet (ready)");
+                            }
+                            return PluginDiagnosticResult.passed(
+                                    registries + " discovery server(s) configured, " + instances + " cached Spring instance(s)");
                         }
                 )
         );

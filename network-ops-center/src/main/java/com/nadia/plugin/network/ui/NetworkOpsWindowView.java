@@ -1,5 +1,6 @@
 package com.nadia.plugin.network.ui;
 
+import com.nadia.app.plugin.api.PluginI18n;
 import com.nadia.plugin.network.NetworkOpsExtensions;
 import com.nadia.plugin.network.model.ApprovedNetworkEntity;
 import com.nadia.plugin.network.service.NetworkScannerService;
@@ -8,8 +9,10 @@ import com.nadia.plugin.network.service.NetworkScannerService.GeoLocation;
 import com.nadia.plugin.network.service.NetworkToolsHelper;
 import com.nadia.plugin.network.service.NetworkToolsHelper.OpenServiceInfo;
 import com.nadia.plugin.network.service.NetworkToolsHelper.WanHealthSnapshot;
+import com.nadia.plugin.network.service.SpringDiscoveryService;
 import com.nadia.plugin.network.store.NetworkDeviceMetadataStore;
 import com.nadia.plugin.network.store.NetworkDeviceMetadataStore.DeviceMetadata;
+import com.nadia.plugin.network.store.SpringDiscoveryStore;
 import com.nadia.plugin.network.service.PassiveNetworkListenerService;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
@@ -17,11 +20,13 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
@@ -82,6 +87,16 @@ public class NetworkOpsWindowView extends BorderPane {
     private final NetworkDeviceMetadataStore metadataStore;
     /** Optional callback notifying the Smart Home &amp; Devices Hub to refresh after a LAN scan or approval. */
     private final Runnable onHubRefreshRequested;
+    /** Service managing Spring Discovery Servers and Spring Boot Actuator telemetry. */
+    private final SpringDiscoveryService springDiscoveryService;
+    /** Primary center TabPane hosting System Dashboard and all LAN/NOC tabs. */
+    private TabPane primaryTabs;
+    /** System Dashboard tab reference for automatic focus when selecting a discovered Spring server. */
+    private Tab systemDashboardTab;
+    /** TilesFX System Dashboard view displaying Actuator metrics for the active Spring server. */
+    private SystemDashboardView systemDashboardView;
+    /** Left-docked (draggable) Spring Discovery Server panel. */
+    private SpringDiscoveryPanel springDiscoveryPanel;
 
     /** Status pill displaying Zero-Trust approval state for the active subnet. */
     private final Label networkStatusLabel = new Label(com.nadia.app.plugin.api.PluginI18n.t("plugin.network.ui.detecting_network", "Detecting network..."));
@@ -150,7 +165,8 @@ public class NetworkOpsWindowView extends BorderPane {
     }
 
     /**
-     * Constructs a fully-featured, themed {@code NetworkOpsWindowView}.
+     * Constructs a {@code NetworkOpsWindowView} with metadata store and Hub refresh callback,
+     * initializing a default {@link SpringDiscoveryService}.
      *
      * @param scannerService        network scanning service
      * @param passiveListener       optional passive network listener
@@ -161,16 +177,38 @@ public class NetworkOpsWindowView extends BorderPane {
                                 PassiveNetworkListenerService passiveListener,
                                 NetworkDeviceMetadataStore metadataStore,
                                 Runnable onHubRefreshRequested) {
+        this(scannerService, passiveListener, metadataStore,
+                new SpringDiscoveryService(new SpringDiscoveryStore(null)), onHubRefreshRequested);
+    }
+
+    /**
+     * Constructs a fully-featured, themed 3-pane {@code NetworkOpsWindowView} with draggable Left/Right
+     * side panels, Spring Discovery Server integration, and the TilesFX System Dashboard primary tab.
+     *
+     * @param scannerService         network scanning service
+     * @param passiveListener        optional passive network listener
+     * @param metadataStore          device nickname/trust metadata store
+     * @param springDiscoveryService Spring discovery &amp; Actuator service
+     * @param onHubRefreshRequested  optional callback to refresh Smart Home &amp; Devices Hub cards
+     */
+    public NetworkOpsWindowView(NetworkScannerService scannerService,
+                                PassiveNetworkListenerService passiveListener,
+                                NetworkDeviceMetadataStore metadataStore,
+                                SpringDiscoveryService springDiscoveryService,
+                                Runnable onHubRefreshRequested) {
         this.scannerService = scannerService;
         this.passiveListener = passiveListener;
         this.metadataStore = metadataStore != null ? metadataStore : new NetworkDeviceMetadataStore(null);
+        this.springDiscoveryService = springDiscoveryService != null
+                ? springDiscoveryService
+                : new SpringDiscoveryService(new SpringDiscoveryStore(null));
         this.onHubRefreshRequested = onHubRefreshRequested;
 
         getStyleClass().add("settings-tab-content");
         setStyle("-fx-background-color: -window-bg;");
         setPadding(new Insets(12));
         setTop(buildTopHeader());
-        setCenter(buildMainTabs());
+        setCenter(buildThreePaneWorkspace());
 
         // Shut down periodic WAN health polling when the view is closed/detached
         sceneProperty().addListener((obs, oldScene, newScene) -> {
@@ -183,6 +221,62 @@ public class NetworkOpsWindowView extends BorderPane {
         refreshApprovedNetworks();
         refreshPassiveEvents();
         healthScheduler.scheduleAtFixedRate(this::refreshWanHealth, 1, 30, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Builds the 3-pane NOC workspace: draggable Left Panel, Primary Center TabPane, and draggable Right Panel.
+     *
+     * @return configured {@link SplitPane}
+     */
+    private SplitPane buildThreePaneWorkspace() {
+        DraggablePanelDock.DockCoordinator coordinator = new DraggablePanelDock.DockCoordinator();
+        DraggablePanelDock leftDock = new DraggablePanelDock(DraggablePanelDock.Side.LEFT, coordinator);
+        DraggablePanelDock rightDock = new DraggablePanelDock(DraggablePanelDock.Side.RIGHT, coordinator);
+        coordinator.registerDocks(leftDock, rightDock);
+
+        // Primary Center Display: System Dashboard (TilesFX) + moved existing NOC views
+        primaryTabs = buildMainTabs();
+
+        // Left Panel (1st panel): Spring Discovery Server
+        springDiscoveryPanel = new SpringDiscoveryPanel(
+                springDiscoveryService,
+                selectedServer -> {
+                    if (systemDashboardView != null) {
+                        systemDashboardView.selectServer(selectedServer);
+                    }
+                    if (primaryTabs != null && systemDashboardTab != null) {
+                        primaryTabs.getSelectionModel().select(systemDashboardTab);
+                    }
+                },
+                allServers -> {
+                    if (systemDashboardView != null) {
+                        systemDashboardView.updateDiscoveredServers(allServers);
+                    }
+                });
+
+        DraggablePanelDock.DockPanelCard springDiscoveryCard = new DraggablePanelDock.DockPanelCard(
+                "spring-discovery-server",
+                PluginI18n.t("plugin.network.ui.spring_discovery_server", "Spring Discovery Server"),
+                springDiscoveryPanel,
+                coordinator);
+        coordinator.addPanel(springDiscoveryCard, leftDock);
+
+        // Right Panel: Placeholder (draggable between Left and Right panels)
+        RightPlaceholderPanel placeholderPanel = new RightPlaceholderPanel();
+        DraggablePanelDock.DockPanelCard rightPlaceholderCard = new DraggablePanelDock.DockPanelCard(
+                "noc-right-placeholder",
+                PluginI18n.t("plugin.network.ui.right_placeholder_header", "Operations Panel"),
+                placeholderPanel,
+                coordinator);
+        coordinator.addPanel(rightPlaceholderCard, rightDock);
+
+        SplitPane splitPane = new SplitPane(leftDock, primaryTabs, rightDock);
+        splitPane.setOrientation(Orientation.HORIZONTAL);
+        splitPane.setDividerPositions(0.22, 0.80);
+        splitPane.setStyle("-fx-background-color: transparent; -fx-padding: 0;");
+        SplitPane.setResizableWithParent(leftDock, false);
+        SplitPane.setResizableWithParent(rightDock, false);
+        return splitPane;
     }
 
     /**
@@ -287,8 +381,9 @@ public class NetworkOpsWindowView extends BorderPane {
     }
 
     /**
-     * Builds the main 4-tab {@link TabPane}: LAN Topology, Inventory &amp; Security Audit,
-     * Diagnostics Toolbox, and Approved Networks.
+     * Builds the primary center {@link TabPane} containing the new <b>System Dashboard</b> (TilesFX)
+     * tab alongside the existing NOC views (LAN Topology, Inventory &amp; Security Audit,
+     * Diagnostics Toolbox, and Approved Networks).
      *
      * @return styled {@link TabPane}
      */
@@ -297,12 +392,23 @@ public class NetworkOpsWindowView extends BorderPane {
         tabs.getStyleClass().addAll("settings-tab-pane", "wave5-tab-pane");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
-        Tab topoTab = new Tab("🌐 LAN Topology", buildTopologyTab());
-        Tab inventoryTab = new Tab("📋 Inventory & Security Audit", buildInventoryTab());
-        Tab diagTab = new Tab("🧭 Diagnostics Toolbox", buildDiagnosticsTab());
-        Tab approvedTab = new Tab("🛡 Approved Networks", buildApprovedNetworksTab());
+        systemDashboardView = new SystemDashboardView(
+                springDiscoveryService,
+                switchedServer -> {
+                    if (springDiscoveryPanel != null && switchedServer != null) {
+                        springDiscoveryPanel.setSelectedInstanceId(switchedServer.instanceId());
+                    }
+                });
+        systemDashboardTab = new Tab(
+                PluginI18n.t("plugin.network.ui.system_dashboard_tab", "📊 System Dashboard"),
+                systemDashboardView);
 
-        tabs.getTabs().addAll(topoTab, inventoryTab, diagTab, approvedTab);
+        Tab topoTab = new Tab(PluginI18n.t("plugin.network.ui.lan_topology_tab", "🌐 LAN Topology"), buildTopologyTab());
+        Tab inventoryTab = new Tab(PluginI18n.t("plugin.network.ui.inventory_audit_tab", "📋 Inventory & Security Audit"), buildInventoryTab());
+        Tab diagTab = new Tab(PluginI18n.t("plugin.network.ui.diagnostics_toolbox_tab", "🧭 Diagnostics Toolbox"), buildDiagnosticsTab());
+        Tab approvedTab = new Tab(PluginI18n.t("plugin.network.ui.approved_networks_tab", "🛡 Approved Networks"), buildApprovedNetworksTab());
+
+        tabs.getTabs().addAll(systemDashboardTab, topoTab, inventoryTab, diagTab, approvedTab);
         return tabs;
     }
 
