@@ -959,13 +959,16 @@ public class NetworkOpsWindowView extends BorderPane {
         if (springServers.isEmpty()) {
             springDiscoveryService.discoverAll();
             springServers = springDiscoveryService.getAllCachedServers();
-            List<DiscoveredSpringServer> refreshed = springServers;
+            List<DiscoveredSpringServer> combined = new ArrayList<>(springServers);
+            for (var c : dockerMonitorService.getCachedContainers()) {
+                combined.add(c.toMonitoredSystem());
+            }
             Platform.runLater(() -> {
                 if (springDiscoveryPanel != null) {
                     springDiscoveryPanel.rebuildTree();
                 }
                 if (systemDashboardView != null) {
-                    systemDashboardView.updateDiscoveredServers(refreshed);
+                    systemDashboardView.updateDiscoveredServers(combined);
                 }
             });
         }

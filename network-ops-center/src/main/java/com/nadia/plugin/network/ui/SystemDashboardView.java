@@ -11,9 +11,13 @@ import com.nadia.plugin.network.service.SpringDiscoveryService;
 import eu.hansolo.tilesfx.Tile;
 import eu.hansolo.tilesfx.Tile.SkinType;
 import eu.hansolo.tilesfx.TileBuilder;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.util.Duration;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
@@ -34,9 +38,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -114,12 +115,10 @@ public class SystemDashboardView extends BorderPane {
     /** Currently active server shown in the TilesFX dashboard. */
     private volatile DiscoveredSpringServer activeServer;
 
-    /** Background scheduler for optional 15-second Actuator auto-refresh. */
-    private final ScheduledExecutorService autoRefreshScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "noc-actuator-autorefresh");
-        t.setDaemon(true);
-        return t;
-    });
+    /** JavaFX Timeline driving automatic 5-second rotation across monitored systems. */
+    private final Timeline cycleTimeline;
+    /** JavaFX Timeline driving optional 15-second telemetry auto-refresh. */
+    private final Timeline autoRefreshTimeline;
 
     /**
      * Constructs a {@code SystemDashboardView} with a default {@link DockerMonitorService}.
@@ -192,24 +191,40 @@ public class SystemDashboardView extends BorderPane {
         setTop(buildTopToolbar());
         setCenter(buildDashboardBody());
 
-        // Automatically stop background polling when detached from scene
+        // JavaFX Timelines pause cleanly when detached (e.g. tab switch / re-dock) and resume when re-attached
+        autoRefreshTimeline = new Timeline(new KeyFrame(Duration.seconds(15), e -> {
+            if (activeServer != null && autoRefreshCheck.isSelected()) {
+                refreshActiveServerTelemetry();
+            }
+        }));
+        autoRefreshTimeline.setCycleCount(Animation.INDEFINITE);
+
+        cycleTimeline = new Timeline(new KeyFrame(Duration.seconds(5), e -> advanceToNextServerIfCycling()));
+        cycleTimeline.setCycleCount(Animation.INDEFINITE);
+
         sceneProperty().addListener((obs, oldScene, newScene) -> {
-            if (oldScene != null && newScene == null) {
-                autoRefreshScheduler.shutdownNow();
+            if (newScene == null) {
+                cycleTimeline.pause();
+                autoRefreshTimeline.pause();
+            } else {
+                autoRefreshTimeline.play();
+                if (autoCycleRunning.get()) {
+                    cycleTimeline.play();
+                }
             }
         });
 
-        autoRefreshScheduler.scheduleAtFixedRate(() -> {
-            DiscoveredSpringServer target = activeServer;
-            if (target != null && autoRefreshCheck.isSelected()) {
-                refreshActiveServerTelemetry();
-            }
-        }, 15, 15, TimeUnit.SECONDS);
+        autoRefreshTimeline.play();
+        if (autoCycleRunning.get()) {
+            cycleTimeline.play();
+        }
 
-        // Automatically cycle between monitored systems every 5 seconds while Start/Stop cycle is active
-        autoRefreshScheduler.scheduleAtFixedRate(this::advanceToNextServerIfCycling, 5, 5, TimeUnit.SECONDS);
-
-        updateDiscoveredServers(discoveryService.getAllCachedServers());
+        // Seed initial list with both Spring servers and cached Docker containers
+        List<DiscoveredSpringServer> initial = new ArrayList<>(discoveryService.getAllCachedServers());
+        for (DockerContainerInfo c : this.dockerMonitorService.getCachedContainers()) {
+            initial.add(c.toMonitoredSystem());
+        }
+        updateDiscoveredServers(initial);
     }
 
     /**
@@ -217,28 +232,23 @@ public class SystemDashboardView extends BorderPane {
      * when automatic 5-second cycling is enabled and at least two systems are available.
      */
     private void advanceToNextServerIfCycling() {
-        if (!autoCycleRunning.get()) {
+        if (!autoCycleRunning.get() || discoveredServers.size() < 2) {
             return;
         }
-        Platform.runLater(() -> {
-            if (!autoCycleRunning.get() || discoveredServers.size() < 2) {
-                return;
+        int currentIdx = -1;
+        String activeId = activeServer != null ? activeServer.instanceId() : "";
+        for (int i = 0; i < discoveredServers.size(); i++) {
+            if (discoveredServers.get(i).instanceId().equals(activeId)) {
+                currentIdx = i;
+                break;
             }
-            int currentIdx = -1;
-            String activeId = activeServer != null ? activeServer.instanceId() : "";
-            for (int i = 0; i < discoveredServers.size(); i++) {
-                if (discoveredServers.get(i).instanceId().equals(activeId)) {
-                    currentIdx = i;
-                    break;
-                }
-            }
-            int nextIdx = (currentIdx + 1) % discoveredServers.size();
-            DiscoveredSpringServer next = discoveredServers.get(nextIdx);
-            selectServer(next);
-            if (onServerSwitched != null) {
-                onServerSwitched.accept(next);
-            }
-        });
+        }
+        int nextIdx = (currentIdx + 1) % discoveredServers.size();
+        DiscoveredSpringServer next = discoveredServers.get(nextIdx);
+        selectServer(next);
+        if (onServerSwitched != null) {
+            onServerSwitched.accept(next);
+        }
     }
 
     /**
@@ -350,8 +360,14 @@ public class SystemDashboardView extends BorderPane {
                 "plugin.network.tooltip.cycle_systems",
                 "Start or stop automatic 5-second cycling between monitored systems")));
         cycleToggleBtn.setOnAction(e -> {
-            autoCycleRunning.set(!autoCycleRunning.get());
+            boolean nowRunning = !autoCycleRunning.get();
+            autoCycleRunning.set(nowRunning);
             updateCycleToggleButtonStyle();
+            if (nowRunning) {
+                cycleTimeline.playFromStart();
+            } else {
+                cycleTimeline.stop();
+            }
         });
         updateCycleToggleButtonStyle();
 
