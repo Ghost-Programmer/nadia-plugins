@@ -68,6 +68,7 @@ public final class NetworkOpsRuntime {
         this.springDiscoveryService.setEventBus(nocEventBus);
         this.dockerMonitorService = new DockerMonitorService();
         this.dockerMonitorService.setEventBus(nocEventBus);
+        this.nocEventBus.bindMonitoredSystemsSources(this.springDiscoveryService, this.dockerMonitorService);
     }
 
     public static synchronized NetworkOpsRuntime getOrCreate(NadiaPluginContext context) {

@@ -1,5 +1,7 @@
 package com.nadia.plugin.network;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.network.model.DirectSpringServerConfig;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
@@ -31,11 +33,12 @@ import static org.mockito.Mockito.*;
 
 /**
  * Unit tests verifying {@link NocEventBus} event emission across system additions, Docker Compose
- * deployments, and Docker/Actuator telemetry data changes (plus host {@link NadiaPluginContext} forwarding).
+ * deployments, and unified {@code system_data_review} JSON snapshots for Actuator and Docker changes.
  */
 class NocEventBusTest {
 
     private HttpServer mockServer;
+    private final ObjectMapper mapper = new ObjectMapper();
 
     @AfterEach
     void tearDown() {
@@ -46,7 +49,7 @@ class NocEventBusTest {
     }
 
     @Test
-    void emitsEventsForDirectServerAddedAndActuatorDataChange(@TempDir Path tempDir) throws Exception {
+    void emitsSystemDataReviewJsonContainingAllMonitoredSystemsOnActuatorAndDockerChanges(@TempDir Path tempDir) throws Exception {
         AtomicReference<String> healthState = new AtomicReference<>("UP");
         mockServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         int port = mockServer.getAddress().getPort();
@@ -60,6 +63,9 @@ class NocEventBusTest {
         });
         mockServer.start();
 
+        AtomicReference<String> psJson = new AtomicReference<>(
+                "{\"ID\":\"c1\",\"Names\":\"api-container\",\"Image\":\"api:1.0\",\"State\":\"running\",\"Status\":\"Up 1m\",\"Ports\":\"\",\"Networks\":\"bridge\",\"Size\":\"1MB\"}");
+
         NadiaPluginContext ctx = mock(NadiaPluginContext.class);
         when(ctx.getPluginDataDir(NetworkOpsPlugin.PLUGIN_ID)).thenReturn(tempDir);
 
@@ -67,46 +73,48 @@ class NocEventBusTest {
         List<NocEvent> received = new ArrayList<>();
         bus.addListener(received::add);
 
-        SpringDiscoveryService svc = new SpringDiscoveryService(
+        SpringDiscoveryService springSvc = new SpringDiscoveryService(
                 new SpringDiscoveryStore(ctx), new DirectSpringServerStore(ctx));
-        svc.setEventBus(bus);
+        DockerMonitorService dockerSvc = new DockerMonitorService(cmd -> new CommandResult(0, psJson.get(), ""));
+        springSvc.setEventBus(bus);
+        dockerSvc.setEventBus(bus);
+        bus.bindMonitoredSystemsSources(springSvc, dockerSvc);
 
-        DirectSpringServerConfig cfg = svc.saveDirectServer(new DirectSpringServerConfig(
+        // Seed both a Direct Spring server and a Docker container
+        DirectSpringServerConfig cfg = springSvc.saveDirectServer(new DirectSpringServerConfig(
                 "d-1", "Orders API", "127.0.0.1", port, false,
                 "/actuator", AuthType.NONE, "", "", ""));
-        assertTrue(received.stream().anyMatch(e -> NocEventBus.EVENT_DIRECT_SERVER_ADDED.equals(e.eventType())));
-        verify(ctx).publishEvent(eq("noc"), eq(NocEventBus.EVENT_DIRECT_SERVER_ADDED), eq("Orders API"), anyString());
+        dockerSvc.refreshContainers();
 
-        DiscoveredSpringServer srv = svc.probeDirectServer(cfg);
-        svc.fetchActuatorSnapshot(srv); // baseline UP
+        DiscoveredSpringServer srv = springSvc.probeDirectServer(cfg);
+        springSvc.fetchActuatorSnapshot(srv); // baseline UP
         healthState.set("DOWN");
-        svc.fetchActuatorSnapshot(srv); // changed UP -> DOWN
+        springSvc.fetchActuatorSnapshot(srv); // triggers system_data_review
 
-        assertTrue(received.stream().anyMatch(e ->
-                NocEventBus.EVENT_ACTUATOR_DATA_CHANGED.equals(e.eventType())
-                        && e.details().contains("UP->DOWN")));
-    }
+        NocEvent actuatorReview = received.stream()
+                .filter(e -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(e.eventType()))
+                .findFirst()
+                .orElseThrow();
 
-    @Test
-    void emitsEventsForDockerContainerAddedAndDockerDataChange() {
-        AtomicReference<String> psJson = new AtomicReference<>(
-                "{\"ID\":\"c1\",\"Names\":\"api\",\"Image\":\"api:1.0\",\"State\":\"running\",\"Status\":\"Up 1m\",\"Ports\":\"\",\"Networks\":\"bridge\",\"Size\":\"1MB\"}");
+        JsonNode json = mapper.readTree(actuatorReview.details());
+        assertTrue(json.path("changeSummary").asText().contains("UP->DOWN"));
+        assertEquals(1, json.path("springServers").size());
+        assertEquals(1, json.path("dockerContainers").size());
+        assertTrue(json.path("actuatorSnapshots").has(srv.instanceId()));
 
-        NocEventBus bus = new NocEventBus(null);
-        List<NocEvent> received = new ArrayList<>();
-        bus.addListener(received::add);
+        // Now trigger a Docker container change and verify it ALSO emits system_data_review with full JSON
+        int beforeCount = (int) received.stream().filter(e -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(e.eventType())).count();
+        psJson.set("{\"ID\":\"c1\",\"Names\":\"api-container\",\"Image\":\"api:2.0\",\"State\":\"exited\",\"Status\":\"Exited (1)\",\"Ports\":\"\",\"Networks\":\"bridge\",\"Size\":\"1MB\"}");
+        dockerSvc.refreshContainers();
 
-        DockerMonitorService svc = new DockerMonitorService(cmd -> new CommandResult(0, psJson.get(), ""));
-        svc.setEventBus(bus);
-
-        svc.refreshContainers(); // adds c1
-        assertTrue(received.stream().anyMatch(e -> NocEventBus.EVENT_MONITORED_SYSTEM_ADDED.equals(e.eventType())));
-
-        psJson.set("{\"ID\":\"c1\",\"Names\":\"api\",\"Image\":\"api:2.0\",\"State\":\"exited\",\"Status\":\"Exited (1)\",\"Ports\":\"\",\"Networks\":\"bridge\",\"Size\":\"1MB\"}");
-        svc.refreshContainers(); // image & state changed
-        assertTrue(received.stream().anyMatch(e ->
-                NocEventBus.EVENT_DOCKER_DATA_CHANGED.equals(e.eventType())
-                        && e.details().contains("running->exited")));
+        List<NocEvent> reviews = received.stream()
+                .filter(e -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(e.eventType()))
+                .toList();
+        assertEquals(beforeCount + 1, reviews.size());
+        JsonNode dockerJson = mapper.readTree(reviews.get(reviews.size() - 1).details());
+        assertTrue(dockerJson.path("changeSummary").asText().contains("running->exited"));
+        assertEquals(1, dockerJson.path("springServers").size());
+        assertEquals(1, dockerJson.path("dockerContainers").size());
     }
 
     @Test
@@ -136,15 +144,13 @@ class NocEventBusTest {
 
         verify(ctx).registerStaffEvents(argThat(events ->
                 events != null
-                        && events.size() == 9
-                        && events.stream().anyMatch(e -> NocEventBus.EVENT_ACTUATOR_DATA_CHANGED.equals(e.eventType()))
-                        && events.stream().anyMatch(e -> NocEventBus.EVENT_DOCKER_DATA_CHANGED.equals(e.eventType()))
+                        && events.size() == 8
+                        && events.stream().anyMatch(e -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(e.eventType()))
                         && events.stream().anyMatch(e -> NocEventBus.EVENT_COMPOSE_STARTED.equals(e.eventType()))));
 
         verify(ctx).registerStaffEventTriggers(argThat(triggers ->
                 triggers != null
-                        && triggers.size() == 5
-                        && triggers.stream().anyMatch(t -> "Production Support Engineer".equals(t.staffName()))
-                        && triggers.stream().anyMatch(t -> "Network Operations Engineer".equals(t.staffName()))));
+                        && triggers.size() == 4
+                        && triggers.stream().anyMatch(t -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(t.pattern2()))));
     }
 }

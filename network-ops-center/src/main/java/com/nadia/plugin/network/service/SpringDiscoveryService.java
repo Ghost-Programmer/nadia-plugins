@@ -111,12 +111,21 @@ public class SpringDiscoveryService {
     private volatile NocEventBus eventBus;
 
     /**
-     * Attaches the {@link NocEventBus} used to publish system-added and Actuator data-change events.
+     * Attaches the {@link NocEventBus} used to publish system-added and {@code system_data_review} events.
      *
      * @param eventBus NOC event bus (nullable)
      */
     public void setEventBus(NocEventBus eventBus) {
         this.eventBus = eventBus;
+    }
+
+    /**
+     * Returns an immutable copy of the latest cached {@link ActuatorSnapshot} per server instance ID.
+     *
+     * @return map of instanceId to latest {@link ActuatorSnapshot}
+     */
+    public Map<String, ActuatorSnapshot> getAllCachedActuatorSnapshots() {
+        return Map.copyOf(previousSnapshotsByInstance);
     }
 
     /**
@@ -470,8 +479,7 @@ public class SpringDiscoveryService {
                                 cur.displayLabel(),
                                 "Discovered via " + config.name() + " [" + cur.connectivityStatus().name() + "]");
                     } else if (old.connectivityStatus() != cur.connectivityStatus()) {
-                        eventBus.publish(
-                                NocEventBus.EVENT_ACTUATOR_DATA_CHANGED,
+                        eventBus.publishSystemDataReview(
                                 cur.displayLabel(),
                                 "Connectivity changed: " + old.connectivityStatus() + " -> " + cur.connectivityStatus()
                                         + " (" + cur.statusDetail() + ")");
@@ -688,8 +696,7 @@ public class SpringDiscoveryService {
                     prev.jvmMemoryPercent(), current.jvmMemoryPercent()));
         }
         if (!diffs.isEmpty()) {
-            eventBus.publish(
-                    NocEventBus.EVENT_ACTUATOR_DATA_CHANGED,
+            eventBus.publishSystemDataReview(
                     current.appName() + " (" + current.host() + ":" + current.port() + ")",
                     String.join("; ", diffs));
         }

@@ -1,20 +1,28 @@
 package com.nadia.plugin.network.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
  * Centralized event bus for the Network Operations Center ({@code network-ops-center}) plugin.
  *
- * <p>Publishes structured NOC lifecycle, user-action, Docker Compose deployment, and Actuator/Docker
- * telemetry-change events both to in-plugin listeners (such as {@link com.nadia.plugin.network.ui.NetworkOpsWindowView})
- * and to Nadia's host autonomous staff event bus via {@link NadiaPluginContext#publishEvent}.</p>
+ * <p>Publishes structured NOC lifecycle, user-action, Docker Compose deployment, and unified
+ * {@link #EVENT_SYSTEM_DATA_REVIEW} telemetry-change events (carrying a full JSON snapshot of all
+ * monitored systems) both to in-plugin listeners and to Nadia's host autonomous staff event bus
+ * via {@link NadiaPluginContext#publishEvent}.</p>
  *
  * <p><b>Threading Model:</b> Thread-safe; backed by {@link CopyOnWriteArrayList} and safe to invoke
  * from JavaFX UI threads or virtual background threads.</p>
@@ -41,10 +49,12 @@ public class NocEventBus {
     public static final String EVENT_COMPOSE_COMPLETED = "docker_compose_completed";
     /** Event type emitted when a Docker Compose stack is stopped via {@code docker compose down}. */
     public static final String EVENT_COMPOSE_STOPPED = "docker_compose_stopped";
-    /** Event type emitted when a Spring Boot server's Actuator telemetry or connectivity state changes. */
-    public static final String EVENT_ACTUATOR_DATA_CHANGED = "actuator_data_changed";
-    /** Event type emitted when a Docker container's state, health, image, or resource metrics change. */
-    public static final String EVENT_DOCKER_DATA_CHANGED = "docker_data_changed";
+    /**
+     * Unified event type emitted whenever monitored system data changes (either Spring Boot Actuator
+     * or Docker container telemetry). Its {@code details} payload is a JSON string containing all
+     * currently known data across every monitored system.
+     */
+    public static final String EVENT_SYSTEM_DATA_REVIEW = "system_data_review";
 
     /**
      * Immutable NOC event record.
@@ -52,7 +62,7 @@ public class NocEventBus {
      * @param source    originating source ({@code "noc"})
      * @param eventType structured event type constant
      * @param target    target system, container, discovery server, or compose file name
-     * @param details   human-readable summary of the event or detected delta
+     * @param details   human-readable summary or JSON payload
      * @param timestamp UTC instant when the event was published
      */
     public record NocEvent(
@@ -66,6 +76,11 @@ public class NocEventBus {
     /** Optional host plugin context for forwarding events to Nadia's {@code StaffEventService}. */
     private final NadiaPluginContext pluginContext;
 
+    /** ISO-8601 JSON serializer used to build {@link #EVENT_SYSTEM_DATA_REVIEW} payloads. */
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
     /** Registered in-process event listeners. */
     private final List<Consumer<NocEvent>> listeners = new CopyOnWriteArrayList<>();
 
@@ -75,6 +90,12 @@ public class NocEventBus {
     /** Maximum number of recent events retained in memory. */
     private static final int MAX_RECENT_EVENTS = 100;
 
+    /** Optional reference to {@link SpringDiscoveryService} for full-fleet JSON snapshots. */
+    private volatile SpringDiscoveryService springDiscoveryService;
+
+    /** Optional reference to {@link DockerMonitorService} for full-fleet JSON snapshots. */
+    private volatile DockerMonitorService dockerMonitorService;
+
     /**
      * Constructs a {@code NocEventBus}.
      *
@@ -82,6 +103,19 @@ public class NocEventBus {
      */
     public NocEventBus(NadiaPluginContext pluginContext) {
         this.pluginContext = pluginContext;
+    }
+
+    /**
+     * Binds the Spring Discovery and Docker Monitor services so {@link #publishSystemDataReview}
+     * can serialize all currently known data across every monitored system into one JSON payload.
+     *
+     * @param springDiscoveryService Spring discovery &amp; Actuator service (nullable)
+     * @param dockerMonitorService   Docker CLI monitor service (nullable)
+     */
+    public void bindMonitoredSystemsSources(SpringDiscoveryService springDiscoveryService,
+                                            DockerMonitorService dockerMonitorService) {
+        this.springDiscoveryService = springDiscoveryService;
+        this.dockerMonitorService = dockerMonitorService;
     }
 
     /**
@@ -116,12 +150,81 @@ public class NocEventBus {
     }
 
     /**
+     * Builds a unified JSON string containing all currently known data across every monitored
+     * system (sanitized Spring Discovery configs, discovered/direct Spring servers, Actuator
+     * telemetry snapshots, Docker containers, and Docker container stats) and publishes a single
+     * {@link #EVENT_SYSTEM_DATA_REVIEW} event.
+     *
+     * @param changedTarget name/identifier of the system whose data changed
+     * @param changeSummary concise summary of what changed
+     */
+    public void publishSystemDataReview(String changedTarget, String changeSummary) {
+        String jsonPayload = buildAllMonitoredSystemsJson(changedTarget, changeSummary);
+        publish(EVENT_SYSTEM_DATA_REVIEW, changedTarget, jsonPayload);
+    }
+
+    /**
+     * Serializes all currently available data across all monitored systems into a single JSON string
+     * (with credentials redacted).
+     *
+     * @param changedTarget system that triggered the review
+     * @param changeSummary concise change delta description
+     * @return JSON string representing the full monitored-systems snapshot
+     */
+    public String buildAllMonitoredSystemsJson(String changedTarget, String changeSummary) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("timestamp", Instant.now().toString());
+        payload.put("changedSystem", changedTarget != null ? changedTarget : "");
+        payload.put("changeSummary", changeSummary != null ? changeSummary : "");
+
+        SpringDiscoveryService springSvc = this.springDiscoveryService;
+        if (springSvc != null) {
+            // Redact credentials from Discovery Server configs before serializing
+            List<Map<String, Object>> sanitizedDisc = new ArrayList<>();
+            for (SpringDiscoveryServerConfig cfg : springSvc.listDiscoveryServers()) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", cfg.id());
+                m.put("name", cfg.name());
+                m.put("discoveryType", cfg.discoveryType().name());
+                m.put("baseUrl", cfg.baseUrl());
+                m.put("namespace", cfg.namespace());
+                m.put("actuatorBasePath", cfg.actuatorBasePath());
+                sanitizedDisc.add(m);
+            }
+            payload.put("springDiscoveryServers", sanitizedDisc);
+            payload.put("springServers", springSvc.getAllCachedServers());
+            payload.put("actuatorSnapshots", springSvc.getAllCachedActuatorSnapshots());
+        } else {
+            payload.put("springDiscoveryServers", List.of());
+            payload.put("springServers", List.of());
+            payload.put("actuatorSnapshots", Map.of());
+        }
+
+        DockerMonitorService dockerSvc = this.dockerMonitorService;
+        if (dockerSvc != null) {
+            payload.put("dockerContainers", dockerSvc.getCachedContainers());
+            payload.put("dockerContainerStats", dockerSvc.getAllCachedContainerStats());
+        } else {
+            payload.put("dockerContainers", List.of());
+            payload.put("dockerContainerStats", Map.of());
+        }
+
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception ex) {
+            logger.warn("[NocEventBus] Failed to serialize monitored systems JSON: {}", ex.getMessage());
+            return "{\"changedSystem\":\"" + (changedTarget != null ? changedTarget : "")
+                    + "\",\"changeSummary\":\"" + (changeSummary != null ? changeSummary : "") + "\"}";
+        }
+    }
+
+    /**
      * Publishes a NOC event to all in-plugin listeners and forwards it to Nadia's host event bus
      * when a {@link NadiaPluginContext} is attached.
      *
      * @param eventType structured event type constant
      * @param target    target entity identifier (server, container, compose file, etc.)
-     * @param details   concise event details
+     * @param details   concise event details or JSON payload
      */
     public void publish(String eventType, String target, String details) {
         String safeType = eventType != null ? eventType : "unknown";
@@ -134,7 +237,7 @@ public class NocEventBus {
             recentEvents.remove(0);
         }
 
-        logger.debug("[NocEventBus] {} | {} | {}", safeType, safeTarget, safeDetails);
+        logger.debug("[NocEventBus] {} | {} | ({} chars)", safeType, safeTarget, safeDetails.length());
 
         if (pluginContext != null) {
             try {

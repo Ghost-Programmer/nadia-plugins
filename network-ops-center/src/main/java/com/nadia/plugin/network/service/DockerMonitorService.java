@@ -77,12 +77,21 @@ public class DockerMonitorService {
     private volatile NocEventBus eventBus;
 
     /**
-     * Attaches the {@link NocEventBus} used to publish container-added and Docker data-change events.
+     * Attaches the {@link NocEventBus} used to publish container-added and {@code system_data_review} events.
      *
      * @param eventBus NOC event bus (nullable)
      */
     public void setEventBus(NocEventBus eventBus) {
         this.eventBus = eventBus;
+    }
+
+    /**
+     * Returns an immutable copy of the latest cached {@link DockerContainerStats} per container ID.
+     *
+     * @return map of containerId to latest {@link DockerContainerStats}
+     */
+    public Map<String, DockerContainerStats> getAllCachedContainerStats() {
+        return Map.copyOf(previousStatsById);
     }
 
     /**
@@ -185,10 +194,9 @@ public class DockerMonitorService {
                 } else if (!old.state().equalsIgnoreCase(cur.state())
                         || old.connectivityStatus() != cur.connectivityStatus()
                         || !old.image().equals(cur.image())) {
-                    eventBus.publish(
-                            NocEventBus.EVENT_DOCKER_DATA_CHANGED,
+                    eventBus.publishSystemDataReview(
                             cur.name(),
-                            "State/image changed: " + old.state() + "->" + cur.state()
+                            "Docker state/image changed: " + old.state() + "->" + cur.state()
                                     + " [" + old.connectivityStatus() + "->" + cur.connectivityStatus() + "]"
                                     + (!old.image().equals(cur.image()) ? " image " + old.image() + "->" + cur.image() : ""));
                 }
@@ -379,10 +387,7 @@ public class DockerMonitorService {
             diffs.add(String.format(Locale.ROOT, "Mem %.1f%%->%.1f%%", prev.memoryPercent(), current.memoryPercent()));
         }
         if (!diffs.isEmpty()) {
-            eventBus.publish(
-                    NocEventBus.EVENT_DOCKER_DATA_CHANGED,
-                    current.name(),
-                    String.join("; ", diffs));
+            eventBus.publishSystemDataReview(current.name(), "Docker stats changed: " + String.join("; ", diffs));
         }
     }
 

@@ -90,61 +90,37 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         "Fires when a Docker Compose stack is stopped via docker compose down.",
                         "docker-compose.yml", "Compose stack stopped"),
                 new PluginStaffEventDescriptor(
-                        PLUGIN_ID, NocEventBus.EVENT_SOURCE, NocEventBus.EVENT_ACTUATOR_DATA_CHANGED,
-                        "NOC: Spring Actuator Data Changed",
-                        "Fires when a Spring server's connectivity (Green/Yellow/Red), health status, components, version, or CPU/JVM memory changes significantly.",
-                        "ORDER-SERVICE (10.0.0.15:8080)", "health UP->DOWN; JVM mem 42.0%->89.5%"),
-                new PluginStaffEventDescriptor(
-                        PLUGIN_ID, NocEventBus.EVENT_SOURCE, NocEventBus.EVENT_DOCKER_DATA_CHANGED,
-                        "NOC: Docker Container Data Changed",
-                        "Fires when a Docker container's state, healthcheck, image, restart count, OOMKilled flag, or CPU/memory changes significantly.",
-                        "nadia-postgres", "state running->exited; restarts 0->1")
+                        PLUGIN_ID, NocEventBus.EVENT_SOURCE, NocEventBus.EVENT_SYSTEM_DATA_REVIEW,
+                        "NOC: System Data Review",
+                        "Fires whenever Spring Boot Actuator or Docker container data changes. Parameter {3} contains a full JSON snapshot of all currently monitored systems.",
+                        "ORDER-SERVICE (10.0.0.15:8080)", "{\"changedSystem\":\"ORDER-SERVICE\",\"changeSummary\":\"health UP->DOWN\",\"springServers\":[],\"dockerContainers\":[]}")
         ));
 
         context.registerStaffEventTriggers(List.of(
                 new PluginStaffEventTriggerDescriptor(
                         PLUGIN_ID,
-                        "NOC: Spring Actuator Data Changed",
+                        "NOC: System Data Review",
                         NocEventBus.EVENT_SOURCE,
-                        NocEventBus.EVENT_ACTUATOR_DATA_CHANGED,
-                        "*",
-                        "*",
-                        "Production Support Engineer",
-                        """
-                        ## NOC ALERT: SPRING ACTUATOR TELEMETRY CHANGE
-                        A monitored Spring Boot service reported a telemetry or status change:
-                        - Source: `{0}`
-                        - Event: `{1}`
-                        - System: `{2}`
-                        - Change Details: `{3}`
-
-                        Please inspect live Actuator telemetry via `getSpringActuatorTelemetry`, assess impact, and log findings in the executive brief.
-                        """,
-                        true,
-                        80,
-                        "Routes Spring Boot Actuator health, connectivity, and resource delta events to Production Support Engineer."
-                ),
-                new PluginStaffEventTriggerDescriptor(
-                        PLUGIN_ID,
-                        "NOC: Docker Container Data Changed",
-                        NocEventBus.EVENT_SOURCE,
-                        NocEventBus.EVENT_DOCKER_DATA_CHANGED,
+                        NocEventBus.EVENT_SYSTEM_DATA_REVIEW,
                         "*",
                         "*",
                         "Network Operations Engineer",
                         """
-                        ## NOC ALERT: DOCKER CONTAINER STATE / TELEMETRY CHANGE
-                        A monitored Docker container changed state, image, or resource profile:
+                        ## NOC SYSTEM DATA REVIEW
+                        A monitored system reported a data change across the NOC fleet:
                         - Source: `{0}`
                         - Event: `{1}`
-                        - Container: `{2}`
-                        - Change Details: `{3}`
+                        - Changed System: `{2}`
+                        - Full Monitored Systems Snapshot (JSON):
+                        ```json
+                        {3}
+                        ```
 
-                        Please inspect the container via `dockerInspectContainer` and `dockerContainerLogs`, verify health, and record any anomalies in the brief.
+                        Review the full monitored-systems JSON snapshot above for anomalies, unhealthy/down Spring Actuator or Docker instances, resource spikes, or cascading impacts. Collaborate with `@Production Support Engineer` if Spring application triage is required, and record key findings in the executive brief.
                         """,
                         true,
                         80,
-                        "Routes Docker container state, health, restart, OOM, and image change events to Network Operations Engineer."
+                        "Routes unified Spring Actuator & Docker telemetry data-change reviews (with full monitored systems JSON snapshot) to Network Operations Engineer."
                 ),
                 new PluginStaffEventTriggerDescriptor(
                         PLUGIN_ID,

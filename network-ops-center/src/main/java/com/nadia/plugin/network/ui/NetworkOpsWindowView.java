@@ -20,7 +20,11 @@ import com.nadia.plugin.network.store.NetworkDeviceMetadataStore;
 import com.nadia.plugin.network.store.NetworkDeviceMetadataStore.DeviceMetadata;
 import com.nadia.plugin.network.store.SpringDiscoveryStore;
 import com.nadia.plugin.network.service.PassiveNetworkListenerService;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.util.Duration;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -158,6 +162,8 @@ public class NetworkOpsWindowView extends BorderPane {
         t.setDaemon(true);
         return t;
     });
+    /** 1-minute JavaFX Timeline publishing periodic {@code system_data_review} snapshots while NOC is open. */
+    private final Timeline systemDataReviewTimeline;
 
     /**
      * Constructs a {@code NetworkOpsWindowView} without a Hub refresh callback or explicit metadata store.
@@ -272,12 +278,16 @@ public class NetworkOpsWindowView extends BorderPane {
         this.nocEventBus = new NocEventBus(pluginContext);
         this.springDiscoveryService.setEventBus(this.nocEventBus);
         this.dockerMonitorService.setEventBus(this.nocEventBus);
+        this.nocEventBus.bindMonitoredSystemsSources(this.springDiscoveryService, this.dockerMonitorService);
         this.onHubRefreshRequested = onHubRefreshRequested;
 
-        // Forward live NOC events into the Recent Network Events feed
+        // Forward live NOC events into the Recent Network Events feed (summarizing large JSON review payloads)
         this.nocEventBus.addListener(ev -> Platform.runLater(() -> {
             String ts = LocalTime.now().format(EVENT_TIME_FMT);
-            recentEvents.add(0, "[" + ts + "] 📡 [" + ev.eventType() + "] " + ev.target() + " — " + ev.details());
+            String summary = NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(ev.eventType())
+                    ? "Monitored systems JSON snapshot (" + ev.details().length() + " chars)"
+                    : ev.details();
+            recentEvents.add(0, "[" + ts + "] 📡 [" + ev.eventType() + "] " + ev.target() + " — " + summary);
             while (recentEvents.size() > 80) {
                 recentEvents.remove(recentEvents.size() - 1);
             }
@@ -289,12 +299,25 @@ public class NetworkOpsWindowView extends BorderPane {
         setTop(buildTopHeader());
         setCenter(buildThreePaneWorkspace());
 
-        // Automatically trigger a LAN scan whenever the NOC view is opened (attached to a scene),
-        // and shut down periodic WAN health polling when detached
+        // 1-minute periodic system_data_review event while the Network Ops Center view is open
+        systemDataReviewTimeline = new Timeline(new KeyFrame(Duration.minutes(1), e -> {
+            if (getScene() != null) {
+                Thread.ofVirtual().name("noc-periodic-system-review").start(() ->
+                        nocEventBus.publishSystemDataReview(
+                                "Monitored Systems",
+                                "Periodic 1-minute NOC system data review"));
+            }
+        }));
+        systemDataReviewTimeline.setCycleCount(Animation.INDEFINITE);
+
+        // Automatically trigger a LAN scan and start 1-minute system_data_review whenever the NOC view is opened,
+        // pausing the 1-minute review timeline when closed/detached
         sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (oldScene == null && newScene != null) {
                 runFullLanScan();
+                systemDataReviewTimeline.play();
             } else if (oldScene != null && newScene == null) {
+                systemDataReviewTimeline.pause();
                 healthScheduler.shutdownNow();
             }
         });
