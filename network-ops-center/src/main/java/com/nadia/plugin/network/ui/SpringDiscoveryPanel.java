@@ -14,18 +14,26 @@ import com.nadia.plugin.network.service.SpringDiscoveryService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -572,7 +580,138 @@ public class SpringDiscoveryPanel extends VBox {
             }
         }
         group.getChildren().add(indentedList);
+
+        // Right-click menu on the Discovery Server group header/card to edit or refresh configuration
+        ContextMenu discMenu = buildDiscoveryContextMenu(cfg);
+        group.setOnContextMenuRequested(e -> {
+            discMenu.show(group, e.getScreenX(), e.getScreenY());
+            e.consume();
+        });
         return group;
+    }
+
+    /**
+     * Builds the right-click context menu for a Discovery Server (edit config, refresh, remove).
+     *
+     * @param cfg discovery server configuration
+     * @return configured {@link ContextMenu}
+     */
+    private ContextMenu buildDiscoveryContextMenu(SpringDiscoveryServerConfig cfg) {
+        MenuItem editItem = new MenuItem(PluginI18n.t(
+                "plugin.network.ui.ctx_edit_discovery", "✎ Edit Discovery Server Configuration..."));
+        editItem.setOnAction(e -> openDiscoveryServerDialog(cfg));
+
+        MenuItem refreshItem = new MenuItem(PluginI18n.t(
+                "plugin.network.ui.ctx_refresh_discovery", "↻ Refresh Discovery Server"));
+        refreshItem.setOnAction(e -> refreshSingleDiscoveryServer(cfg));
+
+        MenuItem deleteItem = new MenuItem(PluginI18n.t(
+                "plugin.network.ui.ctx_remove_discovery", "🗑 Remove Discovery Server"));
+        deleteItem.setOnAction(e -> {
+            if (confirmAction(
+                    PluginI18n.t("plugin.network.ui.confirm_remove_discovery_title", "Remove Discovery Server"),
+                    PluginI18n.t("plugin.network.ui.confirm_remove_discovery_body",
+                            "Remove Discovery Server '{0}' from Monitored Systems?", cfg.name()))) {
+                discoveryService.deleteDiscoveryServer(cfg.id());
+                rebuildTree();
+                notifyServersUpdated();
+            }
+        });
+
+        return new ContextMenu(editItem, refreshItem, new SeparatorMenuItem(), deleteItem);
+    }
+
+    /**
+     * Builds the right-click context menu for a Docker container (Start, Stop, Pause/Unpause, Delete with confirmation).
+     *
+     * @param srv Docker-backed {@link DiscoveredSpringServer}
+     * @return configured {@link ContextMenu}
+     */
+    private ContextMenu buildDockerContextMenu(DiscoveredSpringServer srv) {
+        String containerId = DockerContainerInfo.extractContainerId(srv);
+        String state = srv.registryStatus() != null ? srv.registryStatus().toLowerCase(java.util.Locale.ROOT) : "";
+        boolean isRunning = "running".equals(state);
+        boolean isPaused = "paused".equals(state);
+
+        MenuItem startItem = new MenuItem(PluginI18n.t("plugin.network.ui.ctx_docker_start", "▶ Start Container"));
+        startItem.setDisable(isRunning);
+        startItem.setOnAction(e -> runDockerLifecycleAction(srv.appName(), "Starting",
+                () -> isPaused ? dockerMonitorService.unpauseContainer(containerId)
+                        : dockerMonitorService.startContainer(containerId)));
+
+        MenuItem stopItem = new MenuItem(PluginI18n.t("plugin.network.ui.ctx_docker_stop", "⏹ Stop Container"));
+        stopItem.setDisable(!isRunning && !isPaused);
+        stopItem.setOnAction(e -> runDockerLifecycleAction(srv.appName(), "Stopping",
+                () -> dockerMonitorService.stopContainer(containerId)));
+
+        MenuItem pauseItem = new MenuItem(isPaused
+                ? PluginI18n.t("plugin.network.ui.ctx_docker_unpause", "▶ Unpause Container")
+                : PluginI18n.t("plugin.network.ui.ctx_docker_pause", "⏸ Pause Container"));
+        pauseItem.setDisable(!isRunning && !isPaused);
+        pauseItem.setOnAction(e -> runDockerLifecycleAction(srv.appName(), isPaused ? "Unpausing" : "Pausing",
+                () -> isPaused ? dockerMonitorService.unpauseContainer(containerId)
+                        : dockerMonitorService.pauseContainer(containerId)));
+
+        MenuItem deleteItem = new MenuItem(PluginI18n.t("plugin.network.ui.ctx_docker_delete", "🗑 Delete Container..."));
+        deleteItem.setOnAction(e -> {
+            if (confirmAction(
+                    PluginI18n.t("plugin.network.ui.confirm_delete_docker_title", "Delete Docker Container"),
+                    PluginI18n.t("plugin.network.ui.confirm_delete_docker_body",
+                            "Permanently delete Docker container '{0}' ({1})? This action cannot be undone.",
+                            srv.appName(), containerId))) {
+                runDockerLifecycleAction(srv.appName(), "Deleting",
+                        () -> dockerMonitorService.deleteContainer(containerId, true));
+            }
+        });
+
+        return new ContextMenu(startItem, stopItem, pauseItem, new SeparatorMenuItem(), deleteItem);
+    }
+
+    /**
+     * Executes a Docker container lifecycle action (start/stop/pause/unpause/delete) on a virtual
+     * thread and refreshes the Docker containers list upon completion.
+     *
+     * @param containerName display name of the container
+     * @param verb          progress verb (e.g., {@code "Starting"})
+     * @param action        blocking Docker CLI command supplier
+     */
+    private void runDockerLifecycleAction(String containerName,
+                                          String verb,
+                                          java.util.function.Supplier<DockerMonitorService.CommandResult> action) {
+        statusLabel.setText("⏳ " + verb + " " + containerName + "...");
+        Thread.ofVirtual().name("noc-docker-" + verb.toLowerCase(java.util.Locale.ROOT)).start(() -> {
+            DockerMonitorService.CommandResult res = action.get();
+            dockerMonitorService.refreshContainers();
+            Platform.runLater(() -> {
+                rebuildTree();
+                notifyServersUpdated();
+                if (res != null && res.isSuccess()) {
+                    statusLabel.setText("✅ " + verb + " " + containerName + " succeeded");
+                } else {
+                    String err = (res != null && res.stderr() != null && !res.stderr().isBlank())
+                            ? res.stderr().trim() : "Command failed";
+                    statusLabel.setText("⚠ " + containerName + ": " + err);
+                }
+            });
+        });
+    }
+
+    /**
+     * Shows a themed confirmation dialog before destructive actions (such as deleting a container).
+     *
+     * @param title dialog title
+     * @param body  confirmation prompt text
+     * @return {@code true} if the user confirmed
+     */
+    private boolean confirmAction(String title, String body) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        FxUi.configureDialog(
+                alert,
+                getScene() != null ? getScene().getWindow() : null,
+                getScene(),
+                title,
+                body);
+        return alert.showAndWait().filter(b -> b == ButtonType.OK).isPresent();
     }
 
     /**
@@ -617,13 +756,246 @@ public class SpringDiscoveryPanel extends VBox {
                         + srv.statusDetail()));
 
         row.setOnMouseClicked(e -> {
+            if (e.getButton() != MouseButton.PRIMARY) {
+                return;
+            }
             selectedInstanceId = srv.instanceId();
             rebuildTree();
             if (onServerSelected != null) {
                 onServerSelected.accept(srv);
             }
         });
+
+        // Attach context-sensitive right-click menu for Docker containers, Discovery Servers, and Direct Servers
+        row.setOnContextMenuRequested(e -> {
+            ContextMenu menu;
+            if (DockerContainerInfo.isDockerSystem(srv)) {
+                menu = buildDockerContextMenu(srv);
+            } else {
+                menu = buildSpringServerContextMenu(srv);
+            }
+            if (menu != null) {
+                menu.show(row, e.getScreenX(), e.getScreenY());
+                e.consume();
+            }
+        });
         return row;
+    }
+
+    /**
+     * Builds the right-click context menu for a Spring Boot server (whether discovered via a
+     * Discovery Server or added directly), dynamically populating options for every exposed
+     * Spring Boot Actuator endpoint alongside edit/refresh/remove controls.
+     *
+     * @param srv target Spring Boot server
+     * @return configured {@link ContextMenu}
+     */
+    private ContextMenu buildSpringServerContextMenu(DiscoveredSpringServer srv) {
+        ContextMenu menu = new ContextMenu();
+        List<String> cached = discoveryService.getCachedExposedActuatorEndpoints(srv.instanceId());
+
+        if (!cached.isEmpty()) {
+            populateActuatorMenuItems(menu, srv, cached);
+        } else {
+            MenuItem loadingItem = new MenuItem("⏳ Discovering Actuator endpoints...");
+            loadingItem.setDisable(true);
+            menu.getItems().add(loadingItem);
+            // Fetch exposed Actuator endpoints asynchronously and update the open context menu in place
+            Thread.ofVirtual().name("noc-actuator-menu-" + srv.appName()).start(() -> {
+                List<String> discovered = discoveryService.fetchExposedActuatorEndpoints(srv);
+                Platform.runLater(() -> {
+                    int idx = menu.getItems().indexOf(loadingItem);
+                    if (idx >= 0) {
+                        menu.getItems().remove(idx);
+                        if (discovered.isEmpty()) {
+                            MenuItem none = new MenuItem("⚠ No Actuator endpoints available");
+                            none.setDisable(true);
+                            menu.getItems().add(idx, none);
+                        } else {
+                            List<MenuItem> items = createActuatorMenuItems(srv, discovered);
+                            menu.getItems().addAll(idx, items);
+                        }
+                    }
+                });
+            });
+        }
+
+        menu.getItems().add(new SeparatorMenuItem());
+
+        // Append parent Discovery Server or Direct Server management actions
+        if (srv.discoveryServerId() != null
+                && srv.discoveryServerId().startsWith(SpringDiscoveryService.DIRECT_SERVER_PREFIX)) {
+            String directId = srv.discoveryServerId().substring(SpringDiscoveryService.DIRECT_SERVER_PREFIX.length());
+            DirectSpringServerConfig directCfg = discoveryService.listDirectServers().stream()
+                    .filter(c -> directId.equals(c.id())).findFirst().orElse(null);
+            if (directCfg != null) {
+                MenuItem editDirect = new MenuItem(PluginI18n.t(
+                        "plugin.network.ui.ctx_edit_direct", "✎ Edit Server Configuration..."));
+                editDirect.setOnAction(ev -> openDirectServerDialog(directCfg));
+                MenuItem refreshDirect = new MenuItem(PluginI18n.t("plugin.network.ui.ctx_refresh", "↻ Refresh"));
+                refreshDirect.setOnAction(ev -> refreshSingleDirectServer(directCfg));
+                MenuItem removeDirect = new MenuItem(PluginI18n.t("plugin.network.ui.ctx_remove_direct", "🗑 Remove Server..."));
+                removeDirect.setOnAction(ev -> {
+                    if (confirmAction("Remove Server", "Remove '" + directCfg.name() + "' from Monitored Systems?")) {
+                        discoveryService.deleteDirectServer(directCfg.id());
+                        rebuildTree();
+                        notifyServersUpdated();
+                    }
+                });
+                menu.getItems().addAll(editDirect, refreshDirect, new SeparatorMenuItem(), removeDirect);
+            }
+        } else {
+            SpringDiscoveryServerConfig discCfg = discoveryService.getStore()
+                    .findById(srv.discoveryServerId()).orElse(null);
+            if (discCfg != null) {
+                menu.getItems().addAll(buildDiscoveryContextMenu(discCfg).getItems());
+            }
+        }
+
+        return menu;
+    }
+
+    /**
+     * Appends Actuator endpoint menu items to {@code menu}.
+     *
+     * @param menu      target context menu
+     * @param srv       target Spring Boot server
+     * @param endpoints exposed Actuator endpoint names
+     */
+    private void populateActuatorMenuItems(ContextMenu menu, DiscoveredSpringServer srv, List<String> endpoints) {
+        menu.getItems().addAll(createActuatorMenuItems(srv, endpoints));
+    }
+
+    /**
+     * Creates menu items for each exposed Spring Boot Actuator endpoint, distinguishing read-only
+     * GET inspection endpoints from mutating POST endpoints ({@code shutdown}, {@code refresh})
+     * which require operator confirmation.
+     *
+     * @param srv       target Spring Boot server
+     * @param endpoints exposed Actuator endpoint IDs
+     * @return list of {@link MenuItem}s
+     */
+    private List<MenuItem> createActuatorMenuItems(DiscoveredSpringServer srv, List<String> endpoints) {
+        List<MenuItem> items = new java.util.ArrayList<>();
+        for (String ep : endpoints) {
+            boolean isMutatingPost = "shutdown".equalsIgnoreCase(ep) || "refresh".equalsIgnoreCase(ep);
+            String label = formatActuatorEndpointLabel(ep);
+            MenuItem item = new MenuItem(label);
+            item.setOnAction(e -> {
+                if (isMutatingPost) {
+                    String title = "shutdown".equalsIgnoreCase(ep) ? "Graceful Shutdown" : "Refresh Context";
+                    String body = "Send POST /actuator/" + ep + " to '" + srv.appName() + "' (" + srv.actuatorUrl() + ")?";
+                    if (!confirmAction(title, body)) {
+                        return;
+                    }
+                }
+                invokeAndShowActuatorEndpoint(srv, ep, isMutatingPost);
+            });
+            items.add(item);
+        }
+        return items;
+    }
+
+    /**
+     * Returns a friendly icon + label for a Spring Boot Actuator endpoint ID.
+     *
+     * @param endpoint Actuator endpoint name
+     * @return display label
+     */
+    private static String formatActuatorEndpointLabel(String endpoint) {
+        return switch (endpoint.toLowerCase(java.util.Locale.ROOT)) {
+            case "health" -> "💓 Health (/health)";
+            case "info" -> "ℹ App Info (/info)";
+            case "metrics" -> "📊 Metrics (/metrics)";
+            case "env" -> "⚙ Environment (/env)";
+            case "loggers" -> "📝 Loggers (/loggers)";
+            case "threaddump" -> "🧵 Thread Dump (/threaddump)";
+            case "mappings" -> "🗺 Request Mappings (/mappings)";
+            case "beans" -> "☕ Spring Beans (/beans)";
+            case "scheduledtasks" -> "⏰ Scheduled Tasks (/scheduledtasks)";
+            case "caches" -> "⚡ Caches (/caches)";
+            case "configprops" -> "🔧 Config Props (/configprops)";
+            case "conditions" -> "📋 Conditions (/conditions)";
+            case "httpexchanges", "httptrace" -> "🌐 HTTP Exchanges (/" + endpoint + ")";
+            case "flyway", "liquibase" -> "🗄 DB Migrations (/" + endpoint + ")";
+            case "prometheus" -> "📈 Prometheus Metrics (/prometheus)";
+            case "refresh" -> "🔄 Refresh Context (POST /refresh)";
+            case "shutdown" -> "⏻ Graceful Shutdown (POST /shutdown)";
+            default -> "🔌 Actuator /" + endpoint;
+        };
+    }
+
+    /**
+     * Calls an Actuator endpoint asynchronously and presents the pretty-printed response in a
+     * themed modal dialog with a Copy to Clipboard button.
+     *
+     * @param srv      target Spring Boot server
+     * @param endpoint Actuator endpoint ID
+     * @param isPost   {@code true} for POST, {@code false} for GET
+     */
+    private void invokeAndShowActuatorEndpoint(DiscoveredSpringServer srv, String endpoint, boolean isPost) {
+        statusLabel.setText("⏳ " + (isPost ? "POST " : "GET ") + srv.appName() + " /" + endpoint + "...");
+        Thread.ofVirtual().name("noc-actuator-ep-" + endpoint).start(() -> {
+            SpringDiscoveryService.ActuatorEndpointResponse resp =
+                    discoveryService.invokeActuatorEndpoint(srv, endpoint, isPost);
+            Platform.runLater(() -> {
+                statusLabel.setText(resp.isSuccess()
+                        ? "✅ " + srv.appName() + " /" + endpoint + " (HTTP " + resp.statusCode() + ")"
+                        : "⚠ " + srv.appName() + " /" + endpoint + ": " + resp.error());
+                showActuatorResponseDialog(srv, endpoint, isPost, resp);
+            });
+        });
+    }
+
+    /**
+     * Displays the response from an Actuator endpoint in a themed modal dialog with a Copy button.
+     *
+     * @param srv      target server
+     * @param endpoint invoked endpoint ID
+     * @param isPost   whether POST was used
+     * @param resp     endpoint response
+     */
+    private void showActuatorResponseDialog(DiscoveredSpringServer srv,
+                                            String endpoint,
+                                            boolean isPost,
+                                            SpringDiscoveryService.ActuatorEndpointResponse resp) {
+        Dialog<Void> dialog = new Dialog<>();
+        String title = srv.appName() + " — Actuator /" + endpoint;
+        String header = (isPost ? "POST " : "GET ") + srv.actuatorUrl() + "/" + endpoint
+                + "  •  " + (resp.isSuccess() ? "HTTP " + resp.statusCode() + " OK" : "Error: " + resp.error());
+        FxUi.configureDialog(
+                dialog,
+                getScene() != null ? getScene().getWindow() : null,
+                getScene(),
+                title,
+                header);
+
+        ButtonType copyType = new ButtonType("📋 Copy", ButtonBar.ButtonData.LEFT);
+        dialog.getDialogPane().getButtonTypes().addAll(copyType, ButtonType.CLOSE);
+
+        TextArea area = new TextArea(resp.body() != null && !resp.body().isBlank()
+                ? resp.body()
+                : (resp.error() != null ? resp.error() : "(empty response)"));
+        area.setEditable(false);
+        area.setWrapText(false);
+        area.setPrefWidth(640);
+        area.setPrefHeight(420);
+        area.setStyle("-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 11.5px; "
+                + "-fx-control-inner-background: -input-bg; -fx-text-fill: -text-color; "
+                + "-fx-border-color: -input-border; -fx-border-radius: 6px;");
+        dialog.getDialogPane().setContent(area);
+
+        Button copyBtn = (Button) dialog.getDialogPane().lookupButton(copyType);
+        if (copyBtn != null) {
+            copyBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
+                ClipboardContent cc = new ClipboardContent();
+                cc.putString(area.getText());
+                Clipboard.getSystemClipboard().setContent(cc);
+                copyBtn.setText("✅ Copied");
+                ev.consume();
+            });
+        }
+        dialog.showAndWait();
     }
 
     /**

@@ -302,6 +302,53 @@ class SpringDiscoveryServiceTest {
         assertEquals("Payments API", reloaded.findById("direct-1").orElseThrow().name());
     }
 
+    @Test
+    void discoversExposedActuatorEndpointsAndInvokesGetAndPost(@TempDir Path tempDir) throws Exception {
+        mockServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int port = mockServer.getAddress().getPort();
+        mockServer.createContext("/actuator/loggers", ex ->
+                respond(ex, 200, "application/json", "{\"levels\":[\"INFO\",\"DEBUG\"]}"));
+        mockServer.createContext("/actuator/refresh", ex -> {
+            assertEquals("POST", ex.getRequestMethod());
+            respond(ex, 200, "application/json", "[\"app.feature.flag\"]");
+        });
+        mockServer.createContext("/actuator", ex -> respond(ex, 200, "application/json", """
+                {
+                  "_links": {
+                    "self": { "href": "http://127.0.0.1:%d/actuator", "templated": false },
+                    "health": { "href": "http://127.0.0.1:%d/actuator/health", "templated": false },
+                    "loggers": { "href": "http://127.0.0.1:%d/actuator/loggers", "templated": false },
+                    "loggers-name": { "href": "http://127.0.0.1:%d/actuator/loggers/{name}", "templated": true },
+                    "refresh": { "href": "http://127.0.0.1:%d/actuator/refresh", "templated": false }
+                  }
+                }
+                """.formatted(port, port, port, port, port)));
+        mockServer.start();
+
+        NadiaPluginContext ctx = mock(NadiaPluginContext.class);
+        when(ctx.getPluginDataDir(NetworkOpsPlugin.PLUGIN_ID)).thenReturn(tempDir);
+        SpringDiscoveryService service = new SpringDiscoveryService(
+                new SpringDiscoveryStore(ctx), new com.nadia.plugin.network.store.DirectSpringServerStore(ctx));
+
+        com.nadia.plugin.network.model.DirectSpringServerConfig cfg = service.saveDirectServer(
+                new com.nadia.plugin.network.model.DirectSpringServerConfig(
+                        "act-1", "Orders API", "127.0.0.1", port, false,
+                        "/actuator", AuthType.NONE, "", "", ""));
+        DiscoveredSpringServer srv = service.probeDirectServer(cfg);
+
+        List<String> endpoints = service.fetchExposedActuatorEndpoints(srv);
+        assertEquals(List.of("health", "loggers", "refresh"), endpoints);
+        assertEquals(endpoints, service.getCachedExposedActuatorEndpoints(srv.instanceId()));
+
+        SpringDiscoveryService.ActuatorEndpointResponse loggersRes = service.invokeActuatorEndpoint(srv, "loggers", false);
+        assertTrue(loggersRes.isSuccess());
+        assertTrue(loggersRes.body().contains("DEBUG"));
+
+        SpringDiscoveryService.ActuatorEndpointResponse refreshRes = service.invokeActuatorEndpoint(srv, "refresh", true);
+        assertTrue(refreshRes.isSuccess());
+        assertTrue(refreshRes.body().contains("app.feature.flag"));
+    }
+
     private static void respond(com.sun.net.httpserver.HttpExchange ex, int status, String contentType, String body)
             throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

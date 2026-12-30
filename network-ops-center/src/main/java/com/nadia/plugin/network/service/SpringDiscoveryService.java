@@ -101,6 +101,27 @@ public class SpringDiscoveryService {
     /** Latest error message (if any) per discovery server ID from the most recent discovery sweep. */
     private final Map<String, String> lastErrorByRegistry = new ConcurrentHashMap<>();
 
+    /** Cached exposed Actuator endpoint names per server instanceId (populated from root {@code /actuator}). */
+    private final Map<String, List<String>> cachedEndpointsByInstance = new ConcurrentHashMap<>();
+
+    /**
+     * Result of invoking an individual Spring Boot Actuator endpoint via GET or POST.
+     *
+     * @param statusCode HTTP status code, or {@code -1} on connection error
+     * @param body       response body (pretty-printed JSON when applicable)
+     * @param error      error message if the request failed, otherwise {@code null}
+     */
+    public record ActuatorEndpointResponse(int statusCode, String body, String error) {
+        /**
+         * Returns {@code true} when the HTTP response status is 2xx.
+         *
+         * @return {@code true} on 2xx
+         */
+        public boolean isSuccess() {
+            return statusCode >= 200 && statusCode < 300;
+        }
+    }
+
     /**
      * Constructs a {@code SpringDiscoveryService} with default HTTP client and reachability probes.
      *
@@ -496,21 +517,9 @@ public class SpringDiscoveryService {
         }
 
         // 2. Fetch root /actuator links to know exposed endpoints
-        List<String> endpoints = new ArrayList<>();
-        HttpProbeResult rootRes = sendActuatorGet(actuatorBase, auth);
-        if (rootRes.isSuccess() && rootRes.body != null) {
-            try {
-                JsonNode links = objectMapper.readTree(rootRes.body).path("_links");
-                if (links.isObject()) {
-                    links.fieldNames().forEachRemaining(name -> {
-                        if (!"self".equals(name)) {
-                            endpoints.add(name);
-                        }
-                    });
-                }
-            } catch (Exception ignored) {
-                // Non-HAL actuator root
-            }
+        List<String> endpoints = parseActuatorRootEndpoints(sendActuatorGet(actuatorBase, auth));
+        if (!endpoints.isEmpty()) {
+            cachedEndpointsByInstance.put(server.instanceId(), endpoints);
         }
 
         // 3. Fetch /info for app/java/spring version metadata
@@ -990,6 +999,123 @@ public class SpringDiscoveryService {
             path = path.substring(0, path.length() - 1);
         }
         return scheme + "://" + host + ":" + port + path;
+    }
+
+    /**
+     * Returns the cached list of exposed Spring Boot Actuator endpoint IDs for the given server
+     * instance ID (empty if not yet queried).
+     *
+     * @param instanceId server instance identifier
+     * @return immutable list of exposed endpoint IDs
+     */
+    public List<String> getCachedExposedActuatorEndpoints(String instanceId) {
+        if (instanceId == null || instanceId.isBlank()) {
+            return List.of();
+        }
+        return cachedEndpointsByInstance.getOrDefault(instanceId, List.of());
+    }
+
+    /**
+     * Queries the server's root {@code /actuator} HAL discovery document to discover which Actuator
+     * endpoints are exposed, caches them, and returns the sorted list of base endpoint names.
+     *
+     * @param server target Spring Boot server
+     * @return immutable list of exposed Actuator endpoint IDs (e.g., {@code health, info, loggers, threaddump})
+     */
+    public List<String> fetchExposedActuatorEndpoints(DiscoveredSpringServer server) {
+        if (server == null || server.actuatorUrl() == null || server.actuatorUrl().isBlank()) {
+            return List.of();
+        }
+        ActuatorAuth auth = resolveActuatorAuth(server);
+        List<String> endpoints = parseActuatorRootEndpoints(sendActuatorGet(server.actuatorUrl(), auth));
+        cachedEndpointsByInstance.put(server.instanceId(), endpoints);
+        return endpoints;
+    }
+
+    /**
+     * Invokes an exposed Spring Boot Actuator endpoint via authenticated HTTP GET or POST and
+     * pretty-prints JSON payloads for inspection in the UI.
+     *
+     * @param server   target Spring Boot server
+     * @param endpoint Actuator endpoint path relative to {@code actuatorUrl} (e.g., {@code "loggers"}, {@code "shutdown"})
+     * @param isPost   {@code true} to send HTTP POST (for mutating endpoints like {@code shutdown} or {@code refresh})
+     * @return {@link ActuatorEndpointResponse}
+     */
+    public ActuatorEndpointResponse invokeActuatorEndpoint(DiscoveredSpringServer server,
+                                                           String endpoint,
+                                                           boolean isPost) {
+        if (server == null || endpoint == null || endpoint.isBlank()) {
+            return new ActuatorEndpointResponse(-1, "", "Invalid server or endpoint");
+        }
+        String cleanEndpoint = endpoint.trim();
+        while (cleanEndpoint.startsWith("/")) {
+            cleanEndpoint = cleanEndpoint.substring(1);
+        }
+        String url = server.actuatorUrl() + "/" + cleanEndpoint;
+        ActuatorAuth auth = resolveActuatorAuth(server);
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(REQUEST_TIMEOUT)
+                    .header("Accept", "application/json, text/plain;q=0.9");
+            if (auth != null) {
+                applyAuth(builder, auth.authType, auth.username, auth.passwordOrToken, auth.headerName);
+            }
+            if (isPost) {
+                builder.header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}"));
+            } else {
+                builder.GET();
+            }
+            HttpResponse<String> resp = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            String body = resp.body() != null ? resp.body() : "";
+            // Pretty-print JSON payloads so they are immediately readable in the viewer dialog
+            String trimmed = body.trim();
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                try {
+                    Object parsed = objectMapper.readValue(trimmed, Object.class);
+                    body = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(parsed);
+                } catch (Exception ignored) {
+                    // Leave raw body if not valid JSON
+                }
+            }
+            String err = (resp.statusCode() >= 200 && resp.statusCode() < 300)
+                    ? null
+                    : "HTTP " + resp.statusCode();
+            return new ActuatorEndpointResponse(resp.statusCode(), body, err);
+        } catch (Exception ex) {
+            return new ActuatorEndpointResponse(-1, "", ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Extracts base Actuator endpoint names from a root {@code /actuator} HAL {@code _links} response,
+     * skipping parameterized template links (such as {@code metrics-requiredMetricName}).
+     *
+     * @param rootRes HTTP probe result for root {@code /actuator}
+     * @return immutable list of unique base Actuator endpoint names
+     */
+    private List<String> parseActuatorRootEndpoints(HttpProbeResult rootRes) {
+        if (rootRes == null || !rootRes.isSuccess() || rootRes.body == null || rootRes.body.isBlank()) {
+            return List.of();
+        }
+        List<String> endpoints = new ArrayList<>();
+        try {
+            JsonNode links = objectMapper.readTree(rootRes.body).path("_links");
+            if (links.isObject()) {
+                links.fields().forEachRemaining(entry -> {
+                    String name = entry.getKey();
+                    JsonNode linkObj = entry.getValue();
+                    boolean templated = linkObj.path("templated").asBoolean(false);
+                    if (!"self".equals(name) && !templated && !name.contains("-")) {
+                        endpoints.add(name);
+                    }
+                });
+            }
+        } catch (Exception ignored) {
+            // Non-HAL actuator root
+        }
+        return List.copyOf(endpoints);
     }
 
     /**

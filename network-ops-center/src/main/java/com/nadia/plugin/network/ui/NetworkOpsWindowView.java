@@ -1,10 +1,12 @@
 package com.nadia.plugin.network.ui;
 
+import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.app.plugin.api.PluginI18n;
 import com.nadia.plugin.network.NetworkOpsExtensions;
 import com.nadia.plugin.network.model.ApprovedNetworkEntity;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
+import com.nadia.plugin.network.service.DockerComposeDeployService;
 import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.NetworkScannerService;
 import com.nadia.plugin.network.service.NetworkScannerService.Device;
@@ -99,6 +101,8 @@ public class NetworkOpsWindowView extends BorderPane {
     private final SpringDiscoveryService springDiscoveryService;
     /** Service managing local Docker CLI container discovery and telemetry. */
     private final DockerMonitorService dockerMonitorService;
+    /** Optional host plugin context used for invoking specialist staff personas (e.g., Network Operations Engineer). */
+    private final NadiaPluginContext pluginContext;
     /** Primary center TabPane hosting System Dashboard and all LAN/NOC tabs. */
     private TabPane primaryTabs;
     /** System Dashboard tab reference for automatic focus when selecting a discovered Spring server. */
@@ -229,6 +233,29 @@ public class NetworkOpsWindowView extends BorderPane {
                                 SpringDiscoveryService springDiscoveryService,
                                 DockerMonitorService dockerMonitorService,
                                 Runnable onHubRefreshRequested) {
+        this(scannerService, passiveListener, metadataStore, springDiscoveryService,
+                dockerMonitorService, null, onHubRefreshRequested);
+    }
+
+    /**
+     * Constructs a fully-featured, themed 3-pane {@code NetworkOpsWindowView} with draggable Left/Right
+     * side panels, Monitored Systems (Spring + Docker), Docker Deployment panel, and TilesFX System Dashboard.
+     *
+     * @param scannerService         network scanning service
+     * @param passiveListener        optional passive network listener
+     * @param metadataStore          device nickname/trust metadata store
+     * @param springDiscoveryService Spring discovery &amp; Actuator service
+     * @param dockerMonitorService   local Docker CLI container monitor service
+     * @param pluginContext          optional host {@link NadiaPluginContext}
+     * @param onHubRefreshRequested  optional callback to refresh Smart Home &amp; Devices Hub cards
+     */
+    public NetworkOpsWindowView(NetworkScannerService scannerService,
+                                PassiveNetworkListenerService passiveListener,
+                                NetworkDeviceMetadataStore metadataStore,
+                                SpringDiscoveryService springDiscoveryService,
+                                DockerMonitorService dockerMonitorService,
+                                NadiaPluginContext pluginContext,
+                                Runnable onHubRefreshRequested) {
         this.scannerService = scannerService;
         this.passiveListener = passiveListener;
         this.metadataStore = metadataStore != null ? metadataStore : new NetworkDeviceMetadataStore(null);
@@ -238,6 +265,7 @@ public class NetworkOpsWindowView extends BorderPane {
         this.dockerMonitorService = dockerMonitorService != null
                 ? dockerMonitorService
                 : new DockerMonitorService();
+        this.pluginContext = pluginContext;
         this.onHubRefreshRequested = onHubRefreshRequested;
 
         getStyleClass().add("settings-tab-content");
@@ -301,14 +329,21 @@ public class NetworkOpsWindowView extends BorderPane {
                 coordinator);
         coordinator.addPanel(springDiscoveryCard, leftDock);
 
-        // Right Panel: Placeholder (draggable between Left and Right panels)
-        RightPlaceholderPanel placeholderPanel = new RightPlaceholderPanel();
-        DraggablePanelDock.DockPanelCard rightPlaceholderCard = new DraggablePanelDock.DockPanelCard(
-                "noc-right-placeholder",
-                PluginI18n.t("plugin.network.ui.right_placeholder_header", "Operations Panel"),
-                placeholderPanel,
+        // Right Panel (1st control panel): Docker Deployment (draggable between Right and Left panels)
+        DockerDeploymentPanel dockerDeployPanel = new DockerDeploymentPanel(
+                new DockerComposeDeployService(),
+                pluginContext,
+                () -> {
+                    if (springDiscoveryPanel != null) {
+                        Platform.runLater(springDiscoveryPanel::refreshAllDiscoveryServers);
+                    }
+                });
+        DraggablePanelDock.DockPanelCard dockerDeployCard = new DraggablePanelDock.DockPanelCard(
+                "noc-docker-deployment",
+                PluginI18n.t("plugin.network.ui.docker_deployment_header", "Docker Deployment"),
+                dockerDeployPanel,
                 coordinator);
-        coordinator.addPanel(rightPlaceholderCard, rightDock);
+        coordinator.addPanel(dockerDeployCard, rightDock);
 
         SplitPane splitPane = new SplitPane(leftDock, primaryTabs, rightDock);
         splitPane.setOrientation(Orientation.HORIZONTAL);

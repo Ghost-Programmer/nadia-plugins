@@ -296,6 +296,59 @@ public class DockerMonitorService {
     }
 
     /**
+     * Starts a stopped Docker container via {@code docker start <id>}.
+     *
+     * @param containerId container ID or name
+     * @return {@link CommandResult}
+     */
+    public CommandResult startContainer(String containerId) {
+        return commandRunner.apply(List.of("docker", "start", containerId));
+    }
+
+    /**
+     * Gracefully stops a running Docker container via {@code docker stop <id>}.
+     *
+     * @param containerId container ID or name
+     * @return {@link CommandResult}
+     */
+    public CommandResult stopContainer(String containerId) {
+        return commandRunner.apply(List.of("docker", "stop", containerId));
+    }
+
+    /**
+     * Pauses all processes inside a running Docker container via {@code docker pause <id>}.
+     *
+     * @param containerId container ID or name
+     * @return {@link CommandResult}
+     */
+    public CommandResult pauseContainer(String containerId) {
+        return commandRunner.apply(List.of("docker", "pause", containerId));
+    }
+
+    /**
+     * Resumes a paused Docker container via {@code docker unpause <id>}.
+     *
+     * @param containerId container ID or name
+     * @return {@link CommandResult}
+     */
+    public CommandResult unpauseContainer(String containerId) {
+        return commandRunner.apply(List.of("docker", "unpause", containerId));
+    }
+
+    /**
+     * Removes a Docker container via {@code docker rm [-f] <id>}.
+     *
+     * @param containerId container ID or name
+     * @param force       when {@code true}, passes {@code -f} to force-remove a running container
+     * @return {@link CommandResult}
+     */
+    public CommandResult deleteContainer(String containerId, boolean force) {
+        return force
+                ? commandRunner.apply(List.of("docker", "rm", "-f", containerId))
+                : commandRunner.apply(List.of("docker", "rm", containerId));
+    }
+
+    /**
      * Classifies a Docker container into Green (running &amp; healthy), Yellow (unhealthy, starting,
      * paused, or restarting), or Red (exited, dead, or stopped).
      *

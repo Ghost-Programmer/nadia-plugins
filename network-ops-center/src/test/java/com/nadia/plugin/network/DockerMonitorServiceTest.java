@@ -112,4 +112,25 @@ class DockerMonitorServiceTest {
             assertTrue(cron.contains("docker_container_update_audit"));
         }
     }
+
+    @Test
+    void executesDockerContainerLifecycleCommands() {
+        List<List<String>> recorded = new java.util.ArrayList<>();
+        DockerMonitorService svc = new DockerMonitorService(cmd -> {
+            recorded.add(cmd);
+            return new CommandResult(0, "ok", "");
+        });
+
+        assertTrue(svc.startContainer("abc111").isSuccess());
+        assertTrue(svc.stopContainer("abc111").isSuccess());
+        assertTrue(svc.pauseContainer("abc111").isSuccess());
+        assertTrue(svc.unpauseContainer("abc111").isSuccess());
+        assertTrue(svc.deleteContainer("abc111", true).isSuccess());
+
+        assertEquals(List.of("docker", "start", "abc111"), recorded.get(0));
+        assertEquals(List.of("docker", "stop", "abc111"), recorded.get(1));
+        assertEquals(List.of("docker", "pause", "abc111"), recorded.get(2));
+        assertEquals(List.of("docker", "unpause", "abc111"), recorded.get(3));
+        assertEquals(List.of("docker", "rm", "-f", "abc111"), recorded.get(4));
+    }
 }
