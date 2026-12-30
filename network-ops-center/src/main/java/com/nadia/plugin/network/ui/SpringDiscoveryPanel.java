@@ -12,9 +12,13 @@ import com.nadia.plugin.network.model.SpringDiscoveryServerConfig.DiscoveryType;
 import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.NocEventBus;
 import com.nadia.plugin.network.service.SpringDiscoveryService;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.util.Duration;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -43,8 +47,13 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -82,6 +91,14 @@ public class SpringDiscoveryPanel extends VBox {
     private String selectedInstanceId = "";
     /** Optional NOC event bus for publishing operator system-action events. */
     private volatile NocEventBus eventBus;
+    /** Guards against overlapping discovery/Docker refresh sweeps. */
+    private final AtomicBoolean refreshInFlight = new AtomicBoolean(false);
+    /** Tracks previously observed monitored system IDs to report additions and removals. */
+    private Set<String> knownSystemIds = new HashSet<>();
+    /** Pausable 1-minute JavaFX Timeline polling status updates and Discovery/Docker additions &amp; removals. */
+    private final Timeline autoRefreshTimeline;
+    /** Time formatter for compact status bar update timestamps. */
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     /**
      * Attaches the {@link NocEventBus} used to emit user system-action events.
@@ -188,6 +205,27 @@ public class SpringDiscoveryPanel extends VBox {
 
         getChildren().addAll(actionBar, legend, scroll, statusLabel);
 
+        // Poll all monitored systems (Discovery Servers, Direct Actuator Servers, and Docker) every 1 minute
+        this.autoRefreshTimeline = new Timeline(new KeyFrame(
+                Duration.minutes(1),
+                e -> refreshAllDiscoveryServers()
+        ));
+        this.autoRefreshTimeline.setCycleCount(Animation.INDEFINITE);
+
+        // Pause polling while detached during BentoFX tab switches/reparenting and resume when attached
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null) {
+                if (autoRefreshTimeline.getStatus() != Animation.Status.RUNNING) {
+                    autoRefreshTimeline.play();
+                }
+            } else {
+                autoRefreshTimeline.pause();
+            }
+        });
+        if (getScene() != null) {
+            autoRefreshTimeline.play();
+        }
+
         rebuildTree();
         refreshAllDiscoveryServers();
     }
@@ -203,29 +241,62 @@ public class SpringDiscoveryPanel extends VBox {
     }
 
     /**
-     * Refreshes all configured Spring Discovery Servers asynchronously on a virtual thread.
+     * Refreshes all configured Spring Discovery Servers, Direct Actuator Servers, and local Docker
+     * containers asynchronously on a virtual thread, reconciling newly added or removed instances
+     * and updating Green/Yellow/Red connectivity statuses.
      */
     public void refreshAllDiscoveryServers() {
+        if (!refreshInFlight.compareAndSet(false, true)) {
+            return;
+        }
         statusLabel.setText(PluginI18n.t(
                 "plugin.network.ui.discovering_spring_servers",
                 "Refreshing monitored systems..."));
         Thread.ofVirtual().name("noc-spring-discover-all").start(() -> {
-            discoveryService.discoverAll();
-            dockerMonitorService.refreshContainers();
-            List<DiscoveredSpringServer> all = collectAllMonitoredSystems();
-            Platform.runLater(() -> {
-                rebuildTree();
-                notifyServersUpdated();
-                if (all.isEmpty()) {
-                    statusLabel.setText(PluginI18n.t(
-                            "plugin.network.ui.no_discovery_servers",
-                            "No monitored systems found yet."));
-                } else {
-                    statusLabel.setText(PluginI18n.t(
-                            "plugin.network.ui.discovered_servers_count",
-                            "Monitoring {0} system(s)", all.size()));
+            try {
+                discoveryService.discoverAll();
+                dockerMonitorService.refreshContainers();
+                List<DiscoveredSpringServer> all = collectAllMonitoredSystems();
+                Set<String> currentIds = new HashSet<>();
+                for (DiscoveredSpringServer s : all) {
+                    if (s != null && s.instanceId() != null) {
+                        currentIds.add(s.instanceId());
+                    }
                 }
-            });
+                Platform.runLater(() -> {
+                    int added = 0;
+                    int removed = 0;
+                    if (!knownSystemIds.isEmpty()) {
+                        for (String id : currentIds) {
+                            if (!knownSystemIds.contains(id)) added++;
+                        }
+                        for (String id : knownSystemIds) {
+                            if (!currentIds.contains(id)) removed++;
+                        }
+                    }
+                    knownSystemIds = currentIds;
+                    if (!selectedInstanceId.isEmpty() && !currentIds.contains(selectedInstanceId)) {
+                        selectedInstanceId = "";
+                    }
+                    rebuildTree();
+                    notifyServersUpdated();
+                    String ts = LocalTime.now().format(TIME_FMT);
+                    if (all.isEmpty()) {
+                        statusLabel.setText(PluginI18n.t(
+                                "plugin.network.ui.no_discovery_servers",
+                                "No monitored systems found yet.") + " • " + ts);
+                    } else {
+                        String delta = (added > 0 || removed > 0)
+                                ? " (+" + added + " / -" + removed + ")"
+                                : "";
+                        statusLabel.setText(PluginI18n.t(
+                                "plugin.network.ui.discovered_servers_count",
+                                "Monitoring {0} system(s)", all.size()) + delta + " • " + ts);
+                    }
+                });
+            } finally {
+                refreshInFlight.set(false);
+            }
         });
     }
 
@@ -686,11 +757,7 @@ public class SpringDiscoveryPanel extends VBox {
 
         MenuItem deleteItem = new MenuItem(PluginI18n.t("plugin.network.ui.ctx_docker_delete", "🗑 Delete Container..."));
         deleteItem.setOnAction(e -> {
-            if (confirmAction(
-                    PluginI18n.t("plugin.network.ui.confirm_delete_docker_title", "Delete Docker Container"),
-                    PluginI18n.t("plugin.network.ui.confirm_delete_docker_body",
-                            "Permanently delete Docker container '{0}' ({1})? This action cannot be undone.",
-                            srv.appName(), containerId))) {
+            if (confirmDeleteDockerContainer(srv, containerId)) {
                 runDockerLifecycleAction(srv.appName(), "Deleting",
                         () -> dockerMonitorService.deleteContainer(containerId, true));
             }
@@ -728,6 +795,73 @@ public class SpringDiscoveryPanel extends VBox {
                 }
             });
         });
+    }
+
+    /**
+     * Shows a detailed confirmation dialog before deleting a Docker container, listing the
+     * container instance name, ID, image, state, status, ports, networks, size, and health.
+     *
+     * @param srv         Docker-backed {@link DiscoveredSpringServer}
+     * @param containerId extracted Docker container ID
+     * @return {@code true} if the operator confirmed permanent deletion
+     */
+    private boolean confirmDeleteDockerContainer(DiscoveredSpringServer srv, String containerId) {
+        DockerContainerInfo info = dockerMonitorService.getCachedContainers().stream()
+                .filter(c -> containerId.equals(c.containerId()) || containerId.equals(c.name()))
+                .findFirst()
+                .orElse(null);
+
+        String name = (info != null && info.name() != null && !info.name().isBlank()) ? info.name() : srv.appName();
+        String id = (info != null && info.containerId() != null && !info.containerId().isBlank()) ? info.containerId() : containerId;
+        String image = (info != null && info.image() != null && !info.image().isBlank()) ? info.image() : srv.host();
+        String state = (info != null && info.state() != null && !info.state().isBlank()) ? info.state() : srv.registryStatus();
+        String status = (info != null && info.status() != null && !info.status().isBlank()) ? info.status() : srv.statusDetail();
+        String ports = (info != null && info.ports() != null && !info.ports().isBlank()) ? info.ports() : "None";
+        String networks = (info != null && info.networks() != null && !info.networks().isBlank()) ? info.networks() : "None";
+        String size = (info != null && info.size() != null && !info.size().isBlank()) ? info.size() : "N/A";
+        String health = srv.connectivityStatus() != null ? srv.connectivityStatus().getLabel() : "Unknown";
+
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        FxUi.configureDialog(
+                alert,
+                getScene() != null ? getScene().getWindow() : null,
+                getScene(),
+                PluginI18n.t("plugin.network.ui.confirm_delete_docker_title", "Delete Docker Container"),
+                PluginI18n.t("plugin.network.ui.confirm_delete_docker_header",
+                        "Permanently delete Docker container '{0}'? This action cannot be undone.", name));
+
+        GridPane details = new GridPane();
+        details.setHgap(12);
+        details.setVgap(6);
+        details.setPadding(new Insets(10, 12, 10, 12));
+        details.setStyle("-fx-background-color: -input-bg; -fx-border-color: -input-border; "
+                + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
+
+        String[][] rows = {
+                {"Instance Name:", name},
+                {"Container ID:", id},
+                {"Image:", image},
+                {"State:", state},
+                {"Status:", status},
+                {"Health:", health},
+                {"Ports:", ports},
+                {"Networks:", networks},
+                {"Size:", size}
+        };
+        for (int i = 0; i < rows.length; i++) {
+            Label keyLbl = new Label(rows[i][0]);
+            keyLbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11.5px; -fx-font-weight: bold;");
+            Label valLbl = new Label(rows[i][1] != null ? rows[i][1] : "N/A");
+            valLbl.setWrapText(true);
+            valLbl.setMaxWidth(340);
+            valLbl.setStyle("-fx-text-fill: -text-color; -fx-font-size: 11.5px;");
+            details.add(keyLbl, 0, i);
+            details.add(valLbl, 1, i);
+        }
+
+        alert.getDialogPane().setContent(details);
+        alert.getDialogPane().setMinWidth(460);
+        return alert.showAndWait().filter(b -> b == ButtonType.OK).isPresent();
     }
 
     /**

@@ -178,7 +178,14 @@ public class DockerMonitorService {
         cachedContainers.set(immutable);
         lastError.set(null);
 
-        // Emit monitored_system_added for newly appearing containers and docker_data_changed on state/image changes
+        // Prune cached stats for containers that have been removed
+        java.util.Set<String> currentIds = new java.util.HashSet<>();
+        for (DockerContainerInfo cur : immutable) {
+            currentIds.add(cur.containerId());
+        }
+        previousStatsById.keySet().retainAll(currentIds);
+
+        // Emit monitored_system_added for newly appearing containers and system_data_review on state/image/removal changes
         if (eventBus != null) {
             Map<String, DockerContainerInfo> prevById = new LinkedHashMap<>();
             for (DockerContainerInfo p : previous) {
@@ -199,6 +206,13 @@ public class DockerMonitorService {
                             "Docker state/image changed: " + old.state() + "->" + cur.state()
                                     + " [" + old.connectivityStatus() + "->" + cur.connectivityStatus() + "]"
                                     + (!old.image().equals(cur.image()) ? " image " + old.image() + "->" + cur.image() : ""));
+                }
+            }
+            for (DockerContainerInfo old : previous) {
+                if (!currentIds.contains(old.containerId())) {
+                    eventBus.publishSystemDataReview(
+                            old.name(),
+                            "Docker container removed (" + old.image() + ")");
                 }
             }
         }
