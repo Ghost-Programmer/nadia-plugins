@@ -3,6 +3,8 @@ package com.nadia.plugin.network.ui;
 import com.nadia.app.plugin.api.PluginI18n;
 import com.nadia.plugin.network.NetworkOpsExtensions;
 import com.nadia.plugin.network.model.ApprovedNetworkEntity;
+import com.nadia.plugin.network.model.DiscoveredSpringServer;
+import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
 import com.nadia.plugin.network.service.NetworkScannerService;
 import com.nadia.plugin.network.service.NetworkScannerService.Device;
 import com.nadia.plugin.network.service.NetworkScannerService.GeoLocation;
@@ -44,20 +46,25 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 import java.io.File;
+import java.net.URI;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Interactive Network Operations Center (NOC) JavaFX workspace view featuring:
@@ -133,6 +140,8 @@ public class NetworkOpsWindowView extends BorderPane {
 
     /** Active default gateway IP cached from the last network detection. */
     private volatile String currentGatewayIp = "";
+    /** Guards against overlapping manual and automatic LAN scans. */
+    private final AtomicBoolean lanScanInProgress = new AtomicBoolean(false);
     /** Periodic scheduler for WAN/Gateway health checks; shut down when detached from scene. */
     private final ScheduledExecutorService healthScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "noc-wan-health");
@@ -210,9 +219,12 @@ public class NetworkOpsWindowView extends BorderPane {
         setTop(buildTopHeader());
         setCenter(buildThreePaneWorkspace());
 
-        // Shut down periodic WAN health polling when the view is closed/detached
+        // Automatically trigger a LAN scan whenever the NOC view is opened (attached to a scene),
+        // and shut down periodic WAN health polling when detached
         sceneProperty().addListener((obs, oldScene, newScene) -> {
-            if (oldScene != null && newScene == null) {
+            if (oldScene == null && newScene != null) {
+                runFullLanScan();
+            } else if (oldScene != null && newScene == null) {
                 healthScheduler.shutdownNow();
             }
         });
@@ -256,7 +268,7 @@ public class NetworkOpsWindowView extends BorderPane {
 
         DraggablePanelDock.DockPanelCard springDiscoveryCard = new DraggablePanelDock.DockPanelCard(
                 "spring-discovery-server",
-                PluginI18n.t("plugin.network.ui.spring_discovery_server", "Spring Discovery Server"),
+                PluginI18n.t("plugin.network.ui.monitored_systems", "Monitored Systems"),
                 springDiscoveryPanel,
                 coordinator);
         coordinator.addPanel(springDiscoveryCard, leftDock);
@@ -803,6 +815,9 @@ public class NetworkOpsWindowView extends BorderPane {
      * Diagnostics device picker, logs newly seen / unknown devices, and refreshes the Hub.
      */
     private void runFullLanScan() {
+        if (!lanScanInProgress.compareAndSet(false, true)) {
+            return;
+        }
         scanBtn.setDisable(true);
         scanBtn.setText("⏳ Scanning...");
         Thread.ofVirtual().name("noc-scan-lan").start(() -> {
@@ -826,7 +841,7 @@ public class NetworkOpsWindowView extends BorderPane {
                 }
 
                 Platform.runLater(() -> {
-                    topologyView.updateTopology(localIp, gwIp, List.of(), devices);
+                    topologyView.updateTopology(gwIp, localIp, List.of(), devices);
                     inventoryDevices.setAll(devices);
                     if (diagDevicePicker != null) {
                         List<String> opts = devices.stream()
@@ -846,14 +861,181 @@ public class NetworkOpsWindowView extends BorderPane {
                 if (onHubRefreshRequested != null) {
                     onHubRefreshRequested.run();
                 }
+
+                // After LAN scan completes, traceroute all configured Discovery Servers and then all discovered Spring servers
+                traceDiscoveryAndSpringServersToTopology();
             } catch (Exception ex) {
                 Platform.runLater(() -> {
                     scanBtn.setText("🔍 Scan LAN");
                     scanBtn.setDisable(false);
                     toolbarFeedbackLbl.setText("⚠ Scan error: " + ex.getMessage());
                 });
+            } finally {
+                lanScanInProgress.set(false);
             }
         });
+    }
+
+    /** IPv4 pattern used to extract concrete hop addresses from traceroute output lines. */
+    private static final Pattern IPV4_PATTERN = Pattern.compile("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b");
+
+    /**
+     * Runs traceroutes first to every configured Spring Discovery Server and then to every
+     * discovered Spring server, merging all hops and endpoint nodes into {@link #topologyView}.
+     */
+    private void traceDiscoveryAndSpringServersToTopology() {
+        List<SpringDiscoveryServerConfig> discoveryServers = springDiscoveryService.listDiscoveryServers();
+        if (discoveryServers.isEmpty() && springDiscoveryService.listDirectServers().isEmpty()) {
+            topologyView.updateRoutePaths(List.of());
+            return;
+        }
+
+        // Ensure we have discovered Spring servers if none are cached yet
+        List<DiscoveredSpringServer> springServers = springDiscoveryService.getAllCachedServers();
+        if (springServers.isEmpty()) {
+            springDiscoveryService.discoverAll();
+            springServers = springDiscoveryService.getAllCachedServers();
+            List<DiscoveredSpringServer> refreshed = springServers;
+            Platform.runLater(() -> {
+                if (springDiscoveryPanel != null) {
+                    springDiscoveryPanel.rebuildTree();
+                }
+                if (systemDashboardView != null) {
+                    systemDashboardView.updateDiscoveredServers(refreshed);
+                }
+            });
+        }
+
+        int discCount = discoveryServers.size();
+        int srvCount = springServers.size();
+        Platform.runLater(() -> toolbarFeedbackLbl.setText(
+                "🛤 Tracing routes to " + discCount + " discovery server(s) & " + srvCount + " Spring server(s)..."));
+
+        Map<String, List<String>> hopsByHostCache = new HashMap<>();
+        List<NetworkTopologyGraphView.TopologyRoutePath> paths = new ArrayList<>();
+
+        // 1. Traceroute all Spring Discovery Servers first
+        for (SpringDiscoveryServerConfig cfg : discoveryServers) {
+            String host = extractHostFromUrl(cfg.baseUrl());
+            if (host.isBlank()) {
+                continue;
+            }
+            List<String> hops = hopsByHostCache.computeIfAbsent(host, this::runSafeTracerouteHops);
+            paths.add(new NetworkTopologyGraphView.TopologyRoutePath(
+                    "discovery:" + cfg.id(),
+                    "🖧 " + cfg.name(),
+                    host,
+                    "Discovery Server",
+                    "#0ea5e9",
+                    cfg.discoveryType().name(),
+                    hops
+            ));
+        }
+
+        // 2. Traceroute all discovered Spring Servers
+        for (DiscoveredSpringServer srv : springServers) {
+            String targetHost = !srv.ipAddress().isBlank() ? srv.ipAddress() : srv.host();
+            if (targetHost == null || targetHost.isBlank()) {
+                continue;
+            }
+            List<String> hops = hopsByHostCache.computeIfAbsent(targetHost, this::runSafeTracerouteHops);
+            String statusIcon = switch (srv.connectivityStatus()) {
+                case GREEN -> "🟢";
+                case YELLOW -> "🟡";
+                case RED -> "🔴";
+            };
+            paths.add(new NetworkTopologyGraphView.TopologyRoutePath(
+                    "spring:" + srv.instanceId(),
+                    statusIcon + " " + srv.appName(),
+                    targetHost + ":" + srv.port(),
+                    "Spring Server",
+                    srv.connectivityStatus().getHexColor(),
+                    srv.connectivityStatus().getLabel(),
+                    hops
+            ));
+        }
+
+        topologyView.updateRoutePaths(paths);
+        Platform.runLater(() -> toolbarFeedbackLbl.setText(
+                "✅ Topology updated with " + discCount + " discovery & " + srvCount + " Spring server route(s)"));
+    }
+
+    /**
+     * Executes {@link NetworkScannerService#traceRoute(String)} safely and extracts clean hop IPs.
+     *
+     * @param host target IP address or hostname
+     * @return ordered list of extracted hop IPv4 addresses (empty for loopback or failed traces)
+     */
+    private List<String> runSafeTracerouteHops(String host) {
+        if (host == null || host.isBlank() || "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)) {
+            return List.of();
+        }
+        try {
+            List<String> raw = scannerService.traceRoute(host);
+            return extractHopIps(raw);
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Extracts ordered concrete hop IPv4 addresses from raw OS traceroute output lines,
+     * ignoring header lines, timeouts ({@code *}), and duplicates.
+     *
+     * @param rawHops raw traceroute output lines
+     * @return ordered list of unique hop IP addresses
+     */
+    public static List<String> extractHopIps(List<String> rawHops) {
+        if (rawHops == null || rawHops.isEmpty()) {
+            return List.of();
+        }
+        List<String> ips = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String line : rawHops) {
+            if (line == null || line.isBlank()) {
+                continue;
+            }
+            String lower = line.toLowerCase(Locale.ROOT);
+            // Skip Windows/Unix traceroute banner/header lines
+            if (lower.startsWith("tracing route") || lower.startsWith("traceroute to")
+                    || lower.startsWith("over a maximum") || lower.contains("trace complete")) {
+                continue;
+            }
+            Matcher m = IPV4_PATTERN.matcher(line);
+            if (m.find()) {
+                String ip = m.group();
+                if (seen.add(ip)) {
+                    ips.add(ip);
+                }
+            }
+        }
+        return ips;
+    }
+
+    /**
+     * Extracts the host/IP component from a discovery server URL.
+     *
+     * @param url raw base URL (e.g., {@code http://10.0.0.10:8761})
+     * @return extracted host or empty string if unparseable
+     */
+    public static String extractHostFromUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        try {
+            URI uri = URI.create(url.trim());
+            if (uri.getHost() != null && !uri.getHost().isBlank()) {
+                return uri.getHost();
+            }
+        } catch (Exception ignored) {
+            // Fall back to simple stripping
+        }
+        String stripped = url.trim().replaceFirst("^https?://", "");
+        int slash = stripped.indexOf('/');
+        if (slash > 0) stripped = stripped.substring(0, slash);
+        int colon = stripped.indexOf(':');
+        if (colon > 0) stripped = stripped.substring(0, colon);
+        return stripped;
     }
 
     /**

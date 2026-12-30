@@ -239,6 +239,69 @@ class SpringDiscoveryServiceTest {
         }
     }
 
+    @Test
+    void extractsCleanTracerouteHopsAndDiscoveryHostFromUrl() {
+        List<String> raw = List.of(
+                "Tracing route to 10.20.30.40 over a maximum of 30 hops",
+                "  1     1 ms     1 ms     1 ms  192.168.1.1",
+                "  2     *        *        *     Request timed out.",
+                "  3     8 ms     7 ms     8 ms  core-gw.corp [10.0.0.1]",
+                "  4    12 ms    11 ms    12 ms  10.20.30.40",
+                "Trace complete."
+        );
+        assertEquals(
+                List.of("192.168.1.1", "10.0.0.1", "10.20.30.40"),
+                com.nadia.plugin.network.ui.NetworkOpsWindowView.extractHopIps(raw));
+        assertEquals(
+                "10.0.0.10",
+                com.nadia.plugin.network.ui.NetworkOpsWindowView.extractHostFromUrl("http://10.0.0.10:8761/eureka"));
+    }
+
+    @Test
+    void persistsAndProbesDirectActuatorServer(@TempDir Path tempDir) throws Exception {
+        mockServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int port = mockServer.getAddress().getPort();
+        mockServer.createContext("/actuator/health", ex -> {
+            if (!"Bearer my-token".equals(ex.getRequestHeaders().getFirst("Authorization"))) {
+                respond(ex, 401, "application/json", "{\"error\":\"unauthorized\"}");
+                return;
+            }
+            respond(ex, 200, "application/json", "{\"status\":\"UP\",\"components\":{\"db\":{\"status\":\"UP\"}}}");
+        });
+        mockServer.createContext("/actuator", ex ->
+                respond(ex, 200, "application/json", "{\"_links\":{\"self\":{},\"health\":{}}}"));
+        mockServer.start();
+
+        NadiaPluginContext ctx = mock(NadiaPluginContext.class);
+        when(ctx.getPluginDataDir(NetworkOpsPlugin.PLUGIN_ID)).thenReturn(tempDir);
+
+        SpringDiscoveryStore discStore = new SpringDiscoveryStore(ctx);
+        com.nadia.plugin.network.store.DirectSpringServerStore directStore =
+                new com.nadia.plugin.network.store.DirectSpringServerStore(ctx);
+        SpringDiscoveryService service = new SpringDiscoveryService(discStore, directStore);
+
+        com.nadia.plugin.network.model.DirectSpringServerConfig saved = service.saveDirectServer(
+                new com.nadia.plugin.network.model.DirectSpringServerConfig(
+                        "direct-1", "Payments API", "127.0.0.1", port, false,
+                        "/actuator", AuthType.BEARER, "", "my-token", ""));
+
+        DiscoveredSpringServer probed = service.probeDirectServer(saved);
+        assertEquals(ConnectivityStatus.GREEN, probed.connectivityStatus());
+        assertEquals("Payments API", probed.appName());
+        assertTrue(service.getAllCachedServers().stream().anyMatch(s -> "Payments API".equals(s.appName())));
+
+        ActuatorSnapshot snap = service.fetchActuatorSnapshot(probed);
+        assertEquals(ConnectivityStatus.GREEN, snap.connectivityStatus());
+        assertEquals("UP", snap.healthStatus());
+        assertEquals("UP", snap.healthComponents().get("db"));
+
+        // Verify persistence across reload
+        com.nadia.plugin.network.store.DirectSpringServerStore reloaded =
+                new com.nadia.plugin.network.store.DirectSpringServerStore(ctx);
+        assertEquals(1, reloaded.findAll().size());
+        assertEquals("Payments API", reloaded.findById("direct-1").orElseThrow().name());
+    }
+
     private static void respond(com.sun.net.httpserver.HttpExchange ex, int status, String contentType, String body)
             throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

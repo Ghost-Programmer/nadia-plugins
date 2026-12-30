@@ -7,6 +7,7 @@ import com.nadia.plugin.network.service.PassiveNetworkListenerService;
 import com.nadia.plugin.network.service.PassiveNetworkListenerServiceImpl;
 import com.nadia.plugin.network.service.SpringDiscoveryService;
 import com.nadia.plugin.network.store.ApprovedNetworkStore;
+import com.nadia.plugin.network.store.DirectSpringServerStore;
 import com.nadia.plugin.network.store.MacVendorStore;
 import com.nadia.plugin.network.store.NetworkDeviceMetadataStore;
 import com.nadia.plugin.network.store.SpringDiscoveryStore;
@@ -33,6 +34,8 @@ public final class NetworkOpsRuntime {
     private final NetworkDeviceMetadataStore deviceMetadataStore;
     /** Store for configured Spring Discovery Servers and Actuator credentials. */
     private final SpringDiscoveryStore springDiscoveryStore;
+    /** Store for directly configured standalone Spring Actuator servers. */
+    private final DirectSpringServerStore directSpringServerStore;
     /** Active LAN scanner and zero-trust guard service. */
     private final NetworkScannerService networkScannerService;
     /** Passive mDNS/SSDP network event listener. */
@@ -51,9 +54,10 @@ public final class NetworkOpsRuntime {
         this.macVendorStore = new MacVendorStore(context);
         this.deviceMetadataStore = new NetworkDeviceMetadataStore(context);
         this.springDiscoveryStore = new SpringDiscoveryStore(context);
+        this.directSpringServerStore = new DirectSpringServerStore(context);
         this.networkScannerService = new NetworkScannerServiceImpl(macVendorStore, approvedNetworkStore, context);
         this.passiveListenerService = new PassiveNetworkListenerServiceImpl(context, networkScannerService, approvedNetworkStore);
-        this.springDiscoveryService = new SpringDiscoveryService(springDiscoveryStore);
+        this.springDiscoveryService = new SpringDiscoveryService(springDiscoveryStore, directSpringServerStore);
     }
 
     public static synchronized NetworkOpsRuntime getOrCreate(NadiaPluginContext context) {

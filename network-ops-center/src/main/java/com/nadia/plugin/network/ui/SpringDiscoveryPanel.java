@@ -2,6 +2,7 @@ package com.nadia.plugin.network.ui;
 
 import com.nadia.app.plugin.api.PluginI18n;
 import com.nadia.app.plugin.api.ui.FxUi;
+import com.nadia.plugin.network.model.DirectSpringServerConfig;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
 import com.nadia.plugin.network.model.DiscoveredSpringServer.ConnectivityStatus;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
@@ -85,18 +86,30 @@ public class SpringDiscoveryPanel extends VBox {
         setFillWidth(true);
         VBox.setVgrow(this, Priority.ALWAYS);
 
-        // Top action bar: Add Discovery Server + Refresh All
-        Button addBtn = new Button(PluginI18n.t(
-                "plugin.network.ui.add_discovery_server", "+ Add Discovery Server"));
-        addBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: #ffffff; "
+        // Top action bar: Add Discovery Server + Add Direct Server + Refresh All
+        Button addDiscoveryBtn = new Button(PluginI18n.t(
+                "plugin.network.ui.add_discovery_short", "+ Discovery"));
+        addDiscoveryBtn.setTooltip(new Tooltip(PluginI18n.t(
+                "plugin.network.ui.add_discovery_server", "+ Add Discovery Server")));
+        addDiscoveryBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: #ffffff; "
                 + "-fx-border-radius: 6px; -fx-background-radius: 6px; "
-                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 5 10; -fx-cursor: hand;");
-        addBtn.setOnAction(e -> openDiscoveryServerDialog(null));
+                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 5 9; -fx-cursor: hand;");
+        addDiscoveryBtn.setOnAction(e -> openDiscoveryServerDialog(null));
+
+        Button addDirectBtn = new Button(PluginI18n.t(
+                "plugin.network.ui.add_direct_server", "+ Server"));
+        addDirectBtn.setTooltip(new Tooltip(PluginI18n.t(
+                "plugin.network.tooltip.add_direct_server",
+                "Add a Spring server directly to connect to its Actuator endpoint")));
+        addDirectBtn.setStyle("-fx-background-color: rgba(16, 185, 129, 0.22); -fx-text-fill: #6ee7b7; "
+                + "-fx-border-color: rgba(16, 185, 129, 0.55); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 9; -fx-cursor: hand;");
+        addDirectBtn.setOnAction(e -> openDirectServerDialog(null));
 
         Button refreshAllBtn = new Button("↻");
         refreshAllBtn.setTooltip(new Tooltip(PluginI18n.t(
                 "plugin.network.tooltip.refresh_all_discovery",
-                "Refresh all configured Spring Discovery Servers")));
+                "Refresh all monitored Spring Discovery Servers and Direct Servers")));
         refreshAllBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; "
                 + "-fx-border-radius: 6px; -fx-background-radius: 6px; "
                 + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 5 9; -fx-cursor: hand;");
@@ -104,7 +117,7 @@ public class SpringDiscoveryPanel extends VBox {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox actionBar = new HBox(6, addBtn, spacer, refreshAllBtn);
+        HBox actionBar = new HBox(6, addDiscoveryBtn, addDirectBtn, spacer, refreshAllBtn);
         actionBar.setAlignment(Pos.CENTER_LEFT);
 
         // Legend for Green / Yellow / Red indicators
@@ -122,7 +135,8 @@ public class SpringDiscoveryPanel extends VBox {
         getChildren().addAll(actionBar, legend, scroll, statusLabel);
 
         rebuildTree();
-        if (!discoveryService.listDiscoveryServers().isEmpty()) {
+        if (!discoveryService.listDiscoveryServers().isEmpty()
+                || !discoveryService.listDirectServers().isEmpty()) {
             refreshAllDiscoveryServers();
         }
     }
@@ -142,17 +156,18 @@ public class SpringDiscoveryPanel extends VBox {
      */
     public void refreshAllDiscoveryServers() {
         List<SpringDiscoveryServerConfig> configs = discoveryService.listDiscoveryServers();
-        if (configs.isEmpty()) {
+        List<DirectSpringServerConfig> directs = discoveryService.listDirectServers();
+        if (configs.isEmpty() && directs.isEmpty()) {
             statusLabel.setText(PluginI18n.t(
                     "plugin.network.ui.no_discovery_servers",
-                    "No discovery servers configured yet."));
+                    "No monitored systems configured yet."));
             rebuildTree();
             notifyServersUpdated();
             return;
         }
         statusLabel.setText(PluginI18n.t(
                 "plugin.network.ui.discovering_spring_servers",
-                "Querying Spring discovery servers..."));
+                "Refreshing monitored systems..."));
         Thread.ofVirtual().name("noc-spring-discover-all").start(() -> {
             discoveryService.discoverAll();
             List<DiscoveredSpringServer> all = discoveryService.getAllCachedServers();
@@ -161,7 +176,24 @@ public class SpringDiscoveryPanel extends VBox {
                 notifyServersUpdated();
                 statusLabel.setText(PluginI18n.t(
                         "plugin.network.ui.discovered_servers_count",
-                        "Discovered {0} Spring server(s)", all.size()));
+                        "Monitoring {0} Spring server(s)", all.size()));
+            });
+        });
+    }
+
+    /**
+     * Probes a single directly configured Spring server asynchronously on a virtual thread.
+     *
+     * @param config direct server configuration to probe
+     */
+    private void refreshSingleDirectServer(DirectSpringServerConfig config) {
+        statusLabel.setText("⏳ " + config.name() + "...");
+        Thread.ofVirtual().name("noc-direct-probe-" + config.name()).start(() -> {
+            DiscoveredSpringServer probed = discoveryService.probeDirectServer(config);
+            Platform.runLater(() -> {
+                rebuildTree();
+                notifyServersUpdated();
+                statusLabel.setText(probed.connectivityStatus().getLabel() + ": " + config.name());
             });
         });
     }
@@ -194,10 +226,11 @@ public class SpringDiscoveryPanel extends VBox {
     public void rebuildTree() {
         treeContainer.getChildren().clear();
         List<SpringDiscoveryServerConfig> configs = discoveryService.listDiscoveryServers();
-        if (configs.isEmpty()) {
+        List<DirectSpringServerConfig> directs = discoveryService.listDirectServers();
+        if (configs.isEmpty() && directs.isEmpty()) {
             Label empty = new Label(PluginI18n.t(
                     "plugin.network.ui.add_discovery_hint",
-                    "Click '+ Add Discovery Server' to connect to Eureka, Consul, Spring Boot Admin, Nacos, or Kubernetes."));
+                    "Click '+ Discovery' to connect to Eureka/Consul/Boot Admin/Nacos/Kubernetes, or '+ Server' to add a Spring Actuator endpoint directly."));
             empty.setWrapText(true);
             empty.setPadding(new Insets(12));
             empty.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11px; "
@@ -210,6 +243,178 @@ public class SpringDiscoveryPanel extends VBox {
         for (SpringDiscoveryServerConfig cfg : configs) {
             treeContainer.getChildren().add(buildDiscoveryGroupNode(cfg));
         }
+        if (!directs.isEmpty()) {
+            treeContainer.getChildren().add(buildDirectServersGroupNode(directs));
+        }
+    }
+
+    /**
+     * Builds the "Direct Servers" group card containing all standalone Spring Actuator servers
+     * added directly by the operator.
+     *
+     * @param directs list of configured direct Spring servers
+     * @return styled {@link VBox} group card
+     */
+    private VBox buildDirectServersGroupNode(List<DirectSpringServerConfig> directs) {
+        VBox group = new VBox(4);
+        group.setPadding(new Insets(6));
+        group.setStyle("-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                + "-fx-border-width: 1px; -fx-border-radius: 7px; -fx-background-radius: 7px;");
+
+        Label headerLbl = new Label("🖥 " + PluginI18n.t("plugin.network.ui.direct_servers_group", "Direct Servers")
+                + " (" + directs.size() + ")");
+        headerLbl.setStyle("-fx-text-fill: -title-color; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button refreshBtn = iconBtn("↻", "Refresh all direct servers", () ->
+                Thread.ofVirtual().name("noc-direct-refresh-all").start(() -> {
+                    discoveryService.probeAllDirectServers();
+                    Platform.runLater(() -> {
+                        rebuildTree();
+                        notifyServersUpdated();
+                    });
+                }));
+        HBox header = new HBox(5, headerLbl, spacer, refreshBtn);
+        header.setAlignment(Pos.CENTER_LEFT);
+        group.getChildren().add(header);
+
+        VBox indentedList = new VBox(3);
+        indentedList.setPadding(new Insets(4, 0, 2, 16));
+        for (DirectSpringServerConfig cfg : directs) {
+            DiscoveredSpringServer srv = discoveryService.getCachedDirectServer(cfg)
+                    .orElse(new DiscoveredSpringServer(
+                            SpringDiscoveryService.DIRECT_SERVER_PREFIX + cfg.id(),
+                            SpringDiscoveryService.DIRECT_SERVER_PREFIX + cfg.id(),
+                            "Direct Servers",
+                            cfg.name(),
+                            cfg.host(),
+                            cfg.host(),
+                            cfg.port(),
+                            cfg.resolvedActuatorUrl(),
+                            "UNKNOWN",
+                            ConnectivityStatus.RED,
+                            "Not probed yet — click refresh",
+                            null
+                    ));
+            HBox row = buildIndentedServerRow(srv);
+            Button rowRefresh = iconBtn("↻", "Probe " + cfg.name(), () -> refreshSingleDirectServer(cfg));
+            Button rowEdit = iconBtn("✎", "Edit " + cfg.name(), () -> openDirectServerDialog(cfg));
+            Button rowDel = iconBtn("✕", "Remove " + cfg.name(), () -> {
+                discoveryService.deleteDirectServer(cfg.id());
+                rebuildTree();
+                notifyServersUpdated();
+            });
+            row.getChildren().addAll(rowRefresh, rowEdit, rowDel);
+            indentedList.getChildren().add(row);
+        }
+        group.getChildren().add(indentedList);
+        return group;
+    }
+
+    /**
+     * Opens a themed modal dialog allowing the operator to enter a standalone Spring server directly
+     * and connect to its Spring Boot Actuator endpoint.
+     *
+     * @param existing existing direct server configuration to edit, or {@code null} to add a new one
+     */
+    public void openDirectServerDialog(DirectSpringServerConfig existing) {
+        Dialog<DirectSpringServerConfig> dialog = new Dialog<>();
+        String dialogTitle = existing == null
+                ? PluginI18n.t("plugin.network.ui.add_direct_dialog_title", "Add Direct Spring Server")
+                : PluginI18n.t("plugin.network.ui.edit_direct_dialog_title", "Edit Direct Spring Server");
+        String dialogHeader = PluginI18n.t(
+                "plugin.network.ui.direct_dialog_header",
+                "Enter a server directly to monitor its Spring Boot Actuator endpoint.");
+
+        FxUi.configureDialog(
+                dialog,
+                getScene() != null ? getScene().getWindow() : null,
+                getScene(),
+                dialogTitle,
+                dialogHeader);
+
+        ButtonType saveType = new ButtonType(
+                PluginI18n.t("plugin.network.ui.save_and_connect", "Save & Connect"),
+                ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.setPadding(new Insets(12, 14, 10, 14));
+
+        TextField nameField = styledField(existing != null ? existing.name() : "", "Payments API");
+        TextField hostField = styledField(existing != null ? existing.host() : "", "10.0.0.25 or api.internal");
+        TextField portField = styledField(existing != null ? String.valueOf(existing.port()) : "8080", "8080");
+        CheckBox httpsBox = new CheckBox(PluginI18n.t("plugin.network.ui.actuator_use_https", "Use HTTPS for Actuator"));
+        httpsBox.setSelected(existing != null && existing.useHttps());
+        httpsBox.setStyle("-fx-text-fill: -text-color;");
+
+        TextField pathField = styledField(existing != null ? existing.actuatorBasePath() : "/actuator", "/actuator");
+
+        ComboBox<AuthType> authBox = new ComboBox<>();
+        authBox.getItems().setAll(AuthType.values());
+        authBox.setValue(existing != null ? existing.actuatorAuthType() : AuthType.NONE);
+        authBox.getStyleClass().add("settings-choice-box");
+        authBox.setMaxWidth(Double.MAX_VALUE);
+
+        TextField userField = styledField(existing != null ? existing.actuatorUsername() : "", "Actuator Username");
+        TextField headerField = styledField(existing != null ? existing.actuatorHeaderName() : "", "X-Actuator-Key");
+        PasswordField secretField = styledPasswordField(
+                existing != null ? existing.actuatorPasswordOrToken() : "", "Actuator Password / Token");
+        wireAuthFieldEnablement(authBox, userField, headerField, secretField);
+
+        int r = 0;
+        grid.add(fieldLabel("Server Name:"), 0, r); grid.add(nameField, 1, r++);
+        grid.add(fieldLabel("Host / IP:"), 0, r); grid.add(hostField, 1, r++);
+        grid.add(fieldLabel("Port:"), 0, r); grid.add(portField, 1, r++);
+        grid.add(httpsBox, 1, r++);
+        grid.add(fieldLabel("Actuator Path:"), 0, r); grid.add(pathField, 1, r++);
+        grid.add(new Separator(), 0, r++, 2, 1);
+        grid.add(fieldLabel("Actuator Auth:"), 0, r); grid.add(authBox, 1, r++);
+        grid.add(fieldLabel("Actuator User:"), 0, r); grid.add(userField, 1, r++);
+        grid.add(fieldLabel("Actuator Header:"), 0, r); grid.add(headerField, 1, r++);
+        grid.add(fieldLabel("Actuator Secret:"), 0, r); grid.add(secretField, 1, r++);
+
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(btn -> {
+            if (btn != saveType) {
+                return null;
+            }
+            String host = hostField.getText() != null ? hostField.getText().trim() : "";
+            if (host.isBlank()) {
+                return null;
+            }
+            int port = httpsBox.isSelected() ? 443 : 8080;
+            try {
+                if (portField.getText() != null && !portField.getText().isBlank()) {
+                    port = Integer.parseInt(portField.getText().trim());
+                }
+            } catch (NumberFormatException ignored) {
+                // Keep default port
+            }
+            return new DirectSpringServerConfig(
+                    existing != null ? existing.id() : UUID.randomUUID().toString(),
+                    nameField.getText(),
+                    host,
+                    port,
+                    httpsBox.isSelected(),
+                    pathField.getText(),
+                    authBox.getValue(),
+                    userField.getText(),
+                    secretField.getText(),
+                    headerField.getText()
+            );
+        });
+
+        dialog.showAndWait().ifPresent(saved -> {
+            discoveryService.saveDirectServer(saved);
+            rebuildTree();
+            refreshSingleDirectServer(saved);
+        });
     }
 
     /**

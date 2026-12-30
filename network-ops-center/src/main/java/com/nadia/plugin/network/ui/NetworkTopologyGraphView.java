@@ -44,6 +44,35 @@ public class NetworkTopologyGraphView extends VBox {
         HIERARCHICAL
     }
 
+    /**
+     * Immutable traceroute path descriptor for a Spring Discovery Server or discovered Spring Server
+     * rendered inside the LAN Topology graph along with its intermediate router hops.
+     *
+     * @param targetKey      unique node key in the graph (e.g., {@code "discovery:<id>"} or instance ID)
+     * @param title          display card title (e.g., {@code "🖧 Prod Eureka"} or {@code "🟢 ORDER-SERVICE"})
+     * @param targetHost     resolved IP address or hostname of the target server
+     * @param category       node category ({@code "Discovery Server"} or {@code "Spring Server"})
+     * @param accentHexColor hex border/edge accent color (cyan for discovery, green/yellow/red for Spring servers)
+     * @param detailBadge    concise subtitle badge (e.g., {@code "EUREKA • 8761"} or {@code "Actuator UP"})
+     * @param hops           ordered list of intermediate router hop IP addresses from traceroute
+     */
+    public record TopologyRoutePath(
+            String targetKey,
+            String title,
+            String targetHost,
+            String category,
+            String accentHexColor,
+            String detailBadge,
+            List<String> hops
+    ) {
+        /**
+         * Compact constructor normalizing {@code hops} to an immutable list.
+         */
+        public TopologyRoutePath {
+            hops = hops != null ? List.copyOf(hops) : List.of();
+        }
+    }
+
     /** Active layout algorithm applied when positioning nodes. */
     private LayoutMode currentLayout = LayoutMode.RADIAL;
 
@@ -107,8 +136,14 @@ public class NetworkTopologyGraphView extends VBox {
     /** Snapshot of discovered subnet devices to render as topology nodes. */
     private final List<NetworkScannerService.Device> devices = new ArrayList<>();
 
-    /** Map of node IP addresses to their rendered {@link GraphNodeCard} instances for deduplication. */
+    /** Snapshot of traceroute paths to Spring Discovery Servers and discovered Spring servers. */
+    private final List<TopologyRoutePath> routePaths = new ArrayList<>();
+
+    /** Map of node keys (IP or targetKey) to their rendered {@link GraphNodeCard} instances for deduplication. */
     private final Map<String, GraphNodeCard> nodeCards = new HashMap<>();
+
+    /** Deduplication set of directed edge keys ({@code "srcKey->dstKey"}) in the current graph. */
+    private final Set<String> edgeKeys = new HashSet<>();
 
     /** All active connecting edges in the current topology graph. */
     private final List<GraphEdge> edges = new ArrayList<>();
@@ -348,6 +383,24 @@ public class NetworkTopologyGraphView extends VBox {
     }
 
     /**
+     * Updates the traceroute paths for Spring Discovery Servers and discovered Spring servers
+     * rendered inside the LAN Topology graph.
+     *
+     * @param paths list of {@link TopologyRoutePath} entries to display
+     */
+    public void updateRoutePaths(List<TopologyRoutePath> paths) {
+        this.routePaths.clear();
+        if (paths != null) {
+            this.routePaths.addAll(paths);
+        }
+        if (Platform.isFxApplicationThread()) {
+            rebuildGraph();
+        } else {
+            Platform.runLater(this::rebuildGraph);
+        }
+    }
+
+    /**
      * Reconstructs all visual node cards and connecting edges from the current topology state,
      * updates the node counter, and runs the active layout algorithm.
      */
@@ -356,6 +409,7 @@ public class NetworkTopologyGraphView extends VBox {
         edgesLayer.getChildren().clear();
         nodeCards.clear();
         edges.clear();
+        edgeKeys.clear();
 
         // 1. Create Gateway Node (Root Router)
         gatewayCard = new GraphNodeCard("🌐 Gateway Router", gatewayIp, "Default Gateway", "00-00-00-00-00-00", "Router/Modem", "Gateway", true);
@@ -414,8 +468,85 @@ public class NetworkTopologyGraphView extends VBox {
             }
         }
 
+        // 5. Render Traceroute Hops, Spring Discovery Servers, and Discovered Spring Servers
+        for (TopologyRoutePath path : routePaths) {
+            if (path == null || path.targetKey() == null || path.targetKey().isBlank()) {
+                continue;
+            }
+            GraphNodeCard prev = gatewayCard;
+            String prevKey = gatewayIp;
+
+            // Attach intermediate traceroute router hops
+            for (String hop : path.hops()) {
+                if (hop == null || hop.isBlank()
+                        || hop.equalsIgnoreCase(gatewayIp)
+                        || hop.equalsIgnoreCase(localIp)
+                        || hop.equalsIgnoreCase(path.targetHost())) {
+                    continue;
+                }
+                GraphNodeCard hopCard = nodeCards.get(hop);
+                if (hopCard == null) {
+                    hopCard = new GraphNodeCard("🔀 " + hop, hop, hop, "N/A", "Traceroute Hop", "Router Hop", false);
+                    hopCard.applyCustomAccent("#94a3b8", true);
+                    nodeCards.put(hop, hopCard);
+                    nodesLayer.getChildren().add(hopCard);
+                }
+                createEdgeUnique(prevKey, hop, prev, hopCard, Color.web("#64748b"), true);
+                prev = hopCard;
+                prevKey = hop;
+            }
+
+            // If the target host IP is already a LAN node and no intermediate hops were traversed, link from that host node
+            if (prev == gatewayCard && path.targetHost() != null && nodeCards.containsKey(path.targetHost())) {
+                prev = nodeCards.get(path.targetHost());
+                prevKey = path.targetHost();
+            }
+
+            GraphNodeCard endpointCard = nodeCards.get(path.targetKey());
+            if (endpointCard == null) {
+                endpointCard = new GraphNodeCard(
+                        path.title(),
+                        path.targetHost(),
+                        path.title(),
+                        "N/A",
+                        path.detailBadge(),
+                        path.category(),
+                        false
+                );
+                endpointCard.applyCustomAccent(path.accentHexColor(), false);
+                nodeCards.put(path.targetKey(), endpointCard);
+                nodesLayer.getChildren().add(endpointCard);
+            }
+            Color edgeColor = Color.web(path.accentHexColor() != null && !path.accentHexColor().isBlank()
+                    ? path.accentHexColor() : "#38bdf8");
+            createEdgeUnique(prevKey, path.targetKey(), prev, endpointCard, edgeColor, false);
+        }
+
         nodeCountLabel.setText(nodeCards.size() + " Nodes");
         applyLayout();
+    }
+
+    /**
+     * Creates a deduplicated {@link GraphEdge} between two node cards so shared traceroute hops
+     * do not draw duplicate overlapping lines.
+     *
+     * @param sourceKey unique key of the source node
+     * @param targetKey unique key of the target node
+     * @param source    originating node card
+     * @param target    destination node card
+     * @param color     stroke color
+     * @param dashed    whether to render a dashed line
+     */
+    private void createEdgeUnique(String sourceKey, String targetKey,
+                                  GraphNodeCard source, GraphNodeCard target,
+                                  Color color, boolean dashed) {
+        if (source == null || target == null || source == target) {
+            return;
+        }
+        String key = sourceKey + "->" + targetKey;
+        if (edgeKeys.add(key)) {
+            createEdge(source, target, color, dashed);
+        }
     }
 
     /**
@@ -471,42 +602,51 @@ public class NetworkTopologyGraphView extends VBox {
         if (gatewayCard == null) return;
 
         if (currentLayout == LayoutMode.RADIAL) {
-            // Radial layout: Gateway at center
+            // Radial layout: Gateway at center, LAN devices on inner ring, traceroute hops & Spring servers on outer rings
             gatewayCard.setPosition(centerX - 80, centerY - 35);
 
-            List<GraphNodeCard> otherNodes = new ArrayList<>();
+            List<GraphNodeCard> lanNodes = new ArrayList<>();
+            List<GraphNodeCard> hopNodes = new ArrayList<>();
+            List<GraphNodeCard> serviceNodes = new ArrayList<>();
             for (GraphNodeCard card : nodeCards.values()) {
-                if (card != gatewayCard) {
-                    otherNodes.add(card);
+                if (card == gatewayCard) continue;
+                String dt = card.getDeviceType();
+                if ("Router Hop".equalsIgnoreCase(dt)) {
+                    hopNodes.add(card);
+                } else if ("Discovery Server".equalsIgnoreCase(dt) || "Spring Server".equalsIgnoreCase(dt)) {
+                    serviceNodes.add(card);
+                } else {
+                    lanNodes.add(card);
                 }
             }
 
-            int count = otherNodes.size();
-            if (count > 0) {
-                // Clamp minimum orbit radius so node cards do not overlap the central gateway card
-                double baseRadius = Math.min(canvasW, canvasH) * 0.38;
-                if (baseRadius < 160) baseRadius = 160;
-
-                for (int i = 0; i < count; i++) {
-                    double angle = (2 * Math.PI * i) / count;
-                    // Stagger odd-indexed nodes onto an outer ring when dense to prevent card overlap
-                    double r = (count > 8 && (i % 2 == 1)) ? baseRadius * 1.15 : baseRadius;
-                    double x = centerX + r * Math.cos(angle) - 75;
-                    double y = centerY + r * Math.sin(angle) - 30;
-                    otherNodes.get(i).setPosition(x, y);
-                }
+            double baseRadius = Math.max(Math.min(canvasW, canvasH) * 0.34, 160);
+            placeRadialRing(lanNodes, centerX, centerY, baseRadius);
+            if (!hopNodes.isEmpty()) {
+                placeRadialRing(hopNodes, centerX, centerY, baseRadius * 1.45);
+            }
+            if (!serviceNodes.isEmpty()) {
+                double serviceRadius = hopNodes.isEmpty() ? baseRadius * 1.55 : baseRadius * 1.95;
+                placeRadialRing(serviceNodes, centerX, centerY, serviceRadius);
             }
         } else {
-            // Hierarchical Layout: Top = DNS, Center = Gateway, Bottom = Devices
+            // Hierarchical Layout: Top = DNS, Center = Gateway, Below = LAN Devices -> Router Hops -> Discovery/Spring Servers
             gatewayCard.setPosition(centerX - 80, centerY - 35);
 
             List<GraphNodeCard> dnsList = new ArrayList<>();
             List<GraphNodeCard> deviceList = new ArrayList<>();
+            List<GraphNodeCard> hopList = new ArrayList<>();
+            List<GraphNodeCard> serviceList = new ArrayList<>();
 
             for (GraphNodeCard card : nodeCards.values()) {
                 if (card == gatewayCard) continue;
-                if ("DNS".equalsIgnoreCase(card.getDeviceType())) {
+                String dt = card.getDeviceType();
+                if ("DNS".equalsIgnoreCase(dt)) {
                     dnsList.add(card);
+                } else if ("Router Hop".equalsIgnoreCase(dt)) {
+                    hopList.add(card);
+                } else if ("Discovery Server".equalsIgnoreCase(dt) || "Spring Server".equalsIgnoreCase(dt)) {
+                    serviceList.add(card);
                 } else {
                     deviceList.add(card);
                 }
@@ -522,20 +662,13 @@ public class NetworkTopologyGraphView extends VBox {
                 }
             }
 
-            // Position Devices in a wrapped bottom grid (capped at 6 columns per row)
-            int devCount = deviceList.size();
-            if (devCount > 0) {
-                int cols = Math.min(devCount, 6);
-                double spacingX = Math.min(canvasW / (cols + 1), 180);
-                double startX = centerX - ((cols - 1) * spacingX) / 2.0;
-
-                for (int i = 0; i < devCount; i++) {
-                    int row = i / cols;
-                    int col = i % cols;
-                    double x = startX + col * spacingX - 75;
-                    double y = centerY + 130 + row * 85;
-                    deviceList.get(i).setPosition(x, y);
-                }
+            // Position LAN Devices, Router Hops, and Discovery/Spring Servers in sequential rows below Gateway
+            double nextRowY = placeGridRow(deviceList, centerX, canvasW, centerY + 130);
+            if (!hopList.isEmpty()) {
+                nextRowY = placeGridRow(hopList, centerX, canvasW, nextRowY + 25);
+            }
+            if (!serviceList.isEmpty()) {
+                placeGridRow(serviceList, centerX, canvasW, nextRowY + 25);
             }
         }
 
@@ -543,6 +676,55 @@ public class NetworkTopologyGraphView extends VBox {
         for (GraphEdge edge : edges) {
             edge.update();
         }
+    }
+
+    /**
+     * Distributes a list of node cards evenly around a concentric ring centered at {@code (centerX, centerY)}.
+     *
+     * @param nodes   nodes to place
+     * @param centerX ring center X
+     * @param centerY ring center Y
+     * @param radius  base ring radius
+     */
+    private static void placeRadialRing(List<GraphNodeCard> nodes, double centerX, double centerY, double radius) {
+        int count = nodes.size();
+        for (int i = 0; i < count; i++) {
+            double angle = (2 * Math.PI * i) / count;
+            double r = (count > 8 && (i % 2 == 1)) ? radius * 1.15 : radius;
+            double x = centerX + r * Math.cos(angle) - 75;
+            double y = centerY + r * Math.sin(angle) - 30;
+            nodes.get(i).setPosition(x, y);
+        }
+    }
+
+    /**
+     * Positions a group of node cards in a wrapped horizontal grid (up to 6 columns per row)
+     * and returns the Y coordinate below the final row.
+     *
+     * @param nodes   nodes to position
+     * @param centerX canvas horizontal center
+     * @param canvasW canvas width
+     * @param startY  starting Y coordinate
+     * @return Y coordinate immediately below the last placed row
+     */
+    private static double placeGridRow(List<GraphNodeCard> nodes, double centerX, double canvasW, double startY) {
+        int count = nodes.size();
+        if (count == 0) {
+            return startY;
+        }
+        int cols = Math.min(count, 6);
+        double spacingX = Math.min(canvasW / (cols + 1), 185);
+        double startX = centerX - ((cols - 1) * spacingX) / 2.0;
+        int maxRow = 0;
+        for (int i = 0; i < count; i++) {
+            int row = i / cols;
+            int col = i % cols;
+            maxRow = Math.max(maxRow, row);
+            double x = startX + col * spacingX - 75;
+            double y = startY + row * 85;
+            nodes.get(i).setPosition(x, y);
+        }
+        return startY + (maxRow + 1) * 85;
     }
 
     /**
@@ -735,6 +917,22 @@ public class NetworkTopologyGraphView extends VBox {
         public void setVendor(String vendor) {
             this.vendor = vendor;
             vendorBadge.setText(vendor);
+        }
+
+        /**
+         * Applies a custom accent border/badge color for traceroute hops, Spring Discovery Servers,
+         * and discovered Spring Servers (Green/Yellow/Red).
+         *
+         * @param hexColor accent hex color string (e.g., {@code "#10b981"})
+         * @param dashed   {@code true} to use a dashed border (for intermediate router hops)
+         */
+        public void applyCustomAccent(String hexColor, boolean dashed) {
+            String col = (hexColor != null && !hexColor.isBlank()) ? hexColor : "#38bdf8";
+            String borderStyle = dashed ? "dashed" : "solid";
+            setStyle("-fx-background-color: rgba(30, 41, 59, 0.90); -fx-background-radius: 8px; "
+                    + "-fx-border-color: " + col + "; -fx-border-radius: 8px; "
+                    + "-fx-border-width: 1.5px; -fx-border-style: " + borderStyle + ";");
+            vendorBadge.setStyle("-fx-font-size: 9px; -fx-text-fill: " + col + "; -fx-font-weight: bold;");
         }
 
         /**

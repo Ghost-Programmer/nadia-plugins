@@ -3,10 +3,12 @@ package com.nadia.plugin.network.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nadia.plugin.network.model.ActuatorSnapshot;
+import com.nadia.plugin.network.model.DirectSpringServerConfig;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
 import com.nadia.plugin.network.model.DiscoveredSpringServer.ConnectivityStatus;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig.AuthType;
+import com.nadia.plugin.network.store.DirectSpringServerStore;
 import com.nadia.plugin.network.store.SpringDiscoveryStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,8 +74,14 @@ public class SpringDiscoveryService {
     /** Socket/ICMP reachability timeout in milliseconds for Yellow vs. Red classification. */
     private static final int REACHABILITY_TIMEOUT_MS = 1500;
 
+    /** Prefix for {@link DiscoveredSpringServer#discoveryServerId()} on directly configured servers. */
+    public static final String DIRECT_SERVER_PREFIX = "direct:";
+
     /** Persistence store for configured Spring Discovery Servers. */
     private final SpringDiscoveryStore store;
+
+    /** Persistence store for directly configured standalone Spring Actuator servers. */
+    private final DirectSpringServerStore directStore;
 
     /** Shared HTTP client used for registry queries and Actuator calls. */
     private final HttpClient httpClient;
@@ -87,16 +95,29 @@ public class SpringDiscoveryService {
     /** Latest discovered server list per discovery server ID. */
     private final Map<String, List<DiscoveredSpringServer>> discoveredByRegistry = new ConcurrentHashMap<>();
 
+    /** Latest probed status per directly configured Spring server ID. */
+    private final Map<String, DiscoveredSpringServer> probedDirectServers = new ConcurrentHashMap<>();
+
     /** Latest error message (if any) per discovery server ID from the most recent discovery sweep. */
     private final Map<String, String> lastErrorByRegistry = new ConcurrentHashMap<>();
 
     /**
-     * Constructs a {@code SpringDiscoveryService} with default HTTP client and network reachability probes.
+     * Constructs a {@code SpringDiscoveryService} with default HTTP client and reachability probes.
      *
      * @param store discovery server configuration store
      */
     public SpringDiscoveryService(SpringDiscoveryStore store) {
-        this(store,
+        this(store, new DirectSpringServerStore(null));
+    }
+
+    /**
+     * Constructs a {@code SpringDiscoveryService} with both discovery and direct server stores.
+     *
+     * @param store       discovery server configuration store
+     * @param directStore standalone direct Spring server store
+     */
+    public SpringDiscoveryService(SpringDiscoveryStore store, DirectSpringServerStore directStore) {
+        this(store, directStore,
                 HttpClient.newBuilder()
                         .connectTimeout(CONNECT_TIMEOUT)
                         .followRedirects(HttpClient.Redirect.NORMAL)
@@ -115,7 +136,23 @@ public class SpringDiscoveryService {
     public SpringDiscoveryService(SpringDiscoveryStore store,
                                   HttpClient httpClient,
                                   BiPredicate<String, Integer> hostReachabilityProbe) {
+        this(store, new DirectSpringServerStore(null), httpClient, hostReachabilityProbe);
+    }
+
+    /**
+     * Constructs a {@code SpringDiscoveryService} with explicit stores, HTTP client, and reachability probe.
+     *
+     * @param store                 discovery server configuration store
+     * @param directStore           standalone direct Spring server store
+     * @param httpClient            HTTP client to use
+     * @param hostReachabilityProbe predicate testing whether {@code (host, port)} is reachable
+     */
+    public SpringDiscoveryService(SpringDiscoveryStore store,
+                                  DirectSpringServerStore directStore,
+                                  HttpClient httpClient,
+                                  BiPredicate<String, Integer> hostReachabilityProbe) {
         this.store = store;
+        this.directStore = directStore != null ? directStore : new DirectSpringServerStore(null);
         this.httpClient = httpClient;
         this.hostReachabilityProbe = hostReachabilityProbe != null
                 ? hostReachabilityProbe
@@ -183,8 +220,128 @@ public class SpringDiscoveryService {
     }
 
     /**
+     * Returns all directly configured standalone Spring servers.
+     *
+     * @return immutable list of {@link DirectSpringServerConfig}
+     */
+    public List<DirectSpringServerConfig> listDirectServers() {
+        return directStore.findAll();
+    }
+
+    /**
+     * Saves a standalone direct Spring server configuration.
+     *
+     * @param config direct server configuration to add or update
+     * @return saved configuration
+     */
+    public DirectSpringServerConfig saveDirectServer(DirectSpringServerConfig config) {
+        return directStore.save(config);
+    }
+
+    /**
+     * Deletes a standalone direct Spring server configuration and removes its cached status.
+     *
+     * @param id direct server ID
+     * @return {@code true} if removed
+     */
+    public boolean deleteDirectServer(String id) {
+        probedDirectServers.remove(id);
+        return directStore.delete(id);
+    }
+
+    /**
+     * Probes a single directly configured Spring server for Green / Yellow / Red Actuator connectivity
+     * and caches the result.
+     *
+     * @param config direct server configuration
+     * @return probed {@link DiscoveredSpringServer}
+     */
+    public DiscoveredSpringServer probeDirectServer(DirectSpringServerConfig config) {
+        if (config == null) {
+            throw new IllegalArgumentException("DirectSpringServerConfig must not be null");
+        }
+        String actuatorUrl = config.resolvedActuatorUrl();
+        Instant now = Instant.now();
+        ActuatorAuth auth = new ActuatorAuth(
+                config.actuatorAuthType(),
+                config.actuatorUsername(),
+                config.actuatorPasswordOrToken(),
+                config.actuatorHeaderName());
+
+        HttpProbeResult healthRes = sendActuatorGet(actuatorUrl + "/health", auth);
+        if (!healthRes.isSuccess() && healthRes.statusCode == 404) {
+            healthRes = sendActuatorGet(actuatorUrl, auth);
+        }
+
+        ConnectivityStatus connStatus;
+        String detail;
+        if (healthRes.isSuccess()) {
+            connStatus = ConnectivityStatus.GREEN;
+            String reported = "UP";
+            if (healthRes.body != null && !healthRes.body.isBlank()) {
+                try {
+                    reported = textOrDefault(objectMapper.readTree(healthRes.body).path("status"), "UP");
+                } catch (Exception ignored) {
+                    // Non-JSON 200 OK still qualifies as Green
+                }
+            }
+            detail = "Actuator " + reported + " (HTTP " + healthRes.statusCode + ")";
+        } else if (hostReachabilityProbe.test(config.host(), config.port())) {
+            connStatus = ConnectivityStatus.YELLOW;
+            detail = "IP reachable, Actuator failed: " + formatActuatorFailure(healthRes);
+        } else {
+            connStatus = ConnectivityStatus.RED;
+            detail = "Host unavailable (" + config.host() + ":" + config.port() + ")";
+        }
+
+        DiscoveredSpringServer result = new DiscoveredSpringServer(
+                DIRECT_SERVER_PREFIX + config.id(),
+                DIRECT_SERVER_PREFIX + config.id(),
+                "Direct Servers",
+                config.name(),
+                config.host(),
+                config.host(),
+                config.port(),
+                actuatorUrl,
+                connStatus == ConnectivityStatus.GREEN ? "UP" : "UNKNOWN",
+                connStatus,
+                detail,
+                now
+        );
+        probedDirectServers.put(config.id(), result);
+        return result;
+    }
+
+    /**
+     * Probes every directly configured Spring server and returns the updated list.
+     *
+     * @return list of probed direct servers
+     */
+    public List<DiscoveredSpringServer> probeAllDirectServers() {
+        List<DiscoveredSpringServer> results = new ArrayList<>();
+        for (DirectSpringServerConfig cfg : directStore.findAll()) {
+            results.add(probeDirectServer(cfg));
+        }
+        return List.copyOf(results);
+    }
+
+    /**
+     * Returns the latest cached probe result for a direct server, or a placeholder RED/unchecked
+     * representation if it has not been probed yet.
+     *
+     * @param config direct server configuration
+     * @return cached or initial {@link DiscoveredSpringServer}
+     */
+    public Optional<DiscoveredSpringServer> getCachedDirectServer(DirectSpringServerConfig config) {
+        if (config == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(probedDirectServers.get(config.id()));
+    }
+
+    /**
      * Returns a flattened immutable list of all cached discovered servers across every configured
-     * discovery server, preserving configuration order.
+     * discovery server plus all directly configured Spring servers, preserving configuration order.
      *
      * @return flattened list of {@link DiscoveredSpringServer}
      */
@@ -193,11 +350,18 @@ public class SpringDiscoveryService {
         for (SpringDiscoveryServerConfig cfg : store.findAll()) {
             all.addAll(discoveredByRegistry.getOrDefault(cfg.id(), List.of()));
         }
+        for (DirectSpringServerConfig direct : directStore.findAll()) {
+            DiscoveredSpringServer cached = probedDirectServers.get(direct.id());
+            if (cached != null) {
+                all.add(cached);
+            }
+        }
         return List.copyOf(all);
     }
 
     /**
-     * Queries every configured discovery server and probes all discovered instances.
+     * Queries every configured discovery server and probes all discovered instances as well as
+     * all directly configured Spring servers.
      *
      * @return map of discovery server ID to its freshly discovered &amp; probed instances
      */
@@ -206,6 +370,7 @@ public class SpringDiscoveryService {
         for (SpringDiscoveryServerConfig cfg : store.findAll()) {
             results.put(cfg.id(), discoverServers(cfg));
         }
+        probeAllDirectServers();
         return results;
     }
 
@@ -258,7 +423,7 @@ public class SpringDiscoveryService {
         if (server == null) {
             throw new IllegalArgumentException("DiscoveredSpringServer must not be null");
         }
-        SpringDiscoveryServerConfig cfg = store.findById(server.discoveryServerId()).orElse(null);
+        ActuatorAuth auth = resolveActuatorAuth(server);
         String actuatorBase = server.actuatorUrl();
         Instant now = Instant.now();
 
@@ -270,11 +435,11 @@ public class SpringDiscoveryService {
         ConnectivityStatus status;
         String detail;
 
-        HttpProbeResult healthProbe = sendActuatorGet(actuatorBase + "/health", cfg);
+        HttpProbeResult healthProbe = sendActuatorGet(actuatorBase + "/health", auth);
         boolean actuatorConnected = healthProbe.isSuccess();
         if (!actuatorConnected && healthProbe.statusCode == 404) {
             // Some services disable /health but expose root /actuator
-            HttpProbeResult rootProbe = sendActuatorGet(actuatorBase, cfg);
+            HttpProbeResult rootProbe = sendActuatorGet(actuatorBase, auth);
             if (rootProbe.isSuccess()) {
                 actuatorConnected = true;
                 detail = "Actuator connected (root 200 OK; /health disabled)";
@@ -332,7 +497,7 @@ public class SpringDiscoveryService {
 
         // 2. Fetch root /actuator links to know exposed endpoints
         List<String> endpoints = new ArrayList<>();
-        HttpProbeResult rootRes = sendActuatorGet(actuatorBase, cfg);
+        HttpProbeResult rootRes = sendActuatorGet(actuatorBase, auth);
         if (rootRes.isSuccess() && rootRes.body != null) {
             try {
                 JsonNode links = objectMapper.readTree(rootRes.body).path("_links");
@@ -352,7 +517,7 @@ public class SpringDiscoveryService {
         String appVersion = "";
         String javaVersion = "";
         String springBootVersion = "";
-        HttpProbeResult infoRes = sendActuatorGet(actuatorBase + "/info", cfg);
+        HttpProbeResult infoRes = sendActuatorGet(actuatorBase + "/info", auth);
         if (infoRes.isSuccess() && infoRes.body != null && !infoRes.body.isBlank()) {
             try {
                 JsonNode info = objectMapper.readTree(infoRes.body);
@@ -370,23 +535,23 @@ public class SpringDiscoveryService {
         }
 
         // 4. Fetch core Micrometer metrics from /actuator/metrics/<name>
-        double systemCpu = fetchSingleMetricValue(actuatorBase, "system.cpu.usage", cfg);
-        double processCpu = fetchSingleMetricValue(actuatorBase, "process.cpu.usage", cfg);
-        long memUsed = (long) fetchSingleMetricValue(actuatorBase, "jvm.memory.used", cfg);
-        long memMax = (long) fetchSingleMetricValue(actuatorBase, "jvm.memory.max", cfg);
-        int threadsLive = (int) fetchSingleMetricValue(actuatorBase, "jvm.threads.live", cfg);
-        int threadsPeak = (int) fetchSingleMetricValue(actuatorBase, "jvm.threads.peak", cfg);
-        int threadsDaemon = (int) fetchSingleMetricValue(actuatorBase, "jvm.threads.daemon", cfg);
-        double uptimeSecs = fetchSingleMetricValue(actuatorBase, "process.uptime", cfg);
+        double systemCpu = fetchSingleMetricValue(actuatorBase, "system.cpu.usage", auth);
+        double processCpu = fetchSingleMetricValue(actuatorBase, "process.cpu.usage", auth);
+        long memUsed = (long) fetchSingleMetricValue(actuatorBase, "jvm.memory.used", auth);
+        long memMax = (long) fetchSingleMetricValue(actuatorBase, "jvm.memory.max", auth);
+        int threadsLive = (int) fetchSingleMetricValue(actuatorBase, "jvm.threads.live", auth);
+        int threadsPeak = (int) fetchSingleMetricValue(actuatorBase, "jvm.threads.peak", auth);
+        int threadsDaemon = (int) fetchSingleMetricValue(actuatorBase, "jvm.threads.daemon", auth);
+        double uptimeSecs = fetchSingleMetricValue(actuatorBase, "process.uptime", auth);
 
         if (diskFree < 0) {
-            diskFree = (long) fetchSingleMetricValue(actuatorBase, "disk.free", cfg);
+            diskFree = (long) fetchSingleMetricValue(actuatorBase, "disk.free", auth);
         }
         if (diskTotal < 0) {
-            diskTotal = (long) fetchSingleMetricValue(actuatorBase, "disk.total", cfg);
+            diskTotal = (long) fetchSingleMetricValue(actuatorBase, "disk.total", auth);
         }
 
-        HttpMetricStats httpStats = fetchHttpMetrics(actuatorBase, cfg);
+        HttpMetricStats httpStats = fetchHttpMetrics(actuatorBase, auth);
 
         updateCachedServerStatus(server, status, detail, now);
 
@@ -828,6 +993,28 @@ public class SpringDiscoveryService {
     }
 
     /**
+     * Resolves Actuator authentication credentials from either the parent Discovery Server or
+     * a directly configured {@link DirectSpringServerConfig}.
+     *
+     * @param server target discovered or direct server
+     * @return resolved {@link ActuatorAuth}, or {@code null} when unauthenticated
+     */
+    private ActuatorAuth resolveActuatorAuth(DiscoveredSpringServer server) {
+        String parentId = server.discoveryServerId();
+        if (parentId != null && parentId.startsWith(DIRECT_SERVER_PREFIX)) {
+            String directId = parentId.substring(DIRECT_SERVER_PREFIX.length());
+            return directStore.findById(directId)
+                    .map(c -> new ActuatorAuth(c.actuatorAuthType(), c.actuatorUsername(),
+                            c.actuatorPasswordOrToken(), c.actuatorHeaderName()))
+                    .orElse(null);
+        }
+        return store.findById(parentId)
+                .map(c -> new ActuatorAuth(c.actuatorAuthType(), c.actuatorUsername(),
+                        c.actuatorPasswordOrToken(), c.actuatorHeaderName()))
+                .orElse(null);
+    }
+
+    /**
      * Sends an HTTP GET request to an Actuator endpoint with the configured Actuator authentication headers.
      *
      * @param url    full Actuator URL
@@ -835,14 +1022,28 @@ public class SpringDiscoveryService {
      * @return {@link HttpProbeResult}
      */
     private HttpProbeResult sendActuatorGet(String url, SpringDiscoveryServerConfig config) {
+        ActuatorAuth auth = config != null
+                ? new ActuatorAuth(config.actuatorAuthType(), config.actuatorUsername(),
+                config.actuatorPasswordOrToken(), config.actuatorHeaderName())
+                : null;
+        return sendActuatorGet(url, auth);
+    }
+
+    /**
+     * Sends an HTTP GET request to an Actuator endpoint with explicit {@link ActuatorAuth} credentials.
+     *
+     * @param url  full Actuator URL
+     * @param auth optional Actuator auth credentials
+     * @return {@link HttpProbeResult}
+     */
+    private HttpProbeResult sendActuatorGet(String url, ActuatorAuth auth) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(REQUEST_TIMEOUT)
                     .header("Accept", "application/json");
-            if (config != null) {
-                applyAuth(builder, config.actuatorAuthType(), config.actuatorUsername(),
-                        config.actuatorPasswordOrToken(), config.actuatorHeaderName());
+            if (auth != null) {
+                applyAuth(builder, auth.authType, auth.username, auth.passwordOrToken, auth.headerName);
             }
             HttpResponse<String> resp = httpClient.send(builder.GET().build(), HttpResponse.BodyHandlers.ofString());
             return new HttpProbeResult(resp.statusCode(), resp.body(), null);
@@ -856,11 +1057,11 @@ public class SpringDiscoveryService {
      *
      * @param actuatorBase base Actuator URL
      * @param metricName   Micrometer metric name
-     * @param config       optional discovery config for Actuator auth
+     * @param auth         optional Actuator auth credentials
      * @return metric value or {@code -1.0} if unavailable
      */
-    private double fetchSingleMetricValue(String actuatorBase, String metricName, SpringDiscoveryServerConfig config) {
-        HttpProbeResult res = sendActuatorGet(actuatorBase + "/metrics/" + metricName, config);
+    private double fetchSingleMetricValue(String actuatorBase, String metricName, ActuatorAuth auth) {
+        HttpProbeResult res = sendActuatorGet(actuatorBase + "/metrics/" + metricName, auth);
         if (!res.isSuccess() || res.body == null || res.body.isBlank()) {
             return -1.0;
         }
@@ -881,11 +1082,11 @@ public class SpringDiscoveryService {
      * Fetches {@code http.server.requests} count, mean latency (ms), and max latency (ms).
      *
      * @param actuatorBase base Actuator URL
-     * @param config       optional discovery config for Actuator auth
+     * @param auth         optional Actuator auth credentials
      * @return {@link HttpMetricStats}
      */
-    private HttpMetricStats fetchHttpMetrics(String actuatorBase, SpringDiscoveryServerConfig config) {
-        HttpProbeResult res = sendActuatorGet(actuatorBase + "/metrics/http.server.requests", config);
+    private HttpMetricStats fetchHttpMetrics(String actuatorBase, ActuatorAuth auth) {
+        HttpProbeResult res = sendActuatorGet(actuatorBase + "/metrics/http.server.requests", auth);
         if (!res.isSuccess() || res.body == null || res.body.isBlank()) {
             return new HttpMetricStats(-1L, -1.0, -1.0);
         }
@@ -979,6 +1180,15 @@ public class SpringDiscoveryService {
                                           ConnectivityStatus newStatus,
                                           String newDetail,
                                           Instant checkedAt) {
+        if (server.discoveryServerId() != null && server.discoveryServerId().startsWith(DIRECT_SERVER_PREFIX)) {
+            String directId = server.discoveryServerId().substring(DIRECT_SERVER_PREFIX.length());
+            probedDirectServers.put(directId, new DiscoveredSpringServer(
+                    server.instanceId(), server.discoveryServerId(), server.discoveryServerName(),
+                    server.appName(), server.host(), server.ipAddress(), server.port(),
+                    server.actuatorUrl(), newStatus == ConnectivityStatus.GREEN ? "UP" : "UNKNOWN",
+                    newStatus, newDetail, checkedAt));
+            return;
+        }
         List<DiscoveredSpringServer> existing = discoveredByRegistry.get(server.discoveryServerId());
         if (existing == null || existing.isEmpty()) {
             return;
@@ -1197,4 +1407,9 @@ public class SpringDiscoveryService {
      * Internal aggregate holder for {@code http.server.requests} metric statistics.
      */
     private record HttpMetricStats(long count, double meanMs, double maxMs) {}
+
+    /**
+     * Internal credential holder for authenticated Spring Boot Actuator requests.
+     */
+    private record ActuatorAuth(AuthType authType, String username, String passwordOrToken, String headerName) {}
 }
