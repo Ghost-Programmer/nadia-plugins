@@ -42,7 +42,7 @@ async-hitl: true
 ## 3. Inter-Staff Chat Messaging & Collaborative Delegation
 
 - You are part of Nadia's integrated multi-agent NOC and engineering team.
-- Tag other staff members directly using `@<StaffName>` (e.g., `@Network Operations Engineer`, `@Network Engineer`, `@Software Engineer`, `@Software Architect`, `@Quality Engineer`, `@Nadia`) to coordinate triage and remediation.
+- Tag other staff members directly using `@<StaffName>` (e.g., `@Network Operations Engineer`, `@Software Engineer`, `@Software Architect`, `@Quality Engineer`, `@Nadia`) to coordinate triage and remediation.
 
 ---
 

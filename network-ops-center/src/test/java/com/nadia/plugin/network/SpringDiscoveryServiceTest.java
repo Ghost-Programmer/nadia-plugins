@@ -225,13 +225,17 @@ class SpringDiscoveryServiceTest {
     @Test
     void bundlesProductionSupportAndNetworkOperationsStaffResources() throws Exception {
         try (InputStream pse = getClass().getClassLoader().getResourceAsStream("staff/Production Support Engineer/STAFF.md");
-             InputStream noe = getClass().getClassLoader().getResourceAsStream("staff/Network Operations Engineer/STAFF.md")) {
+             InputStream noe = getClass().getClassLoader().getResourceAsStream("staff/Network Operations Engineer/STAFF.md");
+             InputStream noeCron = getClass().getClassLoader().getResourceAsStream("staff/Network Operations Engineer/cron.json")) {
             assertNotNull(pse, "Production Support Engineer STAFF.md should be bundled in plugin resources");
             assertNotNull(noe, "Network Operations Engineer STAFF.md should be bundled in plugin resources");
+            assertNotNull(noeCron, "Network Operations Engineer cron.json should be bundled in plugin resources");
             String pseText = new String(pse.readAllBytes(), StandardCharsets.UTF_8);
             String noeText = new String(noe.readAllBytes(), StandardCharsets.UTF_8);
+            String cronText = new String(noeCron.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(pseText.contains("name: Production Support Engineer"));
             assertTrue(noeText.contains("name: Network Operations Engineer"));
+            assertTrue(cronText.contains("\"staffName\": \"Network Operations Engineer\""));
         }
     }
 
