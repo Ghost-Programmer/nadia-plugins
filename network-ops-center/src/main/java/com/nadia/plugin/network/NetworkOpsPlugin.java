@@ -104,7 +104,7 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         NocEventBus.EVENT_SYSTEM_DATA_REVIEW,
                         "*",
                         "*",
-                        "Network Operations Engineer",
+                        "Production Support Engineer",
                         """
                         ## NOC SYSTEM DATA REVIEW
                         A monitored system reported a data change across the NOC fleet:
@@ -116,11 +116,11 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         {3}
                         ```
 
-                        Review the full monitored-systems JSON snapshot above for anomalies, unhealthy/down Spring Actuator or Docker instances, resource spikes, or cascading impacts. Collaborate with `@Production Support Engineer` if Spring application triage is required, and record key findings in the executive brief.
+                        Review the full monitored-systems JSON snapshot above for anomalies, unhealthy/down Spring Actuator or Docker instances, resource spikes, or cascading impacts. Collaborate with `@Network Operations Engineer` if network or infrastructure triage is required, and record key findings in the executive brief.
                         """,
                         true,
                         80,
-                        "Routes unified Spring Actuator & Docker telemetry data-change reviews (with full monitored systems JSON snapshot) to Network Operations Engineer."
+                        "Routes unified Spring Actuator & Docker telemetry data-change reviews (with full monitored systems JSON snapshot) to Production Support Engineer."
                 ),
                 new PluginStaffEventTriggerDescriptor(
                         PLUGIN_ID,
@@ -129,7 +129,7 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         NocEventBus.EVENT_COMPOSE_COMPLETED,
                         "*",
                         "*failed*",
-                        "Network Operations Engineer",
+                        "Production Support Engineer",
                         """
                         ## NOC ALERT: DOCKER COMPOSE DEPLOYMENT FAILURE
                         A Docker Compose deployment failed in the Network Operations Center:
@@ -142,7 +142,7 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         """,
                         true,
                         75,
-                        "Routes failed Docker Compose deployments from the NOC Docker Deployment panel to Network Operations Engineer."
+                        "Routes failed Docker Compose deployments from the NOC Docker Deployment panel to Production Support Engineer."
                 ),
                 new PluginStaffEventTriggerDescriptor(
                         PLUGIN_ID,
@@ -151,7 +151,7 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         NocEventBus.EVENT_MONITORED_SYSTEM_ADDED,
                         "*",
                         "*",
-                        "Network Operations Engineer",
+                        "Production Support Engineer",
                         """
                         ## NOC NOTIFICATION: NEW MONITORED SYSTEM
                         A new system was added to Monitored Systems:
@@ -162,7 +162,7 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         """,
                         false,
                         50,
-                        "Optional trigger notifying Network Operations Engineer whenever a new Spring instance or Docker container appears."
+                        "Optional trigger notifying Production Support Engineer whenever a new Spring instance or Docker container appears."
                 ),
                 new PluginStaffEventTriggerDescriptor(
                         PLUGIN_ID,
@@ -171,7 +171,7 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         NocEventBus.EVENT_SYSTEM_ACTION,
                         "*",
                         "*",
-                        "Network Operations Engineer",
+                        "Production Support Engineer",
                         """
                         ## NOC AUDIT: OPERATOR SYSTEM ACTION
                         An operator triggered a manual action in Monitored Systems:

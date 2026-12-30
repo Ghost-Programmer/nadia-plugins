@@ -151,6 +151,7 @@ class NocEventBusTest {
         verify(ctx).registerStaffEventTriggers(argThat(triggers ->
                 triggers != null
                         && triggers.size() == 4
+                        && triggers.stream().allMatch(t -> "Production Support Engineer".equals(t.staffName()))
                         && triggers.stream().anyMatch(t -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(t.pattern2()))));
     }
 }
