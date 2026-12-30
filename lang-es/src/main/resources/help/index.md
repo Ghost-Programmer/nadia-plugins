@@ -9,21 +9,30 @@ Spanish / Español [es] UI and AI Language Pack PF4J plugin for Nadia.
 - **Plugin ID**: `lang-es`
 - **Category**: Language Packs
 - **Core Purpose**: Spanish / Español [es] UI and AI Language Pack PF4J plugin for Nadia.
-- **Localization Language Pack**: Supplies translated UI strings and locale formatting rules for the N.A.D.I.A. desktop workspace.
+- **Localization Pack**: Translates N.A.D.I.A.'s desktop UI menus, tabs, tooltips, and dialogs into this locale.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-### Settings & Configuration Interface
+Language packs localize the N.A.D.I.A. desktop interface. Once activated, you can also chat with any Staff Persona in this language and ask Nadia to reply in the matching locale.
 
-- **View → Language** or **File → Settings → General**: Select this language pack to switch N.A.D.I.A.'s interface text immediately.
+### Example Chat Prompts
 
-## 3. Events & Cron Jobs
+- *"Respond in the language of the active Lang Es pack and summarize my open Kanban tasks."*
+- *"Draft my daily Executive Brief in the Lang Es locale."*
 
-This plugin operates **on-demand** when invoked by the user, a Staff Persona, or an external Skill/Workflow. It does not register standalone Staff Events or background Cron Jobs of its own.
+## 3. How to Use All Provided Interfaces
 
-## 4. Step-by-Step Instructions
+### Settings UI
 
-1. Verify **Lang Es** is enabled under **File → Settings → Plugins**.
-2. Open **View → Language** (or **File → Settings → General**).
-3. Select **Lang Es** from the language list.
-4. N.A.D.I.A.'s menus, tabs, and dialogs refresh live without restarting.
+- **View → Language** (or **File → Settings → General**): Select **Lang Es** to switch the UI language live.
+
+## 4. Events & Cron Jobs
+
+This plugin runs **on-demand** when invoked from the UI, an AI Chat session, a Skill, or a custom Cron Job. It does not register standalone Staff Events or background Cron Jobs of its own.
+
+## 5. Step-by-Step Instructions
+
+1. Open **File → Settings → Plugins** and verify `lang-es` is enabled.
+2. Click **View → Language** in the top menu bar.
+3. Choose **Lang Es** from the menu.
+4. Confirm that menus, tabs, and dialogs update immediately.

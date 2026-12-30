@@ -12,7 +12,22 @@ Interactive Leaflet.js World Map Viewer plugin for N.A.D.I.A. featuring live Ope
 - **Rich Incident Cards**: Displays pulsing radial markers and detailed dark telemetry cards on hover/click for **Earthquakes**, **WHO Health Outbreaks**, **Cyber Threats (`🛡️`)**, and **Internet Outages (`📡`)**.
 - **AI Staff Integration**: Exposes map tools (`showMap`, `addMapPin`, `removeMapPin`, `setFlag`, etc.) so any authorized Staff Persona (such as *Network Operations Engineer* or *Global Threat Analyst*) can plot live intelligence directly on the map.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
+
+Any authorized **Staff Persona** in a **Chat** session (such as *Network Operations Engineer*, *Chief of Staff*, or *Research Analyst*) can open the World Map and plot pins, country flags, and live intelligence directly via the plugin's tools (`showMap`, `addMapPin`, `removeMapPin`, `setFlag`).
+
+### Example Chat Prompts
+
+- **Plot Cyber Threats & Outages**:
+  > *"Open the World Map and plot the top 3 active global Internet outages as orange `outage` pins and recent critical cyber threats as purple `cyber` pins with country flags."*
+- **Plot Custom Locations or Incidents**:
+  > *"Add a map pin at Frankfurt (50.1109, 8.6821) titled 'EU Core Gateway' in category `cyber` with a summary of the current BGP latency alert."*
+- **Clean Up Pins**:
+  > *"Remove the resolved outage pin `pin-b02c20a8` from the World Map."*
+- **Live Layer Exploration**:
+  > *"Open the World Map, focus on the Pacific Rim, and summarize the latest USGS earthquakes and WHO health alerts plotted there."*
+
+## 3. How to Use All Provided UI Interfaces
 
 ### Interactive World Map Dockable (`View → World Map`)
 

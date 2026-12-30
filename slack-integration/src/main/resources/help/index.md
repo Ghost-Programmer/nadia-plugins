@@ -9,26 +9,40 @@ Slack Socket Mode Bot, Automated System Alerting, Markdown-to-mrkdwn Converter, 
 - **Plugin ID**: `slack-integration`
 - **Category**: Messaging & Omnichannel
 - **Core Purpose**: Slack Socket Mode Bot, Automated System Alerting, Markdown-to-mrkdwn Converter, Agent Notification Tools, and Settings Tab PF4J plugin for Nadia.
-- **Omnichannel Messaging**: Bridges external messaging traffic into N.A.D.I.A.'s Omnichannel Gateway so staff personas can receive and respond to messages.
-- **Health Diagnostics**: Registers automated health probes in **System → Diagnostics** to verify configuration and runtime connectivity.
+- **Omnichannel Bridge**: Connects external messaging channels to N.A.D.I.A.'s Omnichannel Gateway so AI Staff Personas can receive, route, and reply to messages automatically.
+- **Diagnostics Probe**: Registers health checks in **System → Diagnostics** to verify connectivity and credentials.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-### Settings & Configuration Interface
+When enabled and configured, **Slack Integration** lets AI Staff Personas both **receive** inbound messages through N.A.D.I.A.'s Omnichannel Gateway and **send** outbound replies or alerts using the plugin's agent tools.
 
-- **File → Settings → Plugins**: Enable/disable the plugin and configure its properties in its Settings tab.
+### Example Chat Prompts
 
-Access this plugin through **View** (for UI dockables), **File → Settings** (for configuration), and **Chat** (for AI-assisted workflows).
+- *"Send a status update via Slack Integration summarizing today's Executive Brief."*
+- *"Check recent inbound messages received from Slack Integration and draft replies for my approval."*
+- *"Verify my Slack Integration connection health and report any delivery errors."*
 
-## 3. Events & Cron Jobs
+## 3. How to Use All Provided Interfaces
+
+### Workspace UI View
+
+- **Open the View**: Click **View → Slack Integration** in the top menu bar to open the plugin's dockable workspace tab.
+- **Available UI Tabs / Sections**: 💬.
+- **Docking & Layout**: Drag the tab header to split side-by-side with Chat, World Map, or other panels; close the tab anytime and reopen from **View**.
+
+### Settings UI
+
+- **File → Settings → Plugins**: Configure credentials and toggle the plugin on or off.
+
+## 4. Events & Cron Jobs
 
 ### Background Service Listeners
 
-- Runs a managed PF4J `NadiaBackgroundServiceExtension` listener while enabled to handle real-time inbound/outbound messages and periodic polling.
+- Runs a managed PF4J background service while enabled to listen for incoming events/messages and keep telemetry synchronized.
 
-## 4. Step-by-Step Instructions
+## 5. Step-by-Step Instructions
 
-1. **Enable the Plugin**: Open **File → Settings → Plugins** and ensure `slack-integration` is installed and enabled.
-2. **Configure Credentials / Endpoints**: Open **File → Settings** and fill in any required API keys, tokens, or connection URLs for **Slack Integration**, then click **Save**.
-3. **Use in Workflows**: Interact with **Slack Integration** via the workspace UI or Chat.
-4. **Review Automation**: Inspect active triggers under **File → Settings → Staff Events** and recurring schedules under **System → Scheduled Jobs**.
+1. **Enable the Plugin**: Go to **File → Settings → Plugins** and verify `slack-integration` is enabled.
+2. **Configure Settings**: Open **File → Settings** → **Slack Integration** tab, enter any required API keys, tokens, or endpoints, and click **Save**.
+3. **Use the UI**: Open **View → Slack Integration** to explore live data, run actions, and manage settings visually.
+4. **Automate (Optional)**: Combine this plugin's AI tools with a recurring schedule in **System → Scheduled Jobs** or a reactive rule in **File → Settings → Staff Events**.

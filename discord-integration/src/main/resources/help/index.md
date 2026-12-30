@@ -9,24 +9,32 @@ Discord Webhook & Gateway Omnichannel Messaging PF4J plugin for Nadia.
 - **Plugin ID**: `discord-integration`
 - **Category**: Messaging & Omnichannel
 - **Core Purpose**: Discord Webhook & Gateway Omnichannel Messaging PF4J plugin for Nadia.
-- **Omnichannel Messaging**: Bridges external messaging traffic into N.A.D.I.A.'s Omnichannel Gateway so staff personas can receive and respond to messages.
-- **Health Diagnostics**: Registers automated health probes in **System → Diagnostics** to verify configuration and runtime connectivity.
+- **Omnichannel Bridge**: Connects external messaging channels to N.A.D.I.A.'s Omnichannel Gateway so AI Staff Personas can receive, route, and reply to messages automatically.
+- **Diagnostics Probe**: Registers health checks in **System → Diagnostics** to verify connectivity and credentials.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-### Settings & Configuration Interface
+When enabled and configured, **Discord Integration** lets AI Staff Personas both **receive** inbound messages through N.A.D.I.A.'s Omnichannel Gateway and **send** outbound replies or alerts using the plugin's agent tools.
 
-- **File → Settings → Plugins**: Enable/disable the plugin and configure its properties in its Settings tab.
+### Example Chat Prompts
 
-Access this plugin through **View** (for UI dockables), **File → Settings** (for configuration), and **Chat** (for AI-assisted workflows).
+- *"Send a status update via Discord Integration summarizing today's Executive Brief."*
+- *"Check recent inbound messages received from Discord Integration and draft replies for my approval."*
+- *"Verify my Discord Integration connection health and report any delivery errors."*
 
-## 3. Events & Cron Jobs
+## 3. How to Use All Provided Interfaces
 
-This plugin operates **on-demand** when invoked by the user, a Staff Persona, or an external Skill/Workflow. It does not register standalone Staff Events or background Cron Jobs of its own.
+### Settings UI
 
-## 4. Step-by-Step Instructions
+- **File → Settings → Plugins**: Configure credentials and toggle the plugin on or off.
 
-1. **Enable the Plugin**: Open **File → Settings → Plugins** and ensure `discord-integration` is installed and enabled.
-2. **Configure Credentials / Endpoints**: Open **File → Settings** and fill in any required API keys, tokens, or connection URLs for **Discord Integration**, then click **Save**.
-3. **Use in Workflows**: Interact with **Discord Integration** via the workspace UI or Chat.
-4. **Optional Automation**: Pair this plugin's tools with a custom Staff Event Trigger (**File → Settings → Staff Events**) or Cron Job (**System → Scheduled Jobs**) to automate recurring checks.
+## 4. Events & Cron Jobs
+
+This plugin runs **on-demand** when invoked from the UI, an AI Chat session, a Skill, or a custom Cron Job. It does not register standalone Staff Events or background Cron Jobs of its own.
+
+## 5. Step-by-Step Instructions
+
+1. **Enable the Plugin**: Go to **File → Settings → Plugins** and verify `discord-integration` is enabled.
+2. **Configure Settings**: Open **File → Settings** → **Discord Integration** tab, enter any required API keys, tokens, or endpoints, and click **Save**.
+3. **Run via AI Chat**: Open a **Chat** tab, pick a Staff Persona, and paste one of the Example Chat Prompts from Section 2.
+4. **Automate (Optional)**: Combine this plugin's AI tools with a recurring schedule in **System → Scheduled Jobs** or a reactive rule in **File → Settings → Staff Events**.

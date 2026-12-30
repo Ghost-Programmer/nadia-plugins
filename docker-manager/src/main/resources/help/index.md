@@ -9,19 +9,26 @@ Docker container lifecycle, log inspection, health auditing, and sandboxed conta
 - **Plugin ID**: `docker-manager`
 - **Category**: Operations & Monitoring
 - **Core Purpose**: Docker container lifecycle, log inspection, health auditing, and sandboxed container execution PF4J plugin for Nadia.
-- **Health Diagnostics**: Registers automated health probes in **System → Diagnostics** to verify configuration and runtime connectivity.
+- **Diagnostics Probe**: Registers health checks in **System → Diagnostics** to verify connectivity and credentials.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-Access this plugin through **View** (for UI dockables), **File → Settings** (for configuration), and **Chat** (for AI-assisted workflows).
+Ask any authorized **Staff Persona** in a **Chat** session to work with **Docker Manager**. Nadia can summarize its data, trigger actions, or combine its output with Kanban tasks, Executive Briefs, and other plugins.
 
-## 3. Events & Cron Jobs
+### Example Chat Prompts
 
-This plugin operates **on-demand** when invoked by the user, a Staff Persona, or an external Skill/Workflow. It does not register standalone Staff Events or background Cron Jobs of its own.
+- *"List all running Docker containers, their uptime, and any containers in an unhealthy or exited state."*
+- *"Inspect the last 50 log lines of my web container and diagnose any startup errors."*
 
-## 4. Step-by-Step Instructions
+## 3. How to Use All Provided Interfaces
 
-1. **Enable the Plugin**: Open **File → Settings → Plugins** and ensure `docker-manager` is installed and enabled.
-2. **Verify Configuration**: Open **System → Diagnostics** and run the plugin's health probe (if available) to confirm readiness.
-3. **Use in Workflows**: Interact with **Docker Manager** via the workspace UI or Chat.
-4. **Optional Automation**: Pair this plugin's tools with a custom Staff Event Trigger (**File → Settings → Staff Events**) or Cron Job (**System → Scheduled Jobs**) to automate recurring checks.
+## 4. Events & Cron Jobs
+
+This plugin runs **on-demand** when invoked from the UI, an AI Chat session, a Skill, or a custom Cron Job. It does not register standalone Staff Events or background Cron Jobs of its own.
+
+## 5. Step-by-Step Instructions
+
+1. **Enable the Plugin**: Go to **File → Settings → Plugins** and verify `docker-manager` is enabled.
+2. **Run Diagnostics**: Open **System → Diagnostics** and click **Run All** to verify the plugin's health probe passes.
+3. **Run via AI Chat**: Open a **Chat** tab, pick a Staff Persona, and paste one of the Example Chat Prompts from Section 2.
+4. **Automate (Optional)**: Combine this plugin's AI tools with a recurring schedule in **System → Scheduled Jobs** or a reactive rule in **File → Settings → Staff Events**.

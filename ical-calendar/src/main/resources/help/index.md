@@ -10,19 +10,29 @@ Interactive iCalendar (.ics/.ical) file viewer, editor, and AI scheduling tools 
 - **Category**: Productivity & Content
 - **Core Purpose**: Interactive iCalendar (.ics/.ical) file viewer, editor, and AI scheduling tools PF4J plugin for Nadia with Day, Week, Month, and Year views and Project Files integration.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-### Workspace Dockable Views
+Ask any authorized **Staff Persona** in a **Chat** session to work with **ICAL Calendar**. Nadia can summarize its data, trigger actions, or combine its output with Kanban tasks, Executive Briefs, and other plugins.
 
-- **📅 iCal Calendar** (`ical-calendar`): Open from the top **View** menu or Left Side Panel quick-launch to interact with the plugin's visual interface.
+### Example Chat Prompts
 
-## 3. Events & Cron Jobs
+- *"What meetings and events do I have on my calendar for today and tomorrow?"*
+- *"Summarize this week's schedule and flag any back-to-back conflicts."*
 
-This plugin operates **on-demand** when invoked by the user, a Staff Persona, or an external Skill/Workflow. It does not register standalone Staff Events or background Cron Jobs of its own.
+## 3. How to Use All Provided Interfaces
 
-## 4. Step-by-Step Instructions
+### Workspace UI View
 
-1. **Enable the Plugin**: Open **File → Settings → Plugins** and ensure `ical-calendar` is installed and enabled.
-2. **Verify Configuration**: Open **System → Diagnostics** and run the plugin's health probe (if available) to confirm readiness.
-3. **Open the Workspace View**: Launch **📅 iCal Calendar** from the **View** menu to monitor data and execute actions interactively.
-4. **Optional Automation**: Pair this plugin's tools with a custom Staff Event Trigger (**File → Settings → Staff Events**) or Cron Job (**System → Scheduled Jobs**) to automate recurring checks.
+- **Open the View**: Click **View → 📅 iCal Calendar** (dockable ID `ical-calendar`) or select it from the collapsible Left Side Panel.
+- **Docking & Layout**: Drag the tab header to split side-by-side with Chat, World Map, or other panels; close the tab anytime and reopen from **View**.
+
+## 4. Events & Cron Jobs
+
+This plugin runs **on-demand** when invoked from the UI, an AI Chat session, a Skill, or a custom Cron Job. It does not register standalone Staff Events or background Cron Jobs of its own.
+
+## 5. Step-by-Step Instructions
+
+1. **Enable the Plugin**: Go to **File → Settings → Plugins** and verify `ical-calendar` is enabled.
+2. **Run Diagnostics**: Open **System → Diagnostics** and click **Run All** to verify the plugin's health probe passes.
+3. **Use the UI**: Open **View → 📅 iCal Calendar** to explore live data, run actions, and manage settings visually.
+4. **Automate (Optional)**: Combine this plugin's AI tools with a recurring schedule in **System → Scheduled Jobs** or a reactive rule in **File → Settings → Staff Events**.

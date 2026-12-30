@@ -15,7 +15,24 @@ Comprehensive Network Operations Center (NOC) plugin for N.A.D.I.A., providing S
 - **Spring & Docker Telemetry**: Connects to Eureka / Consul / Spring Discovery servers, direct Spring Boot Actuator endpoints, and local Docker CLI containers with Green/Yellow/Red health indicators.
 - **Cyber Threat & Internet Outage Intelligence**: Integrates CISA KEV, NIST NVD, EuRepoC, Cloudflare Radar (L7/BGP/Outages), GDELT, AbuseIPDB, OTX, and URLhaus, plotting geolocated incidents directly on the World Map.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
+
+You can interact with **Network Operations Center** directly from any **Chat** tab by selecting **Network Operations Engineer** (for LAN/WAN diagnostics, Docker management, Cyber Threat Briefings, and Internet Outage Investigations) or **Production Support Engineer** (for Spring Boot Actuator triage and `system_data_review` incident analysis).
+
+### Example Chat Prompts
+
+- **Cyber Threat Briefing against your stack**:
+  > *"Run a Cyber Threat Briefing using CISA KEV, NVD, and Cloudflare Radar, cross-reference CVEs against my monitored Spring Boot and Docker containers, and plot geolocated threats on the World Map."*
+- **Internet Outage & BGP Investigation**:
+  > *"Investigate whether there is an active Internet outage or BGP hijack affecting US / AS7922 using Cloudflare Radar and GDELT, and flag affected regions on the World Map."*
+- **Docker Container & Update Audit**:
+  > *"List all local Docker containers, tell me which ones have newer images available, and check for any unhealthy or restarting containers."*
+- **IOC Reputation Triage**:
+  > *"Check the IOC reputation of `185.220.101.1` across AbuseIPDB, OTX, and URLhaus, give me a Clean/Suspicious/Malicious verdict, and plot it on the World Map if malicious."*
+- **Spring Boot & LAN Diagnostics**:
+  > *"Review the latest monitored systems snapshot and flag any Spring Boot service with degraded Actuator health, high JVM memory, or unreachable discovery endpoints."*
+
+## 3. How to Use All Provided UI Interfaces
 
 ### Three-Pane Draggable NOC Workspace (`View → Network Ops Center`)
 

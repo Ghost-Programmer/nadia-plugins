@@ -9,19 +9,31 @@ Project Files Cleanup plugin: lists Project Files, sorts directories by date las
 - **Plugin ID**: `project-cleanup`
 - **Category**: System & Utilities
 - **Core Purpose**: Project Files Cleanup plugin: lists Project Files, sorts directories by date last accessed, displays file created/modified/accessed dates, and allows multi-selecting folders and files for safe deletion.
-- **Health Diagnostics**: Registers automated health probes in **System → Diagnostics** to verify configuration and runtime connectivity.
+- **Diagnostics Probe**: Registers health checks in **System → Diagnostics** to verify connectivity and credentials.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-Access this plugin through **View** (for UI dockables), **File → Settings** (for configuration), and **Chat** (for AI-assisted workflows).
+Ask any authorized **Staff Persona** in a **Chat** session to work with **Project Cleanup**. Nadia can summarize its data, trigger actions, or combine its output with Kanban tasks, Executive Briefs, and other plugins.
 
-## 3. Events & Cron Jobs
+### Example Chat Prompts
 
-This plugin operates **on-demand** when invoked by the user, a Staff Persona, or an external Skill/Workflow. It does not register standalone Staff Events or background Cron Jobs of its own.
+- *"Scan my workspace for stale temporary files or build artifacts and show what can be safely cleaned."*
+- *"Run a dry-run cleanup report before deleting any files."*
 
-## 4. Step-by-Step Instructions
+## 3. How to Use All Provided Interfaces
 
-1. **Enable the Plugin**: Open **File → Settings → Plugins** and ensure `project-cleanup` is installed and enabled.
-2. **Verify Configuration**: Open **System → Diagnostics** and run the plugin's health probe (if available) to confirm readiness.
-3. **Use in Workflows**: Interact with **Project Cleanup** via the workspace UI or Chat.
-4. **Optional Automation**: Pair this plugin's tools with a custom Staff Event Trigger (**File → Settings → Staff Events**) or Cron Job (**System → Scheduled Jobs**) to automate recurring checks.
+### Workspace UI View
+
+- **Open the View**: Click **View → Project Cleanup** in the top menu bar to open the plugin's dockable workspace tab.
+- **Docking & Layout**: Drag the tab header to split side-by-side with Chat, World Map, or other panels; close the tab anytime and reopen from **View**.
+
+## 4. Events & Cron Jobs
+
+This plugin runs **on-demand** when invoked from the UI, an AI Chat session, a Skill, or a custom Cron Job. It does not register standalone Staff Events or background Cron Jobs of its own.
+
+## 5. Step-by-Step Instructions
+
+1. **Enable the Plugin**: Go to **File → Settings → Plugins** and verify `project-cleanup` is enabled.
+2. **Run Diagnostics**: Open **System → Diagnostics** and click **Run All** to verify the plugin's health probe passes.
+3. **Use the UI**: Open **View → Project Cleanup** to explore live data, run actions, and manage settings visually.
+4. **Automate (Optional)**: Combine this plugin's AI tools with a recurring schedule in **System → Scheduled Jobs** or a reactive rule in **File → Settings → Staff Events**.

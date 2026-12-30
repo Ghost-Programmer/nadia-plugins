@@ -9,19 +9,36 @@ Universal Camera (USB/ONVIF/RTSP/MJPEG/HTTP) and Emeet Pixy 4K PTZ / OpenCV Room
 - **Plugin ID**: `universal-camera`
 - **Category**: Smart Home & Hardware
 - **Core Purpose**: Universal Camera (USB/ONVIF/RTSP/MJPEG/HTTP) and Emeet Pixy 4K PTZ / OpenCV Room Person Tracker PF4J plugin for Nadia.
-- **Health Diagnostics**: Registers automated health probes in **System → Diagnostics** to verify configuration and runtime connectivity.
+- **Smart Home & Devices Hub**: Surfaces live device status and quick-control cards in N.A.D.I.A.'s Devices Hub.
+- **Diagnostics Probe**: Registers health checks in **System → Diagnostics** to verify connectivity and credentials.
 
-## 2. How to Use All Interfaces
+## 2. Using With AI & Example Chat Prompts
 
-Access this plugin through **View** (for UI dockables), **File → Settings** (for configuration), and **Chat** (for AI-assisted workflows).
+Ask any authorized **Staff Persona** in a **Chat** session to work with **Universal Camera**. Nadia can summarize its data, trigger actions, or combine its output with Kanban tasks, Executive Briefs, and other plugins.
 
-## 3. Events & Cron Jobs
+### Example Chat Prompts
 
-This plugin operates **on-demand** when invoked by the user, a Staff Persona, or an external Skill/Workflow. It does not register standalone Staff Events or background Cron Jobs of its own.
+- *"Capture a snapshot from my connected camera and describe what you see."*
+- *"List available camera devices and check stream status."*
 
-## 4. Step-by-Step Instructions
+## 3. How to Use All Provided Interfaces
 
-1. **Enable the Plugin**: Open **File → Settings → Plugins** and ensure `universal-camera` is installed and enabled.
-2. **Verify Configuration**: Open **System → Diagnostics** and run the plugin's health probe (if available) to confirm readiness.
-3. **Use in Workflows**: Interact with **Universal Camera** via the workspace UI or Chat.
-4. **Optional Automation**: Pair this plugin's tools with a custom Staff Event Trigger (**File → Settings → Staff Events**) or Cron Job (**System → Scheduled Jobs**) to automate recurring checks.
+### Workspace UI View
+
+- **Open the View**: Click **View → Universal Camera** in the top menu bar to open the plugin's dockable workspace tab.
+- **Docking & Layout**: Drag the tab header to split side-by-side with Chat, World Map, or other panels; close the tab anytime and reopen from **View**.
+
+### Smart Home & Devices Hub
+
+- Open the **Devices Hub** from the Left Side Panel or **View** menu to see live status cards and one-click controls provided by **Universal Camera**.
+
+## 4. Events & Cron Jobs
+
+This plugin runs **on-demand** when invoked from the UI, an AI Chat session, a Skill, or a custom Cron Job. It does not register standalone Staff Events or background Cron Jobs of its own.
+
+## 5. Step-by-Step Instructions
+
+1. **Enable the Plugin**: Go to **File → Settings → Plugins** and verify `universal-camera` is enabled.
+2. **Run Diagnostics**: Open **System → Diagnostics** and click **Run All** to verify the plugin's health probe passes.
+3. **Use the UI**: Open **View → Universal Camera** to explore live data, run actions, and manage settings visually.
+4. **Automate (Optional)**: Combine this plugin's AI tools with a recurring schedule in **System → Scheduled Jobs** or a reactive rule in **File → Settings → Staff Events**.
