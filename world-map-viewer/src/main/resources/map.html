@@ -2263,7 +2263,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             var c = (cat || '').toLowerCase();
             if (c === 'wildfire' || c === 'fire') return '🔥';
             if (c === 'earthquake' || c === 'seismic') return '🌋';
-            if (c === 'outbreak') return '🦠';
+            if (c === 'outbreak' || c === 'health' || c === 'who' || c === 'epidemic' || c === 'pandemic') return '🦠';
             if (c === 'radiation') return '☢️';
             if (c === 'hazard' || c === 'crisis' || c === 'disaster' || c === 'emergency') return '⚠️';
             if (c === 'maritime' || c === 'shipping' || c === 'vessel') return '🚢';
@@ -2272,10 +2272,161 @@ svg.leaflet-image-layer.leaflet-interactive path {
             return '📍';
         }
 
+        function isWhoHealthPin(pin) {
+            if (!pin) return false;
+            var c = (pin.category || '').toLowerCase();
+            if (c === 'outbreak' || c === 'health' || c === 'who' || c === 'epidemic' || c === 'pandemic') {
+                return true;
+            }
+            var text = ((pin.title || '') + ' ' + (pin.description || '') + ' ' + (pin.id || '')).toLowerCase();
+            return text.indexOf('who ') !== -1 || text.indexOf('who:') !== -1 || text.indexOf('who.int') !== -1
+                || text.indexOf('don-') !== -1 || text.indexOf('disease outbreak news') !== -1;
+        }
+
+        function getWhoHealthCardContent(pin) {
+            var title = pin.title || 'WHO Health Alert';
+            var desc = pin.description || '';
+            var color = pin.color || '#ef4444';
+            var staff = pin.staffName || 'WHO DON';
+            var pinId = pin.id || 'N/A';
+            var latStr = Number(pin.lat).toFixed(3) + '°';
+            var lonStr = Number(pin.lon).toFixed(3) + '°';
+
+            // Extract pathogen and region when title follows standard WHO format ("Disease - Country" or "Disease — Country")
+            var pathogen = title.replace(/^WHO\s*[-:–—]?\s*/i, '').trim();
+            var region = 'Global / Reported';
+            var splitMatch = pathogen.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+            if (splitMatch) {
+                pathogen = splitMatch[1].trim();
+                region = splitMatch[2].trim();
+            }
+
+            // Extract DON ID, publication date, WHO URL, and severity cues from title/description
+            var combined = title + ' ' + desc + ' ' + pinId;
+            var donMatch = combined.match(/\b(DON[-_\s]?\d{4}[-_\s]?\d+)\b/i);
+            var donId = donMatch ? donMatch[1].toUpperCase().replace(/\s+/g, '-') : 'WHO-DON';
+
+            var urlMatch = desc.match(/https?:\/\/[^\s<>"')]+/i);
+            var eventUrl = urlMatch ? urlMatch[0] : 'https://www.who.int/emergencies/disease-outbreak-news';
+
+            var dateMatch = desc.match(/\b(\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?Z?)?)\b/);
+            var timeUtc = dateMatch ? dateMatch[1] : (pin.updatedAt ? new Date(pin.updatedAt).toISOString().replace('T', ' ').substring(0, 19) + ' UTC' : 'Recent');
+
+            var lowerAll = combined.toLowerCase();
+            var riskLabel = 'ALERT';
+            var riskColor = '#f97316';
+            if (lowerAll.indexOf('high risk') !== -1 || lowerAll.indexOf('pheic') !== -1 || lowerAll.indexOf('ebola') !== -1
+                || lowerAll.indexOf('marburg') !== -1 || lowerAll.indexOf('critical') !== -1 || lowerAll.indexOf('fatal') !== -1) {
+                riskLabel = 'HIGH RISK';
+                riskColor = '#ef4444';
+            } else if (lowerAll.indexOf('moderate') !== -1 || lowerAll.indexOf('elevated') !== -1) {
+                riskLabel = 'MODERATE';
+                riskColor = '#facc15';
+            } else if (lowerAll.indexOf('low risk') !== -1 || lowerAll.indexOf('contained') !== -1) {
+                riskLabel = 'LOW RISK';
+                riskColor = '#34d399';
+            }
+
+            // Extract case/death highlight if present in description
+            var casesMatch = desc.match(/(\d[\d,]*\s*(?:confirmed\s+)?(?:cases|infections)[^.;\n]*)/i);
+            var metricLabel = casesMatch ? 'Reported Impact' : 'DON Reference';
+            var metricVal = casesMatch ? casesMatch[1].trim() : donId;
+            if (metricVal.length > 26) metricVal = metricVal.substring(0, 25) + '…';
+
+            var safeUrl = escapePinHtml(eventUrl);
+            var safeDesc = desc ? escapePinHtml(desc) : 'No additional WHO health event details provided.';
+
+            return '<div class="plane-card-root" style="border-color:' + escapePinHtml(color) + '88; box-shadow: 0 14px 34px rgba(0,0,0,0.82), 0 0 20px ' + escapePinHtml(color) + '33;">' +
+                '<div class="plane-card-header">' +
+                    '<div class="plane-card-title">' +
+                        '<span style="display:inline-flex; align-items:center; justify-content:center; background:' + escapePinHtml(color) + '26; border:1px solid ' + escapePinHtml(color) + '; color:' + escapePinHtml(color) + '; border-radius:6px; padding:2px 8px; font-size:13px; font-weight:800;">🦠 WHO DON</span>' +
+                        '<span style="font-size:12px; color:#cbd5e1; font-weight:700;">Public Health</span>' +
+                    '</div>' +
+                    '<div class="plane-card-badges">' +
+                        '<span class="plane-card-badge" style="background:' + riskColor + '26; color:' + riskColor + '; border:1px solid ' + riskColor + ';">' + riskLabel + '</span>' +
+                        '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + escapePinHtml(staff) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px;">📍 ' + escapePinHtml(title) + '</div>' +
+                '<div class="transponder-grid">' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Health Event</span>' +
+                        '<span class="transponder-pill-val" style="color:#38bdf8; font-size:10.5px;">' + escapePinHtml(pathogen.length > 24 ? pathogen.substring(0, 23) + '…' : pathogen) + '</span>' +
+                    '</div>' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Region</span>' +
+                        '<span class="transponder-pill-val" style="color:#fbbf24; font-size:10.5px;">' + escapePinHtml(region.length > 22 ? region.substring(0, 21) + '…' : region) + '</span>' +
+                    '</div>' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">' + escapePinHtml(metricLabel) + '</span>' +
+                        '<span class="transponder-pill-val" style="color:' + riskColor + '; font-size:10.5px;">' + escapePinHtml(metricVal) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.18); border-radius:6px; padding:7px 9px; margin:8px 0; font-size:11px; line-height:1.45; color:#e2e8f0; max-height:130px; overflow-y:auto;">' +
+                    safeDesc +
+                '</div>' +
+                '<div class="faa-card-box" style="border-color: rgba(255,255,255,0.12);">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                        '<span style="font-size:10.5px; color:#94a3b8;"><b>Reported:</b> ' + escapePinHtml(timeUtc) + '</span>' +
+                        '<a href="' + safeUrl + '" onclick="openFaaLink(event, \'' + safeUrl + '\');" class="faa-link-btn">WHO Report ↗</a>' +
+                    '</div>' +
+                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace;">Location: ' + latStr + ', ' + lonStr + ' · ID: ' + escapePinHtml(pinId) + '</div>' +
+                '</div>' +
+            '</div>';
+        }
+
         function addMapPinMarker(pin) {
             if (!map || !pin) return;
             var color = pin.color || '#6366f1';
             var glyph = pinCategoryEmoji(pin.category);
+            if (!Array.isArray(window.mapPins)) window.mapPins = [];
+
+            // Render WHO / outbreak health reports with Earthquake-style pulsing marker, label badge, and rich telemetry card
+            if (isWhoHealthPin(pin)) {
+                var whoColor = pin.color || '#ef4444';
+                var whoSvg = '<svg viewBox="0 0 40 40" width="34" height="34" style="overflow:visible; display:block; filter: drop-shadow(0 0 6px ' + escapePinHtml(whoColor) + ');">' +
+                             '<circle class="quake-pulse-ring" cx="20" cy="20" r="11" fill="none" stroke="' + escapePinHtml(whoColor) + '" stroke-width="2" />' +
+                             '<circle cx="20" cy="20" r="11" fill="' + escapePinHtml(whoColor) + '" fill-opacity="0.28" stroke="' + escapePinHtml(whoColor) + '" stroke-width="1.5" />' +
+                             '<circle cx="20" cy="20" r="7.5" fill="' + escapePinHtml(whoColor) + '" stroke="#0f172a" stroke-width="1.6" />' +
+                             '</svg>';
+                var whoIcon = L.divIcon({
+                    className: 'earthquake-marker-icon',
+                    html: whoSvg,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17]
+                });
+                var whoCard = getWhoHealthCardContent(pin);
+                var whoMarker = L.marker([pin.lat, pin.lon], { icon: whoIcon }).addTo(map);
+                whoMarker.bindTooltip(whoCard, {
+                    className: 'plane-hover-tooltip',
+                    permanent: false,
+                    sticky: false,
+                    interactive: true,
+                    direction: 'auto',
+                    offset: [0, -16],
+                    opacity: 1.0
+                });
+                whoMarker.bindPopup(whoCard, {
+                    className: 'plane-popup-card',
+                    maxWidth: 380,
+                    closeButton: true
+                });
+                window.mapPins.push(whoMarker);
+
+                var shortTag = (pin.title || 'WHO Alert').replace(/^WHO\s*[-:–—]?\s*/i, '').trim();
+                if (shortTag.length > 22) shortTag = shortTag.substring(0, 21) + '…';
+                var whoLabel = L.marker([pin.lat, pin.lon], {
+                    icon: L.divIcon({
+                        className: 'object-label-container',
+                        html: '<div class="object-label-badge" style="border-color:' + escapePinHtml(whoColor) + ';">🦠 ' + escapePinHtml(shortTag) + '</div>',
+                        iconSize: null,
+                        iconAnchor: [-12, 12]
+                    })
+                }).addTo(map);
+                window.mapPins.push(whoLabel);
+                return;
+            }
+
             var pinIcon = L.divIcon({
                 className: 'nadia-map-pin',
                 html: '<div style="position:relative;width:28px;height:36px;">' +
@@ -2311,7 +2462,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 (pin.id ? ' &bull; ID: ' + escapePinHtml(pin.id) : '') + '</div></div>';
 
             marker.bindPopup(popupHtml);
-            if (!Array.isArray(window.mapPins)) window.mapPins = [];
             window.mapPins.push(marker);
         }
 

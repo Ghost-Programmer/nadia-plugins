@@ -151,7 +151,7 @@ public class MapTool implements NadiaToolExtension {
             @NadiaToolParam(description = "Concise title for the pin (e.g. 'Strait of Hormuz Transit Advisory' or 'M6.2 Earthquake - Oaxaca')") String title,
             @NadiaToolParam(description = "Latitude coordinate in decimal degrees (-90 to 90)") double latitude,
             @NadiaToolParam(description = "Longitude coordinate in decimal degrees (-180 to 180)") double longitude,
-            @NadiaToolParam(description = "Detailed summary or findings shown when clicking the pin", required = false) String description,
+            @NadiaToolParam(description = "Detailed summary or findings shown on hover/click. For WHO outbreak/health pins, include disease/pathogen, affected region, DON ID, case/death counts, publication date, risk assessment, and WHO report URL.", required = false) String description,
             @NadiaToolParam(description = "Category tag: hazard, crisis, wildfire, earthquake, outbreak, radiation, maritime, chokepoint, vessel, sanctions, trade, or general", required = false) String category,
             @NadiaToolParam(description = "Optional hex or CSS color (defaults automatically by category)", required = false) String color,
             @NadiaToolParam(description = "Optional attributing staff persona name (e.g. 'Crisis & Hazard Monitor' or 'Maritime & Trade Analyst')", required = false) String staffName,
