@@ -87,6 +87,7 @@ public class NetworkOpsExtensions implements NadiaUiExtension, NadiaDiagnosticEx
                         rt.getPassiveListenerService(),
                         rt.getDeviceMetadataStore(),
                         rt.getSpringDiscoveryService(),
+                        rt.getDockerMonitorService(),
                         context != null ? context::requestDeviceHubRefresh : null)));
     }
 

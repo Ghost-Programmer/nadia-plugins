@@ -4,6 +4,9 @@ import com.nadia.app.plugin.api.PluginI18n;
 import com.nadia.plugin.network.model.ActuatorSnapshot;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
 import com.nadia.plugin.network.model.DiscoveredSpringServer.ConnectivityStatus;
+import com.nadia.plugin.network.model.DockerContainerInfo;
+import com.nadia.plugin.network.model.DockerContainerStats;
+import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.SpringDiscoveryService;
 import eu.hansolo.tilesfx.Tile;
 import eu.hansolo.tilesfx.Tile.SkinType;
@@ -70,6 +73,8 @@ public class SystemDashboardView extends BorderPane {
 
     /** Backing Spring discovery &amp; Actuator service. */
     private final SpringDiscoveryService discoveryService;
+    /** Backing Docker CLI monitor service for Docker container telemetry. */
+    private final DockerMonitorService dockerMonitorService;
     /** Optional callback notifying the left discovery panel when a server is switched via the toolbar. */
     private final Consumer<DiscoveredSpringServer> onServerSwitched;
 
@@ -112,14 +117,29 @@ public class SystemDashboardView extends BorderPane {
     });
 
     /**
-     * Constructs a {@code SystemDashboardView} with TilesFX Actuator tiles and a top server switcher toolbar.
+     * Constructs a {@code SystemDashboardView} with a default {@link DockerMonitorService}.
      *
      * @param discoveryService Spring discovery &amp; Actuator service
      * @param onServerSwitched callback invoked when the operator switches servers from the top toolbar
      */
     public SystemDashboardView(SpringDiscoveryService discoveryService,
                                Consumer<DiscoveredSpringServer> onServerSwitched) {
+        this(discoveryService, new DockerMonitorService(), onServerSwitched);
+    }
+
+    /**
+     * Constructs a {@code SystemDashboardView} with TilesFX tiles for both Spring Boot Actuator
+     * servers and Docker CLI containers, paired with a top server switcher toolbar.
+     *
+     * @param discoveryService     Spring discovery &amp; Actuator service
+     * @param dockerMonitorService local Docker CLI container monitor service
+     * @param onServerSwitched     callback invoked when the operator switches servers from the top toolbar
+     */
+    public SystemDashboardView(SpringDiscoveryService discoveryService,
+                               DockerMonitorService dockerMonitorService,
+                               Consumer<DiscoveredSpringServer> onServerSwitched) {
         this.discoveryService = discoveryService;
+        this.dockerMonitorService = dockerMonitorService != null ? dockerMonitorService : new DockerMonitorService();
         this.onServerSwitched = onServerSwitched;
 
         setPadding(new Insets(10, 0, 0, 0));
@@ -233,15 +253,25 @@ public class SystemDashboardView extends BorderPane {
         Platform.runLater(() -> statusBanner.setText("⏳ " + target.displayLabel() + " — "
                 + PluginI18n.t("plugin.network.ui.fetching_actuator", "Fetching Actuator telemetry...")));
 
-        Thread.ofVirtual().name("noc-actuator-fetch-" + target.appName()).start(() -> {
-            ActuatorSnapshot snap = discoveryService.fetchActuatorSnapshot(target);
-            Platform.runLater(() -> {
-                if (activeServer != null && activeServer.instanceId().equals(snap.instanceId())) {
-                    applySnapshotToTiles(snap);
-                    this.discoveredServers = discoveryService.getAllCachedServers();
-                    rebuildServerToolbar();
-                }
-            });
+        Thread.ofVirtual().name("noc-telemetry-fetch-" + target.appName()).start(() -> {
+            if (DockerContainerInfo.isDockerSystem(target)) {
+                String containerId = DockerContainerInfo.extractContainerId(target);
+                DockerContainerStats stats = dockerMonitorService.fetchContainerStats(containerId);
+                Platform.runLater(() -> {
+                    if (activeServer != null && activeServer.instanceId().equals(target.instanceId())) {
+                        applyDockerStatsToTiles(stats);
+                        rebuildServerToolbar();
+                    }
+                });
+            } else {
+                ActuatorSnapshot snap = discoveryService.fetchActuatorSnapshot(target);
+                Platform.runLater(() -> {
+                    if (activeServer != null && activeServer.instanceId().equals(snap.instanceId())) {
+                        applySnapshotToTiles(snap);
+                        rebuildServerToolbar();
+                    }
+                });
+            }
         });
     }
 
@@ -345,7 +375,10 @@ public class SystemDashboardView extends BorderPane {
         String activeId = activeServer != null ? activeServer.instanceId() : "";
         for (DiscoveredSpringServer srv : discoveredServers) {
             Circle dot = new Circle(4, Color.web(srv.connectivityStatus().getHexColor()));
-            Button btn = new Button(srv.displayLabel(), dot);
+            String chipText = DockerContainerInfo.isDockerSystem(srv)
+                    ? "🐳 " + srv.appName()
+                    : srv.displayLabel();
+            Button btn = new Button(chipText, dot);
             btn.setGraphicTextGap(6);
             boolean isActive = srv.instanceId().equals(activeId);
             if (isActive) {
@@ -386,11 +419,25 @@ public class SystemDashboardView extends BorderPane {
     }
 
     /**
-     * Populates all TilesFX tiles with the latest {@link ActuatorSnapshot}.
+     * Populates all TilesFX tiles with the latest Spring Boot {@link ActuatorSnapshot}.
      *
      * @param snap fetched Actuator telemetry snapshot
      */
     private void applySnapshotToTiles(ActuatorSnapshot snap) {
+        // Restore Spring Actuator tile titles
+        healthTile.setTitle(PluginI18n.t("plugin.network.ui.tile_health", "Actuator Health"));
+        systemCpuTile.setTitle(PluginI18n.t("plugin.network.ui.tile_system_cpu", "System CPU"));
+        processCpuTile.setTitle(PluginI18n.t("plugin.network.ui.tile_process_cpu", "Process CPU"));
+        jvmMemoryTile.setTitle(PluginI18n.t("plugin.network.ui.tile_jvm_memory", "JVM Memory"));
+        jvmThreadsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_jvm_threads", "JVM Threads"));
+        jvmThreadsTile.setUnit("live");
+        uptimeTile.setTitle(PluginI18n.t("plugin.network.ui.tile_uptime", "Process Uptime"));
+        httpRequestsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_http_requests", "HTTP Requests"));
+        httpRequestsTile.setUnit("total");
+        diskSpaceTile.setTitle(PluginI18n.t("plugin.network.ui.tile_disk_space", "Disk Used"));
+        componentsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_components", "Health Components"));
+        infoEndpointsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_app_info", "App Info & Endpoints"));
+
         updatedLbl.setText("Updated: " + TIME_FMT.format(snap.capturedAt()));
         String statusIcon = switch (snap.connectivityStatus()) {
             case GREEN -> "🟢";
@@ -483,6 +530,81 @@ public class SystemDashboardView extends BorderPane {
                 ? "Actuator endpoints: --"
                 : "Endpoints (" + snap.availableEndpoints().size() + "): "
                 + String.join(", ", snap.availableEndpoints().subList(0, Math.min(6, snap.availableEndpoints().size()))));
+    }
+
+    /**
+     * Populates all TilesFX tiles with live Docker container telemetry from {@code docker stats}
+     * and {@code docker inspect}.
+     *
+     * @param stats fetched {@link DockerContainerStats}
+     */
+    private void applyDockerStatsToTiles(DockerContainerStats stats) {
+        updatedLbl.setText("Updated: " + TIME_FMT.format(stats.capturedAt()));
+        String statusIcon = switch (stats.connectivityStatus()) {
+            case GREEN -> "🟢";
+            case YELLOW -> "🟡";
+            case RED -> "🔴";
+        };
+        statusBanner.setText(statusIcon + " 🐳 " + stats.name() + " (" + stats.image() + ") — " + stats.status());
+        statusBanner.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: "
+                + stats.connectivityStatus().getHexColor() + ";");
+
+        // 1. Container State & Healthcheck
+        healthTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_state", "Container State"));
+        healthTile.setDescription(stats.state().toUpperCase(Locale.ROOT));
+        healthTile.setText("Healthcheck: " + stats.healthStatus() + " • ID: " + stats.containerId());
+        healthTile.setDescriptionColor(Color.web(stats.connectivityStatus().getHexColor()));
+
+        // 2. Container CPU %
+        systemCpuTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_cpu", "Container CPU"));
+        systemCpuTile.setValue(stats.cpuPercent() >= 0 ? Math.min(100.0, stats.cpuPercent()) : 0.0);
+        systemCpuTile.setText(stats.cpuPercent() >= 0
+                ? String.format(Locale.ROOT, "%.2f%% total CPU", stats.cpuPercent())
+                : "Container not running");
+
+        // 3. Restart / Stability Gauge (uses processCpuTile slot for Restart/OOM indicator)
+        processCpuTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_mem_gauge", "Memory Gauge"));
+        processCpuTile.setValue(stats.memoryPercent() >= 0 ? Math.min(100.0, stats.memoryPercent()) : 0.0);
+        processCpuTile.setText(stats.memoryUsageText());
+
+        // 4. Container Memory Usage %
+        jvmMemoryTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_memory", "Container Memory"));
+        jvmMemoryTile.setValue(stats.memoryPercent() >= 0 ? Math.min(100.0, stats.memoryPercent()) : 0.0);
+        jvmMemoryTile.setText(stats.memoryUsageText());
+
+        // 5. PIDs
+        jvmThreadsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_pids", "Container PIDs"));
+        jvmThreadsTile.setUnit("pids");
+        jvmThreadsTile.setValue(Math.max(0, stats.pids()));
+        jvmThreadsTile.setText("Restarts: " + stats.restartCount() + " • Exit: " + stats.exitCode());
+
+        // 6. Status / Uptime
+        uptimeTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_uptime", "Container Status"));
+        uptimeTile.setDescription(stats.status());
+        uptimeTile.setText(stats.startedAt().isBlank() ? "Not started" : "Started: " + stats.startedAt());
+
+        // 7. Restarts Counter
+        httpRequestsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_restarts", "Restart Count"));
+        httpRequestsTile.setUnit("restarts");
+        httpRequestsTile.setValue(Math.max(0, stats.restartCount()));
+        httpRequestsTile.setText(stats.oomKilled() ? "⚠ OOMKilled = true" : "OOMKilled: false • Exit: " + stats.exitCode());
+
+        // 8. Mounts / Disk I/O
+        diskSpaceTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_block_io", "Block I/O"));
+        diskSpaceTile.setValue(stats.cpuPercent() >= 0 ? Math.min(100.0, stats.memoryPercent() >= 0 ? stats.memoryPercent() : 0.0) : 0.0);
+        diskSpaceTile.setText("Block I/O: " + stats.blockIo() + " • Mounts: " + stats.mountsCount());
+
+        // 9. Network I/O & IP
+        componentsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_network", "Network & I/O"));
+        componentsTile.setDescription(stats.netIo());
+        String netSub = (stats.ipAddress().isBlank() ? "No IP" : "IP: " + stats.ipAddress())
+                + (stats.networks().isBlank() ? "" : " • " + stats.networks());
+        componentsTile.setText(netSub);
+
+        // 10. Image & Ports
+        infoEndpointsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_image_ports", "Image & Ports"));
+        infoEndpointsTile.setDescription(stats.image().isBlank() ? stats.name() : stats.image());
+        infoEndpointsTile.setText(stats.ports().isBlank() ? "No published ports" : "Ports: " + stats.ports());
     }
 
     // -------------------------------------------------------------------------

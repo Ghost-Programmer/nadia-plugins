@@ -5,6 +5,7 @@ import com.nadia.plugin.network.NetworkOpsExtensions;
 import com.nadia.plugin.network.model.ApprovedNetworkEntity;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
+import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.NetworkScannerService;
 import com.nadia.plugin.network.service.NetworkScannerService.Device;
 import com.nadia.plugin.network.service.NetworkScannerService.GeoLocation;
@@ -96,6 +97,8 @@ public class NetworkOpsWindowView extends BorderPane {
     private final Runnable onHubRefreshRequested;
     /** Service managing Spring Discovery Servers and Spring Boot Actuator telemetry. */
     private final SpringDiscoveryService springDiscoveryService;
+    /** Service managing local Docker CLI container discovery and telemetry. */
+    private final DockerMonitorService dockerMonitorService;
     /** Primary center TabPane hosting System Dashboard and all LAN/NOC tabs. */
     private TabPane primaryTabs;
     /** System Dashboard tab reference for automatic focus when selecting a discovered Spring server. */
@@ -205,12 +208,36 @@ public class NetworkOpsWindowView extends BorderPane {
                                 NetworkDeviceMetadataStore metadataStore,
                                 SpringDiscoveryService springDiscoveryService,
                                 Runnable onHubRefreshRequested) {
+        this(scannerService, passiveListener, metadataStore, springDiscoveryService,
+                new DockerMonitorService(), onHubRefreshRequested);
+    }
+
+    /**
+     * Constructs a fully-featured, themed 3-pane {@code NetworkOpsWindowView} with draggable Left/Right
+     * side panels, Spring Discovery/Direct Server &amp; Docker container monitoring, and the TilesFX System Dashboard.
+     *
+     * @param scannerService         network scanning service
+     * @param passiveListener        optional passive network listener
+     * @param metadataStore          device nickname/trust metadata store
+     * @param springDiscoveryService Spring discovery &amp; Actuator service
+     * @param dockerMonitorService   local Docker CLI container monitor service
+     * @param onHubRefreshRequested  optional callback to refresh Smart Home &amp; Devices Hub cards
+     */
+    public NetworkOpsWindowView(NetworkScannerService scannerService,
+                                PassiveNetworkListenerService passiveListener,
+                                NetworkDeviceMetadataStore metadataStore,
+                                SpringDiscoveryService springDiscoveryService,
+                                DockerMonitorService dockerMonitorService,
+                                Runnable onHubRefreshRequested) {
         this.scannerService = scannerService;
         this.passiveListener = passiveListener;
         this.metadataStore = metadataStore != null ? metadataStore : new NetworkDeviceMetadataStore(null);
         this.springDiscoveryService = springDiscoveryService != null
                 ? springDiscoveryService
                 : new SpringDiscoveryService(new SpringDiscoveryStore(null));
+        this.dockerMonitorService = dockerMonitorService != null
+                ? dockerMonitorService
+                : new DockerMonitorService();
         this.onHubRefreshRequested = onHubRefreshRequested;
 
         getStyleClass().add("settings-tab-content");
@@ -249,9 +276,10 @@ public class NetworkOpsWindowView extends BorderPane {
         // Primary Center Display: System Dashboard (TilesFX) + moved existing NOC views
         primaryTabs = buildMainTabs();
 
-        // Left Panel (1st panel): Spring Discovery Server
+        // Left Panel (1st panel): Monitored Systems (Spring Discovery, Direct Servers & Docker Containers)
         springDiscoveryPanel = new SpringDiscoveryPanel(
                 springDiscoveryService,
+                dockerMonitorService,
                 selectedServer -> {
                     if (systemDashboardView != null) {
                         systemDashboardView.selectServer(selectedServer);
@@ -406,6 +434,7 @@ public class NetworkOpsWindowView extends BorderPane {
 
         systemDashboardView = new SystemDashboardView(
                 springDiscoveryService,
+                dockerMonitorService,
                 switchedServer -> {
                     if (springDiscoveryPanel != null && switchedServer != null) {
                         springDiscoveryPanel.setSelectedInstanceId(switchedServer.instanceId());

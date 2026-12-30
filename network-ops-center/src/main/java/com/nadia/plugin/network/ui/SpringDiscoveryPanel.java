@@ -5,9 +5,11 @@ import com.nadia.app.plugin.api.ui.FxUi;
 import com.nadia.plugin.network.model.DirectSpringServerConfig;
 import com.nadia.plugin.network.model.DiscoveredSpringServer;
 import com.nadia.plugin.network.model.DiscoveredSpringServer.ConnectivityStatus;
+import com.nadia.plugin.network.model.DockerContainerInfo;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig.AuthType;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig.DiscoveryType;
+import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.SpringDiscoveryService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -56,6 +58,8 @@ public class SpringDiscoveryPanel extends VBox {
 
     /** Backing service handling discovery queries and Actuator connectivity checks. */
     private final SpringDiscoveryService discoveryService;
+    /** Backing service discovering local Docker containers via Docker CLI. */
+    private final DockerMonitorService dockerMonitorService;
     /** Callback invoked whenever a discovered server row is clicked/selected by the operator. */
     private final Consumer<DiscoveredSpringServer> onServerSelected;
     /** Callback invoked whenever the overall list of discovered servers changes. */
@@ -69,16 +73,33 @@ public class SpringDiscoveryPanel extends VBox {
     private String selectedInstanceId = "";
 
     /**
-     * Constructs a {@code SpringDiscoveryPanel}.
+     * Constructs a {@code SpringDiscoveryPanel} with a default {@link DockerMonitorService}.
      *
      * @param discoveryService Spring discovery &amp; Actuator service
-     * @param onServerSelected callback when the operator selects a discovered server
-     * @param onServersUpdated callback when the discovered server inventory updates
+     * @param onServerSelected callback when the operator selects a monitored system
+     * @param onServersUpdated callback when the monitored system inventory updates
      */
     public SpringDiscoveryPanel(SpringDiscoveryService discoveryService,
                                 Consumer<DiscoveredSpringServer> onServerSelected,
                                 Consumer<List<DiscoveredSpringServer>> onServersUpdated) {
+        this(discoveryService, new DockerMonitorService(), onServerSelected, onServersUpdated);
+    }
+
+    /**
+     * Constructs a {@code SpringDiscoveryPanel} (Monitored Systems) integrating Spring Discovery
+     * Servers, Direct Actuator Servers, and local Docker CLI containers.
+     *
+     * @param discoveryService     Spring discovery &amp; Actuator service
+     * @param dockerMonitorService local Docker CLI container monitor service
+     * @param onServerSelected     callback when the operator selects a monitored system
+     * @param onServersUpdated     callback when the monitored system inventory updates
+     */
+    public SpringDiscoveryPanel(SpringDiscoveryService discoveryService,
+                                DockerMonitorService dockerMonitorService,
+                                Consumer<DiscoveredSpringServer> onServerSelected,
+                                Consumer<List<DiscoveredSpringServer>> onServersUpdated) {
         this.discoveryService = discoveryService;
+        this.dockerMonitorService = dockerMonitorService != null ? dockerMonitorService : new DockerMonitorService();
         this.onServerSelected = onServerSelected;
         this.onServersUpdated = onServersUpdated;
 
@@ -135,10 +156,7 @@ public class SpringDiscoveryPanel extends VBox {
         getChildren().addAll(actionBar, legend, scroll, statusLabel);
 
         rebuildTree();
-        if (!discoveryService.listDiscoveryServers().isEmpty()
-                || !discoveryService.listDirectServers().isEmpty()) {
-            refreshAllDiscoveryServers();
-        }
+        refreshAllDiscoveryServers();
     }
 
     /**
@@ -155,28 +173,45 @@ public class SpringDiscoveryPanel extends VBox {
      * Refreshes all configured Spring Discovery Servers asynchronously on a virtual thread.
      */
     public void refreshAllDiscoveryServers() {
-        List<SpringDiscoveryServerConfig> configs = discoveryService.listDiscoveryServers();
-        List<DirectSpringServerConfig> directs = discoveryService.listDirectServers();
-        if (configs.isEmpty() && directs.isEmpty()) {
-            statusLabel.setText(PluginI18n.t(
-                    "plugin.network.ui.no_discovery_servers",
-                    "No monitored systems configured yet."));
-            rebuildTree();
-            notifyServersUpdated();
-            return;
-        }
         statusLabel.setText(PluginI18n.t(
                 "plugin.network.ui.discovering_spring_servers",
                 "Refreshing monitored systems..."));
         Thread.ofVirtual().name("noc-spring-discover-all").start(() -> {
             discoveryService.discoverAll();
-            List<DiscoveredSpringServer> all = discoveryService.getAllCachedServers();
+            dockerMonitorService.refreshContainers();
+            List<DiscoveredSpringServer> all = collectAllMonitoredSystems();
             Platform.runLater(() -> {
                 rebuildTree();
                 notifyServersUpdated();
-                statusLabel.setText(PluginI18n.t(
-                        "plugin.network.ui.discovered_servers_count",
-                        "Monitoring {0} Spring server(s)", all.size()));
+                if (all.isEmpty()) {
+                    statusLabel.setText(PluginI18n.t(
+                            "plugin.network.ui.no_discovery_servers",
+                            "No monitored systems found yet."));
+                } else {
+                    statusLabel.setText(PluginI18n.t(
+                            "plugin.network.ui.discovered_servers_count",
+                            "Monitoring {0} system(s)", all.size()));
+                }
+            });
+        });
+    }
+
+    /**
+     * Refreshes local Docker containers asynchronously via {@link DockerMonitorService}.
+     */
+    private void refreshDockerContainers() {
+        statusLabel.setText("⏳ Docker...");
+        Thread.ofVirtual().name("noc-docker-refresh").start(() -> {
+            List<DockerContainerInfo> found = dockerMonitorService.refreshContainers();
+            Platform.runLater(() -> {
+                rebuildTree();
+                notifyServersUpdated();
+                String err = dockerMonitorService.getLastError().orElse(null);
+                if (err != null) {
+                    statusLabel.setText("⚠ Docker: " + err);
+                } else {
+                    statusLabel.setText("🐳 Docker: " + found.size() + " container(s)");
+                }
             });
         });
     }
@@ -227,7 +262,10 @@ public class SpringDiscoveryPanel extends VBox {
         treeContainer.getChildren().clear();
         List<SpringDiscoveryServerConfig> configs = discoveryService.listDiscoveryServers();
         List<DirectSpringServerConfig> directs = discoveryService.listDirectServers();
-        if (configs.isEmpty() && directs.isEmpty()) {
+        List<DockerContainerInfo> containers = dockerMonitorService.getCachedContainers();
+        String dockerErr = dockerMonitorService.getLastError().orElse(null);
+
+        if (configs.isEmpty() && directs.isEmpty() && containers.isEmpty() && dockerErr == null) {
             Label empty = new Label(PluginI18n.t(
                     "plugin.network.ui.add_discovery_hint",
                     "Click '+ Discovery' to connect to Eureka/Consul/Boot Admin/Nacos/Kubernetes, or '+ Server' to add a Spring Actuator endpoint directly."));
@@ -237,7 +275,6 @@ public class SpringDiscoveryPanel extends VBox {
                     + "-fx-background-color: -input-bg; -fx-border-color: -input-border; "
                     + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
             treeContainer.getChildren().add(empty);
-            return;
         }
 
         for (SpringDiscoveryServerConfig cfg : configs) {
@@ -246,6 +283,58 @@ public class SpringDiscoveryPanel extends VBox {
         if (!directs.isEmpty()) {
             treeContainer.getChildren().add(buildDirectServersGroupNode(directs));
         }
+        if (!containers.isEmpty() || dockerErr != null) {
+            treeContainer.getChildren().add(buildDockerContainersGroupNode(containers, dockerErr));
+        }
+    }
+
+    /**
+     * Builds the Docker Containers group card listing every container discovered via Docker CLI
+     * indented beneath it with Green / Yellow / Red status indicators.
+     *
+     * @param containers cached Docker containers
+     * @param dockerErr  optional last Docker CLI error
+     * @return styled {@link VBox} group card
+     */
+    private VBox buildDockerContainersGroupNode(List<DockerContainerInfo> containers, String dockerErr) {
+        VBox group = new VBox(4);
+        group.setPadding(new Insets(6));
+        group.setStyle("-fx-background-color: -input-bg; -fx-border-color: -window-border; "
+                + "-fx-border-width: 1px; -fx-border-radius: 7px; -fx-background-radius: 7px;");
+
+        Label headerLbl = new Label("🐳 " + PluginI18n.t("plugin.network.ui.docker_containers_group", "Docker Containers")
+                + " (" + containers.size() + ")");
+        headerLbl.setStyle("-fx-text-fill: -title-color; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button refreshBtn = iconBtn("↻", "Refresh Docker containers", this::refreshDockerContainers);
+        HBox header = new HBox(5, headerLbl, spacer, refreshBtn);
+        header.setAlignment(Pos.CENTER_LEFT);
+        group.getChildren().add(header);
+
+        if (dockerErr != null) {
+            Label errLbl = new Label("⚠ " + dockerErr);
+            errLbl.setWrapText(true);
+            errLbl.setStyle("-fx-text-fill: #fca5a5; -fx-font-size: 10px;");
+            group.getChildren().add(errLbl);
+        }
+
+        VBox indentedList = new VBox(3);
+        indentedList.setPadding(new Insets(4, 0, 2, 16));
+        if (containers.isEmpty()) {
+            Label noneLbl = new Label(PluginI18n.t(
+                    "plugin.network.ui.no_docker_containers", "No Docker containers found"));
+            noneLbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 10.5px; -fx-font-style: italic;");
+            indentedList.getChildren().add(noneLbl);
+        } else {
+            for (DockerContainerInfo c : containers) {
+                indentedList.getChildren().add(buildIndentedServerRow(c.toMonitoredSystem()));
+            }
+        }
+        group.getChildren().add(indentedList);
+        return group;
     }
 
     /**
@@ -498,7 +587,9 @@ public class SpringDiscoveryPanel extends VBox {
         Label appLbl = new Label(srv.appName());
         appLbl.setStyle("-fx-text-fill: -text-color; -fx-font-size: 11.5px; -fx-font-weight: bold;");
 
-        String endpoint = (!srv.ipAddress().isBlank() ? srv.ipAddress() : srv.host()) + ":" + srv.port();
+        String endpoint = DockerContainerInfo.isDockerSystem(srv)
+                ? srv.host() + " • " + srv.registryStatus()
+                : (!srv.ipAddress().isBlank() ? srv.ipAddress() : srv.host()) + ":" + srv.port();
         Label hostLbl = new Label(endpoint);
         hostLbl.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 10px;");
 
@@ -725,11 +816,24 @@ public class SpringDiscoveryPanel extends VBox {
     }
 
     /**
-     * Notifies the parent NOC view of the current flattened list of discovered Spring servers.
+     * Collects all monitored systems (Spring Discovery servers, Direct Actuator servers, and Docker containers).
+     *
+     * @return unified list of monitored systems
+     */
+    private List<DiscoveredSpringServer> collectAllMonitoredSystems() {
+        List<DiscoveredSpringServer> all = new java.util.ArrayList<>(discoveryService.getAllCachedServers());
+        for (DockerContainerInfo c : dockerMonitorService.getCachedContainers()) {
+            all.add(c.toMonitoredSystem());
+        }
+        return List.copyOf(all);
+    }
+
+    /**
+     * Notifies the parent NOC view of the current flattened list of monitored systems.
      */
     private void notifyServersUpdated() {
         if (onServersUpdated != null) {
-            onServersUpdated.accept(discoveryService.getAllCachedServers());
+            onServersUpdated.accept(collectAllMonitoredSystems());
         }
     }
 

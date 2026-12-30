@@ -1,6 +1,7 @@
 package com.nadia.plugin.network;
 
 import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.NetworkScannerService;
 import com.nadia.plugin.network.service.NetworkScannerServiceImpl;
 import com.nadia.plugin.network.service.PassiveNetworkListenerService;
@@ -42,6 +43,8 @@ public final class NetworkOpsRuntime {
     private final PassiveNetworkListenerService passiveListenerService;
     /** Spring service discovery and Actuator telemetry client service. */
     private final SpringDiscoveryService springDiscoveryService;
+    /** Local Docker CLI container discovery and telemetry service. */
+    private final DockerMonitorService dockerMonitorService;
 
     /**
      * Initializes the shared NOC runtime and all plugin-local stores and services.
@@ -58,6 +61,7 @@ public final class NetworkOpsRuntime {
         this.networkScannerService = new NetworkScannerServiceImpl(macVendorStore, approvedNetworkStore, context);
         this.passiveListenerService = new PassiveNetworkListenerServiceImpl(context, networkScannerService, approvedNetworkStore);
         this.springDiscoveryService = new SpringDiscoveryService(springDiscoveryStore, directSpringServerStore);
+        this.dockerMonitorService = new DockerMonitorService();
     }
 
     public static synchronized NetworkOpsRuntime getOrCreate(NadiaPluginContext context) {
@@ -121,5 +125,14 @@ public final class NetworkOpsRuntime {
      */
     public SpringDiscoveryService getSpringDiscoveryService() {
         return springDiscoveryService;
+    }
+
+    /**
+     * Returns the local Docker CLI container monitor service.
+     *
+     * @return Docker monitor service
+     */
+    public DockerMonitorService getDockerMonitorService() {
+        return dockerMonitorService;
     }
 }
