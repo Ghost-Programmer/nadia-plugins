@@ -1,6 +1,7 @@
 package com.nadia.plugin.network.ui;
 
 import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.app.plugin.api.PluginChatTurn;
 import com.nadia.app.plugin.api.PluginI18n;
 import com.nadia.plugin.network.NetworkOpsExtensions;
 import com.nadia.plugin.network.model.ApprovedNetworkEntity;
@@ -156,6 +157,10 @@ public class NetworkOpsWindowView extends BorderPane {
     private volatile String currentGatewayIp = "";
     /** Guards against overlapping manual and automatic LAN scans. */
     private final AtomicBoolean lanScanInProgress = new AtomicBoolean(false);
+    /** Tracks previous WAN reachability to emit {@code wan_outage_detected} only on healthy -> down transitions. */
+    private final AtomicBoolean lastWanHealthy = new AtomicBoolean(true);
+    /** Tracks previous DNS reachability to emit {@code wan_outage_detected} only on healthy -> down transitions. */
+    private final AtomicBoolean lastDnsHealthy = new AtomicBoolean(true);
     /** Periodic scheduler for WAN/Gateway health checks; shut down when detached from scene. */
     private final ScheduledExecutorService healthScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "noc-wan-health");
@@ -385,6 +390,15 @@ public class NetworkOpsWindowView extends BorderPane {
                 dockerDeployPanel,
                 coordinator);
         coordinator.addPanel(dockerDeployCard, rightDock);
+
+        // Right Panel (2nd control panel): Threat & Outage Watch (draggable between Right and Left panels)
+        ThreatAndOutagePanel threatOutagePanel = new ThreatAndOutagePanel(pluginContext, nocEventBus);
+        DraggablePanelDock.DockPanelCard threatOutageCard = new DraggablePanelDock.DockPanelCard(
+                "noc-threat-outage-watch",
+                PluginI18n.t("plugin.network.ui.threat_outage_header", "Threat & Outage Watch"),
+                threatOutagePanel,
+                coordinator);
+        coordinator.addPanel(threatOutageCard, rightDock);
 
         SplitPane splitPane = new SplitPane(leftDock, primaryTabs, rightDock);
         splitPane.setOrientation(Orientation.HORIZONTAL);
@@ -823,11 +837,44 @@ public class NetworkOpsWindowView extends BorderPane {
             return NetworkToolsHelper.sendWakeOnLan(mac) + "\n";
         }));
 
+        Button iocRepBtn = new Button(PluginI18n.t("plugin.network.ui.diag_ioc_reputation", "🛡 IOC Reputation"));
+        iocRepBtn.setStyle("-fx-background-color: rgba(245, 158, 11, 0.20); -fx-text-fill: #fde68a; "
+                + "-fx-border-color: rgba(245, 158, 11, 0.50); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                + "-fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 6 12; -fx-cursor: hand;");
+        iocRepBtn.setTooltip(new Tooltip(PluginI18n.t(
+                "plugin.network.tooltip.check_ioc",
+                "Check IP/domain/URL reputation across AbuseIPDB, OTX, and URLhaus")));
+        iocRepBtn.setOnAction(e -> runDiagAction(targetField, outputArea, "IOC Reputation Check", target -> {
+            nocEventBus.publish(NocEventBus.EVENT_SYSTEM_ACTION, target,
+                    "[diag_ioc_reputation] Requested AbuseIPDB / OTX / URLhaus check from Diagnostics Toolbox");
+            if (pluginContext == null) {
+                return "IOC Reputation Check requires an active Nadia host context.\n";
+            }
+            String prompt = "Run an IOC reputation check on `" + target + "` using `abuseIpCheck`, `otxGetIndicator`, and `urlhausLookup`. "
+                    + "Provide a concise verdict (Clean / Suspicious / Malicious) and key threat indicators.";
+            List<PluginChatTurn> turns = pluginContext.submitChatQuery(
+                    "noc-diag-ioc-" + java.util.UUID.randomUUID(),
+                    prompt,
+                    List.of(),
+                    "Network Operations Engineer",
+                    null);
+            StringBuilder sb = new StringBuilder();
+            if (turns != null) {
+                for (PluginChatTurn t : turns) {
+                    if (t != null && t.text() != null && !t.text().isBlank()) {
+                        if (sb.length() > 0) sb.append("\n\n");
+                        sb.append(t.text().trim());
+                    }
+                }
+            }
+            return sb.length() > 0 ? sb.toString() : "No IOC reputation response returned.\n";
+        }));
+
         Button clearBtn = new Button("🗑 Clear");
         clearBtn.setStyle(secondaryBtnStyle());
         clearBtn.setOnAction(e -> outputArea.clear());
 
-        HBox actionRow = new HBox(8, portScanBtn, traceBtn, dnsWhoisBtn, geoBtn, wolBtn, clearBtn);
+        HBox actionRow = new HBox(8, portScanBtn, traceBtn, dnsWhoisBtn, geoBtn, wolBtn, iocRepBtn, clearBtn);
         actionRow.setAlignment(Pos.CENTER_LEFT);
 
         VBox box = new VBox(10, targetRow, actionRow, outputArea);
@@ -1245,10 +1292,25 @@ public class NetworkOpsWindowView extends BorderPane {
     }
 
     /**
-     * Probes local gateway, Cloudflare {@code 1.1.1.1}, and DNS latency and updates the health strip.
+     * Probes local gateway, Cloudflare {@code 1.1.1.1}, and DNS latency, updates the health strip,
+     * and emits {@link NocEventBus#EVENT_WAN_OUTAGE_DETECTED} on healthy-to-unreachable transitions.
      */
     private void refreshWanHealth() {
         WanHealthSnapshot snap = NetworkToolsHelper.probeWanHealth(currentGatewayIp);
+        boolean wanOk = snap.cloudflareMs() >= 0;
+        boolean dnsOk = snap.dnsMs() >= 0;
+        boolean wasWanOk = lastWanHealthy.getAndSet(wanOk);
+        boolean wasDnsOk = lastDnsHealthy.getAndSet(dnsOk);
+
+        if ((wasWanOk && !wanOk) || (wasDnsOk && !dnsOk)) {
+            String target = !wanOk && !dnsOk ? "WAN & DNS" : (!wanOk ? "WAN (1.1.1.1)" : "DNS");
+            String details = "Gateway=" + formatMs(snap.gatewayMs())
+                    + ", WAN(1.1.1.1)=" + formatMs(snap.cloudflareMs())
+                    + ", DNS=" + formatMs(snap.dnsMs())
+                    + (currentGatewayIp != null && !currentGatewayIp.isBlank() ? " (GW " + currentGatewayIp + ")" : "");
+            nocEventBus.publish(NocEventBus.EVENT_WAN_OUTAGE_DETECTED, target, details);
+        }
+
         Platform.runLater(() -> {
             gwHealthLbl.setText("Gateway: " + formatMs(snap.gatewayMs()));
             styleHealthPill(gwHealthLbl, snap.gatewayMs());

@@ -92,8 +92,13 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                 new PluginStaffEventDescriptor(
                         PLUGIN_ID, NocEventBus.EVENT_SOURCE, NocEventBus.EVENT_SYSTEM_DATA_REVIEW,
                         "NOC: System Data Review",
-                        "Fires whenever Spring Boot Actuator or Docker container data changes. Parameter {3} contains a full JSON snapshot of all currently monitored systems.",
-                        "ORDER-SERVICE (10.0.0.15:8080)", "{\"changedSystem\":\"ORDER-SERVICE\",\"changeSummary\":\"health UP->DOWN\",\"springServers\":[],\"dockerContainers\":[]}")
+                        "Fires whenever Spring Boot Actuator or Docker container data changes (and every 1 minute while NOC is open). Parameter {3} contains a full JSON snapshot of all currently monitored systems.",
+                        "ORDER-SERVICE (10.0.0.15:8080)", "{\"changedSystem\":\"ORDER-SERVICE\",\"changeSummary\":\"health UP->DOWN\",\"springServers\":[],\"dockerContainers\":[]}"),
+                new PluginStaffEventDescriptor(
+                        PLUGIN_ID, NocEventBus.EVENT_SOURCE, NocEventBus.EVENT_WAN_OUTAGE_DETECTED,
+                        "NOC: WAN / DNS Outage Detected",
+                        "Fires when the NOC WAN/DNS health monitor detects a transition from healthy to unreachable WAN (1.1.1.1) or DNS connectivity.",
+                        "WAN (1.1.1.1)", "Gateway=2 ms, WAN(1.1.1.1)=Unreachable, DNS=Unreachable (GW 192.168.1.1)")
         ));
 
         context.registerStaffEventTriggers(List.of(
@@ -116,11 +121,33 @@ public class NetworkOpsPlugin extends NadiaPlugin {
                         {3}
                         ```
 
-                        Review the full monitored-systems JSON snapshot above for anomalies, unhealthy/down Spring Actuator or Docker instances, resource spikes, or cascading impacts. Collaborate with `@Network Operations Engineer` if network or infrastructure triage is required, and record key findings in the executive brief.
+                        Review the full monitored-systems JSON snapshot above for anomalies, unhealthy/down Spring Actuator or Docker instances, resource spikes, or cascading impacts. Cross-reference reported Spring Boot, Java, and Docker image versions against `cisaSearchKev` / `nvdGetCve` if vulnerable or newly changed versions appear. Collaborate with `@Network Operations Engineer` if network or infrastructure triage is required, and record key findings in the executive brief.
                         """,
                         true,
                         80,
-                        "Routes unified Spring Actuator & Docker telemetry data-change reviews (with full monitored systems JSON snapshot) to Production Support Engineer."
+                        "Routes unified Spring Actuator & Docker telemetry data-change reviews (with full monitored systems JSON snapshot and CVE cross-check) to Production Support Engineer."
+                ),
+                new PluginStaffEventTriggerDescriptor(
+                        PLUGIN_ID,
+                        "NOC: WAN / DNS Outage Detected",
+                        NocEventBus.EVENT_SOURCE,
+                        NocEventBus.EVENT_WAN_OUTAGE_DETECTED,
+                        "*",
+                        "*",
+                        "Production Support Engineer",
+                        """
+                        ## NOC ALERT: WAN / DNS OUTAGE DETECTED
+                        The NOC health monitor detected a loss of external connectivity:
+                        - Source: `{0}`
+                        - Event: `{1}`
+                        - Affected Path: `{2}`
+                        - Probe Details: `{3}`
+
+                        Coordinate with `@Network Operations Engineer` to run `InternetOutageInvestigatorSkill` (`cloudflareRadarGetOutages`, `cloudflareRadarGetTrafficAnomalies`, `cloudflareRadarGetBgpEvents`, `gdeltSearchArticles`) to determine whether this is a local router fault or an ISP/regional Internet outage, plot any confirmed regional outage on the World Map using `addMapPin` (`category: "outage"`, color `"#f59e0b"`) and `setFlag`, and log findings in the executive brief.
+                        """,
+                        true,
+                        90,
+                        "Routes WAN/DNS outage transitions to Production Support Engineer & Network Operations Engineer for Cloudflare Radar + GDELT outage investigation."
                 ),
                 new PluginStaffEventTriggerDescriptor(
                         PLUGIN_ID,

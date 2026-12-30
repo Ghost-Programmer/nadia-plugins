@@ -144,14 +144,16 @@ class NocEventBusTest {
 
         verify(ctx).registerStaffEvents(argThat(events ->
                 events != null
-                        && events.size() == 8
+                        && events.size() == 9
                         && events.stream().anyMatch(e -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(e.eventType()))
+                        && events.stream().anyMatch(e -> NocEventBus.EVENT_WAN_OUTAGE_DETECTED.equals(e.eventType()))
                         && events.stream().anyMatch(e -> NocEventBus.EVENT_COMPOSE_STARTED.equals(e.eventType()))));
 
         verify(ctx).registerStaffEventTriggers(argThat(triggers ->
                 triggers != null
-                        && triggers.size() == 4
+                        && triggers.size() == 5
                         && triggers.stream().allMatch(t -> "Production Support Engineer".equals(t.staffName()))
-                        && triggers.stream().anyMatch(t -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(t.pattern2()))));
+                        && triggers.stream().anyMatch(t -> NocEventBus.EVENT_SYSTEM_DATA_REVIEW.equals(t.pattern2()))
+                        && triggers.stream().anyMatch(t -> NocEventBus.EVENT_WAN_OUTAGE_DETECTED.equals(t.pattern2()))));
     }
 }

@@ -109,6 +109,7 @@ public class SystemDashboardView extends BorderPane {
     private final Tile diskSpaceTile;
     private final Tile componentsTile;
     private final Tile infoEndpointsTile;
+    private final Tile securityPostureTile;
 
     /** Current flattened list of discovered servers displayed in the top toolbar. */
     private List<DiscoveredSpringServer> discoveredServers = List.of();
@@ -180,11 +181,14 @@ public class SystemDashboardView extends BorderPane {
         infoEndpointsTile = buildTextTile(
                 PluginI18n.t("plugin.network.ui.tile_app_info", "App Info & Endpoints"),
                 "--", "/actuator/info");
+        securityPostureTile = buildTextTile(
+                PluginI18n.t("plugin.network.ui.tile_security_posture", "Security Posture"),
+                "--", "Actuator / Container Audit");
 
         tilesPane.setPadding(new Insets(10));
         tilesPane.getChildren().addAll(
                 healthTile, systemCpuTile, processCpuTile, jvmMemoryTile, jvmThreadsTile,
-                uptimeTile, httpRequestsTile, diskSpaceTile, componentsTile, infoEndpointsTile);
+                uptimeTile, httpRequestsTile, diskSpaceTile, componentsTile, infoEndpointsTile, securityPostureTile);
 
         buildEmptyState();
 
@@ -609,6 +613,27 @@ public class SystemDashboardView extends BorderPane {
                 ? "Actuator endpoints: --"
                 : "Endpoints (" + snap.availableEndpoints().size() + "): "
                 + String.join(", ", snap.availableEndpoints().subList(0, Math.min(6, snap.availableEndpoints().size()))));
+
+        // 10. Security / Exposure Posture (flags sensitive exposed Actuator endpoints)
+        securityPostureTile.setTitle(PluginI18n.t("plugin.network.ui.tile_security_posture", "Security Posture"));
+        List<String> sensitive = snap.availableEndpoints().stream()
+                .filter(ep -> ep.equalsIgnoreCase("env") || ep.equalsIgnoreCase("heapdump")
+                        || ep.equalsIgnoreCase("shutdown") || ep.equalsIgnoreCase("beans")
+                        || ep.equalsIgnoreCase("configprops"))
+                .toList();
+        if (snap.connectivityStatus() == ConnectivityStatus.RED) {
+            securityPostureTile.setDescription("OFFLINE");
+            securityPostureTile.setDescriptionColor(ACCENT_RED);
+            securityPostureTile.setText("Host unreachable — check Threat & Outage Watch");
+        } else if (!sensitive.isEmpty()) {
+            securityPostureTile.setDescription("REVIEW");
+            securityPostureTile.setDescriptionColor(ACCENT_AMBER);
+            securityPostureTile.setText("Sensitive endpoints: " + String.join(", ", sensitive));
+        } else {
+            securityPostureTile.setDescription("OK");
+            securityPostureTile.setDescriptionColor(ACCENT_GREEN);
+            securityPostureTile.setText("No sensitive Actuator endpoints exposed");
+        }
     }
 
     /**
@@ -684,6 +709,22 @@ public class SystemDashboardView extends BorderPane {
         infoEndpointsTile.setTitle(PluginI18n.t("plugin.network.ui.tile_docker_image_ports", "Image & Ports"));
         infoEndpointsTile.setDescription(stats.image().isBlank() ? stats.name() : stats.image());
         infoEndpointsTile.setText(stats.ports().isBlank() ? "No published ports" : "Ports: " + stats.ports());
+
+        // 11. Container Security / Stability Posture
+        securityPostureTile.setTitle(PluginI18n.t("plugin.network.ui.tile_security_posture", "Security Posture"));
+        if (stats.oomKilled() || "unhealthy".equalsIgnoreCase(stats.healthStatus()) || stats.exitCode() != 0) {
+            securityPostureTile.setDescription("ALERT");
+            securityPostureTile.setDescriptionColor(ACCENT_RED);
+            securityPostureTile.setText("OOM=" + stats.oomKilled() + " • Health=" + stats.healthStatus() + " • Exit=" + stats.exitCode());
+        } else if (stats.restartCount() >= 3 || stats.connectivityStatus() == ConnectivityStatus.YELLOW) {
+            securityPostureTile.setDescription("WATCH");
+            securityPostureTile.setDescriptionColor(ACCENT_AMBER);
+            securityPostureTile.setText("Restarts: " + stats.restartCount() + " • Image: " + stats.image());
+        } else {
+            securityPostureTile.setDescription("OK");
+            securityPostureTile.setDescriptionColor(ACCENT_GREEN);
+            securityPostureTile.setText("Stable • Image: " + stats.image());
+        }
     }
 
     // -------------------------------------------------------------------------

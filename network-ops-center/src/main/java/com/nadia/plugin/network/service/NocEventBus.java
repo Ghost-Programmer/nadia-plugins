@@ -55,6 +55,11 @@ public class NocEventBus {
      * currently known data across every monitored system.
      */
     public static final String EVENT_SYSTEM_DATA_REVIEW = "system_data_review";
+    /**
+     * Event type emitted when the NOC WAN/DNS health monitor detects a transition from healthy
+     * to unreachable WAN ({@code 1.1.1.1}) or DNS connectivity.
+     */
+    public static final String EVENT_WAN_OUTAGE_DETECTED = "wan_outage_detected";
 
     /**
      * Immutable NOC event record.

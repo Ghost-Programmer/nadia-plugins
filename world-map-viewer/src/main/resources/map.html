@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8" />
     <title>Google Map</title>
     <meta name="viewport" content="initial-scale=1.0, user-scalable=no" />
     <script>
@@ -724,7 +725,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             color: #ffffff;
             font-weight: 700;
             font-size: 13px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", Roboto, "Helvetica Neue", Arial, sans-serif;
             background: rgba(15, 23, 42, 0.92);
             padding: 3px 8px;
             border-radius: 5px;
@@ -743,6 +744,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
             border: none !important;
             box-shadow: none !important;
             padding: 0 !important;
+            white-space: normal !important;
+            max-width: 360px !important;
         }
         .leaflet-tooltip-top.plane-hover-tooltip:before,
         .leaflet-tooltip-bottom.plane-hover-tooltip:before,
@@ -759,31 +762,36 @@ svg.leaflet-image-layer.leaflet-interactive path {
         .leaflet-popup.plane-popup-card .leaflet-popup-content {
             margin: 0 !important;
             line-height: normal !important;
+            white-space: normal !important;
+        }
+        .leaflet-popup.plane-popup-card .leaflet-popup-tip {
+            display: none !important;
         }
         .plane-card-root {
-            background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(24, 33, 50, 0.94) 100%);
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.97) 0%, rgba(24, 33, 50, 0.96) 100%);
             border: 1px solid rgba(56, 189, 248, 0.45);
-            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.8), 0 0 20px rgba(56, 189, 248, 0.25);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 14px rgba(56, 189, 248, 0.22);
             border-radius: 12px;
             padding: 13px 15px;
             color: #e2e8f0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", Roboto, "Helvetica Neue", Arial, sans-serif;
             width: 340px;
+            max-width: 340px;
             box-sizing: border-box;
-            backdrop-filter: blur(14px);
             pointer-events: auto;
             cursor: default;
             line-height: 1.35;
-            animation: planeCardPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        @keyframes planeCardPopIn {
-            from { opacity: 0; transform: translateY(4px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            overflow: hidden;
         }
         .plane-card-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
             margin-bottom: 8px;
             padding-bottom: 6px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.12);
@@ -791,7 +799,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         .plane-card-title {
             display: flex;
             align-items: center;
-            gap: 7px;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-width: 0;
             font-size: 15px;
             font-weight: 800;
             color: #f8fafc;
@@ -800,15 +810,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
         .plane-card-badges {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 5px;
+            max-width: 100%;
         }
         .plane-card-badge {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 750;
             text-transform: uppercase;
             padding: 2px 7px;
             border-radius: 4px;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
+            max-width: 165px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .badge-airborne {
             background: rgba(16, 185, 129, 0.2);
@@ -2264,12 +2280,56 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (c === 'wildfire' || c === 'fire') return '🔥';
             if (c === 'earthquake' || c === 'seismic') return '🌋';
             if (c === 'outbreak' || c === 'health' || c === 'who' || c === 'epidemic' || c === 'pandemic') return '🦠';
+            if (c === 'cyber' || c === 'threat' || c === 'ddos' || c === 'ioc' || c === 'cve') return '🛡️';
+            if (c === 'outage' || c === 'internet_outage' || c === 'bgp') return '📡';
             if (c === 'radiation') return '☢️';
             if (c === 'hazard' || c === 'crisis' || c === 'disaster' || c === 'emergency') return '⚠️';
             if (c === 'maritime' || c === 'shipping' || c === 'vessel') return '🚢';
             if (c === 'chokepoint' || c === 'port' || c === 'nautical') return '⚓';
             if (c === 'sanctions' || c === 'tariff' || c === 'trade' || c === 'compliance') return '🛡️';
             return '📍';
+        }
+
+        function isCyberOrOutagePin(pin) {
+            if (!pin) return false;
+            var c = (pin.category || '').toLowerCase();
+            return c === 'cyber' || c === 'threat' || c === 'ddos' || c === 'ioc' || c === 'cve'
+                || c === 'outage' || c === 'internet_outage' || c === 'bgp';
+        }
+
+        function getCyberOrOutageCardContent(pin) {
+            var c = (pin.category || '').toLowerCase();
+            var isOutage = (c === 'outage' || c === 'internet_outage' || c === 'bgp');
+            var color = pin.color || (isOutage ? '#f59e0b' : '#a855f7');
+            var badgeText = isOutage ? '📡 INTERNET OUTAGE' : '🛡️ CYBER THREAT';
+            var subTitle = isOutage ? 'NOC Outage Watch' : 'NOC Threat Intel';
+            var title = pin.title || (isOutage ? 'Internet Outage' : 'Cyber Threat');
+            var desc = pin.description || 'No additional details provided.';
+            var staff = pin.staffName || 'Network Operations Engineer';
+            var pinId = pin.id || 'N/A';
+            var latStr = Number(pin.lat).toFixed(3) + '°';
+            var lonStr = Number(pin.lon).toFixed(3) + '°';
+            var timeUtc = pin.updatedAt ? new Date(pin.updatedAt).toISOString().replace('T', ' ').substring(0, 19) + ' UTC' : 'Recent';
+
+            return '<div class="plane-card-root" style="border-color:' + escapePinHtml(color) + '88; box-shadow: 0 10px 26px rgba(0,0,0,0.75), 0 0 14px ' + escapePinHtml(color) + '33;">' +
+                '<div class="plane-card-header">' +
+                    '<div class="plane-card-title">' +
+                        '<span style="display:inline-flex; align-items:center; justify-content:center; background:' + escapePinHtml(color) + '26; border:1px solid ' + escapePinHtml(color) + '; color:' + escapePinHtml(color) + '; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:800; white-space:nowrap;">' + badgeText + '</span>' +
+                        '<span style="font-size:11px; color:#cbd5e1; font-weight:700; white-space:nowrap;">' + subTitle + '</span>' +
+                    '</div>' +
+                    '<div class="plane-card-badges">' +
+                        '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + escapePinHtml(staff) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">📍 ' + escapePinHtml(title) + '</div>' +
+                '<div style="background:rgba(15,23,42,0.78); border:1px solid rgba(148,163,184,0.18); border-radius:6px; padding:7px 9px; margin:6px 0 8px 0; font-size:11px; line-height:1.45; color:#e2e8f0; max-height:140px; overflow-y:auto; overflow-x:hidden; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">' +
+                    escapePinHtml(desc) +
+                '</div>' +
+                '<div class="faa-card-box" style="border-color: rgba(255,255,255,0.12);">' +
+                    '<div style="font-size:10.5px; color:#94a3b8; margin-bottom:3px;"><b>Observed:</b> ' + escapePinHtml(timeUtc) + '</div>' +
+                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace; white-space:normal; word-wrap:break-word;">Location: ' + latStr + ', ' + lonStr + ' &middot; ID: ' + escapePinHtml(pinId) + '</div>' +
+                '</div>' +
+            '</div>';
         }
 
         function isWhoHealthPin(pin) {
@@ -2347,7 +2407,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                         '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + escapePinHtml(staff) + '</span>' +
                     '</div>' +
                 '</div>' +
-                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px;">📍 ' + escapePinHtml(title) + '</div>' +
+                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">📍 ' + escapePinHtml(title) + '</div>' +
                 '<div class="transponder-grid">' +
                     '<div class="transponder-pill">' +
                         '<span class="transponder-pill-label">Health Event</span>' +
@@ -2362,7 +2422,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                         '<span class="transponder-pill-val" style="color:' + riskColor + '; font-size:10.5px;">' + escapePinHtml(metricVal) + '</span>' +
                     '</div>' +
                 '</div>' +
-                '<div style="background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.18); border-radius:6px; padding:7px 9px; margin:8px 0; font-size:11px; line-height:1.45; color:#e2e8f0; max-height:130px; overflow-y:auto;">' +
+                '<div style="background:rgba(15,23,42,0.78); border:1px solid rgba(148,163,184,0.18); border-radius:6px; padding:7px 9px; margin:8px 0; font-size:11px; line-height:1.45; color:#e2e8f0; max-height:130px; overflow-y:auto; overflow-x:hidden; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">' +
                     safeDesc +
                 '</div>' +
                 '<div class="faa-card-box" style="border-color: rgba(255,255,255,0.12);">' +
@@ -2370,7 +2430,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                         '<span style="font-size:10.5px; color:#94a3b8;"><b>Reported:</b> ' + escapePinHtml(timeUtc) + '</span>' +
                         '<a href="' + safeUrl + '" onclick="openFaaLink(event, \'' + safeUrl + '\');" class="faa-link-btn">WHO Report ↗</a>' +
                     '</div>' +
-                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace;">Location: ' + latStr + ', ' + lonStr + ' · ID: ' + escapePinHtml(pinId) + '</div>' +
+                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace; white-space:normal; word-wrap:break-word;">Location: ' + latStr + ', ' + lonStr + ' &middot; ID: ' + escapePinHtml(pinId) + '</div>' +
                 '</div>' +
             '</div>';
         }
@@ -2424,6 +2484,54 @@ svg.leaflet-image-layer.leaflet-interactive path {
                     })
                 }).addTo(map);
                 window.mapPins.push(whoLabel);
+                return;
+            }
+
+            // Render NOC cyber threat & Internet outage flags/pins with pulsing marker, label badge, and rich telemetry card
+            if (isCyberOrOutagePin(pin)) {
+                var c = (pin.category || '').toLowerCase();
+                var isOutage = (c === 'outage' || c === 'internet_outage' || c === 'bgp');
+                var cyColor = pin.color || (isOutage ? '#f59e0b' : '#a855f7');
+                var cySvg = '<svg viewBox="0 0 40 40" width="32" height="32" style="overflow:visible; display:block; filter: drop-shadow(0 0 6px ' + escapePinHtml(cyColor) + ');">' +
+                            '<circle class="quake-pulse-ring" cx="20" cy="20" r="11" fill="none" stroke="' + escapePinHtml(cyColor) + '" stroke-width="2" />' +
+                            '<circle cx="20" cy="20" r="10.5" fill="' + escapePinHtml(cyColor) + '" fill-opacity="0.28" stroke="' + escapePinHtml(cyColor) + '" stroke-width="1.5" />' +
+                            '<circle cx="20" cy="20" r="7" fill="' + escapePinHtml(cyColor) + '" stroke="#0f172a" stroke-width="1.6" />' +
+                            '</svg>';
+                var cyIcon = L.divIcon({
+                    className: 'earthquake-marker-icon',
+                    html: cySvg,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+                var cyCard = getCyberOrOutageCardContent(pin);
+                var cyMarker = L.marker([pin.lat, pin.lon], { icon: cyIcon }).addTo(map);
+                cyMarker.bindTooltip(cyCard, {
+                    className: 'plane-hover-tooltip',
+                    permanent: false,
+                    sticky: false,
+                    interactive: true,
+                    direction: 'auto',
+                    offset: [0, -16],
+                    opacity: 1.0
+                });
+                cyMarker.bindPopup(cyCard, {
+                    className: 'plane-popup-card',
+                    maxWidth: 380,
+                    closeButton: true
+                });
+                window.mapPins.push(cyMarker);
+
+                var cyTag = pin.title || (isOutage ? 'Outage' : 'Cyber Threat');
+                if (cyTag.length > 22) cyTag = cyTag.substring(0, 21) + '…';
+                var cyLabel = L.marker([pin.lat, pin.lon], {
+                    icon: L.divIcon({
+                        className: 'object-label-container',
+                        html: '<div class="object-label-badge" style="border-color:' + escapePinHtml(cyColor) + ';">' + glyph + ' ' + escapePinHtml(cyTag) + '</div>',
+                        iconSize: null,
+                        iconAnchor: [-12, 12]
+                    })
+                }).addTo(map);
+                window.mapPins.push(cyLabel);
                 return;
             }
 
