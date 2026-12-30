@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -80,6 +81,10 @@ public class SystemDashboardView extends BorderPane {
 
     /** Horizontal server switcher container inside the top toolbar. */
     private final HBox serverSwitcherBar = new HBox(6);
+    /** Start/Stop button controlling automatic 5-second rotation across discovered systems. */
+    private final Button cycleToggleBtn = new Button();
+    /** Whether 5-second automatic server cycling is currently active (enabled by default). */
+    private final AtomicBoolean autoCycleRunning = new AtomicBoolean(true);
     /** Auto-refresh checkbox (15s cadence). */
     private final CheckBox autoRefreshCheck = new CheckBox(PluginI18n.t("plugin.network.ui.auto_refresh_15s", "Auto 15s"));
     /** Last telemetry refresh timestamp label. */
@@ -201,7 +206,56 @@ public class SystemDashboardView extends BorderPane {
             }
         }, 15, 15, TimeUnit.SECONDS);
 
+        // Automatically cycle between monitored systems every 5 seconds while Start/Stop cycle is active
+        autoRefreshScheduler.scheduleAtFixedRate(this::advanceToNextServerIfCycling, 5, 5, TimeUnit.SECONDS);
+
         updateDiscoveredServers(discoveryService.getAllCachedServers());
+    }
+
+    /**
+     * Advances the active dashboard view to the next monitored system in {@link #discoveredServers}
+     * when automatic 5-second cycling is enabled and at least two systems are available.
+     */
+    private void advanceToNextServerIfCycling() {
+        if (!autoCycleRunning.get()) {
+            return;
+        }
+        Platform.runLater(() -> {
+            if (!autoCycleRunning.get() || discoveredServers.size() < 2) {
+                return;
+            }
+            int currentIdx = -1;
+            String activeId = activeServer != null ? activeServer.instanceId() : "";
+            for (int i = 0; i < discoveredServers.size(); i++) {
+                if (discoveredServers.get(i).instanceId().equals(activeId)) {
+                    currentIdx = i;
+                    break;
+                }
+            }
+            int nextIdx = (currentIdx + 1) % discoveredServers.size();
+            DiscoveredSpringServer next = discoveredServers.get(nextIdx);
+            selectServer(next);
+            if (onServerSwitched != null) {
+                onServerSwitched.accept(next);
+            }
+        });
+    }
+
+    /**
+     * Updates the Start/Stop auto-cycle button label and styling to reflect {@link #autoCycleRunning}.
+     */
+    private void updateCycleToggleButtonStyle() {
+        if (autoCycleRunning.get()) {
+            cycleToggleBtn.setText(PluginI18n.t("plugin.network.ui.stop_cycle", "⏹ Stop (5s)"));
+            cycleToggleBtn.setStyle("-fx-background-color: rgba(239, 68, 68, 0.20); -fx-text-fill: #fca5a5; "
+                    + "-fx-border-color: rgba(239, 68, 68, 0.55); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                    + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 10; -fx-cursor: hand;");
+        } else {
+            cycleToggleBtn.setText(PluginI18n.t("plugin.network.ui.start_cycle", "▶ Start (5s)"));
+            cycleToggleBtn.setStyle("-fx-background-color: rgba(16, 185, 129, 0.22); -fx-text-fill: #6ee7b7; "
+                    + "-fx-border-color: rgba(16, 185, 129, 0.55); -fx-border-radius: 6px; -fx-background-radius: 6px; "
+                    + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 10; -fx-cursor: hand;");
+        }
     }
 
     /**
@@ -292,6 +346,15 @@ public class SystemDashboardView extends BorderPane {
         switcherScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
         HBox.setHgrow(switcherScroll, Priority.ALWAYS);
 
+        cycleToggleBtn.setTooltip(new Tooltip(PluginI18n.t(
+                "plugin.network.tooltip.cycle_systems",
+                "Start or stop automatic 5-second cycling between monitored systems")));
+        cycleToggleBtn.setOnAction(e -> {
+            autoCycleRunning.set(!autoCycleRunning.get());
+            updateCycleToggleButtonStyle();
+        });
+        updateCycleToggleButtonStyle();
+
         autoRefreshCheck.setSelected(false);
         autoRefreshCheck.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11px;");
 
@@ -301,7 +364,7 @@ public class SystemDashboardView extends BorderPane {
                 + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 5 10; -fx-cursor: hand;");
         refreshBtn.setOnAction(e -> refreshActiveServerTelemetry());
 
-        HBox topRow = new HBox(8, switcherScroll, autoRefreshCheck, refreshBtn);
+        HBox topRow = new HBox(8, switcherScroll, cycleToggleBtn, autoRefreshCheck, refreshBtn);
         topRow.setAlignment(Pos.CENTER_LEFT);
         topRow.setPadding(new Insets(6, 10, 6, 10));
         topRow.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; "
