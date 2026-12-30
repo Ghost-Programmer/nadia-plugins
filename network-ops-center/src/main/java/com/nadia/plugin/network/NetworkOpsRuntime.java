@@ -4,6 +4,7 @@ import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.NetworkScannerService;
 import com.nadia.plugin.network.service.NetworkScannerServiceImpl;
+import com.nadia.plugin.network.service.NocEventBus;
 import com.nadia.plugin.network.service.PassiveNetworkListenerService;
 import com.nadia.plugin.network.service.PassiveNetworkListenerServiceImpl;
 import com.nadia.plugin.network.service.SpringDiscoveryService;
@@ -45,6 +46,8 @@ public final class NetworkOpsRuntime {
     private final SpringDiscoveryService springDiscoveryService;
     /** Local Docker CLI container discovery and telemetry service. */
     private final DockerMonitorService dockerMonitorService;
+    /** Centralized NOC event bus forwarding events to UI listeners and Nadia's staff event bus. */
+    private final NocEventBus nocEventBus;
 
     /**
      * Initializes the shared NOC runtime and all plugin-local stores and services.
@@ -60,8 +63,11 @@ public final class NetworkOpsRuntime {
         this.directSpringServerStore = new DirectSpringServerStore(context);
         this.networkScannerService = new NetworkScannerServiceImpl(macVendorStore, approvedNetworkStore, context);
         this.passiveListenerService = new PassiveNetworkListenerServiceImpl(context, networkScannerService, approvedNetworkStore);
+        this.nocEventBus = new NocEventBus(context);
         this.springDiscoveryService = new SpringDiscoveryService(springDiscoveryStore, directSpringServerStore);
+        this.springDiscoveryService.setEventBus(nocEventBus);
         this.dockerMonitorService = new DockerMonitorService();
+        this.dockerMonitorService.setEventBus(nocEventBus);
     }
 
     public static synchronized NetworkOpsRuntime getOrCreate(NadiaPluginContext context) {
@@ -134,5 +140,14 @@ public final class NetworkOpsRuntime {
      */
     public DockerMonitorService getDockerMonitorService() {
         return dockerMonitorService;
+    }
+
+    /**
+     * Returns the shared {@link NocEventBus} for NOC lifecycle, action, deployment, and telemetry events.
+     *
+     * @return NOC event bus
+     */
+    public NocEventBus getNocEventBus() {
+        return nocEventBus;
     }
 }

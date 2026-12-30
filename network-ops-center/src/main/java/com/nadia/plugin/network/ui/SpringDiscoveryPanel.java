@@ -10,6 +10,7 @@ import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig.AuthType;
 import com.nadia.plugin.network.model.SpringDiscoveryServerConfig.DiscoveryType;
 import com.nadia.plugin.network.service.DockerMonitorService;
+import com.nadia.plugin.network.service.NocEventBus;
 import com.nadia.plugin.network.service.SpringDiscoveryService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -79,6 +80,30 @@ public class SpringDiscoveryPanel extends VBox {
     private final Label statusLabel = new Label("");
     /** Currently selected discovered server instance ID for row highlight synchronization. */
     private String selectedInstanceId = "";
+    /** Optional NOC event bus for publishing operator system-action events. */
+    private volatile NocEventBus eventBus;
+
+    /**
+     * Attaches the {@link NocEventBus} used to emit user system-action events.
+     *
+     * @param eventBus NOC event bus (nullable)
+     */
+    public void setEventBus(NocEventBus eventBus) {
+        this.eventBus = eventBus;
+    }
+
+    /**
+     * Publishes a {@link NocEventBus#EVENT_SYSTEM_ACTION} event when an operator triggers an action on a system.
+     *
+     * @param target  target server, discovery server, or container name
+     * @param action  concise action identifier
+     * @param details human-readable action description
+     */
+    private void emitSystemAction(String target, String action, String details) {
+        if (eventBus != null) {
+            eventBus.publish(NocEventBus.EVENT_SYSTEM_ACTION, target, "[" + action + "] " + details);
+        }
+    }
 
     /**
      * Constructs a {@code SpringDiscoveryPanel} with a default {@link DockerMonitorService}.
@@ -599,11 +624,17 @@ public class SpringDiscoveryPanel extends VBox {
     private ContextMenu buildDiscoveryContextMenu(SpringDiscoveryServerConfig cfg) {
         MenuItem editItem = new MenuItem(PluginI18n.t(
                 "plugin.network.ui.ctx_edit_discovery", "✎ Edit Discovery Server Configuration..."));
-        editItem.setOnAction(e -> openDiscoveryServerDialog(cfg));
+        editItem.setOnAction(e -> {
+            emitSystemAction(cfg.name(), "edit_discovery", "Opened edit dialog for discovery server");
+            openDiscoveryServerDialog(cfg);
+        });
 
         MenuItem refreshItem = new MenuItem(PluginI18n.t(
                 "plugin.network.ui.ctx_refresh_discovery", "↻ Refresh Discovery Server"));
-        refreshItem.setOnAction(e -> refreshSingleDiscoveryServer(cfg));
+        refreshItem.setOnAction(e -> {
+            emitSystemAction(cfg.name(), "refresh_discovery", "Refreshed discovery server");
+            refreshSingleDiscoveryServer(cfg);
+        });
 
         MenuItem deleteItem = new MenuItem(PluginI18n.t(
                 "plugin.network.ui.ctx_remove_discovery", "🗑 Remove Discovery Server"));
@@ -612,6 +643,7 @@ public class SpringDiscoveryPanel extends VBox {
                     PluginI18n.t("plugin.network.ui.confirm_remove_discovery_title", "Remove Discovery Server"),
                     PluginI18n.t("plugin.network.ui.confirm_remove_discovery_body",
                             "Remove Discovery Server '{0}' from Monitored Systems?", cfg.name()))) {
+                emitSystemAction(cfg.name(), "remove_discovery", "Removed discovery server from Monitored Systems");
                 discoveryService.deleteDiscoveryServer(cfg.id());
                 rebuildTree();
                 notifyServersUpdated();
@@ -678,6 +710,8 @@ public class SpringDiscoveryPanel extends VBox {
     private void runDockerLifecycleAction(String containerName,
                                           String verb,
                                           java.util.function.Supplier<DockerMonitorService.CommandResult> action) {
+        emitSystemAction(containerName, "docker_" + verb.toLowerCase(java.util.Locale.ROOT),
+                verb + " Docker container " + containerName);
         statusLabel.setText("⏳ " + verb + " " + containerName + "...");
         Thread.ofVirtual().name("noc-docker-" + verb.toLowerCase(java.util.Locale.ROOT)).start(() -> {
             DockerMonitorService.CommandResult res = action.get();
@@ -761,6 +795,7 @@ public class SpringDiscoveryPanel extends VBox {
             }
             selectedInstanceId = srv.instanceId();
             rebuildTree();
+            emitSystemAction(srv.appName(), "select", "Selected monitored system (" + srv.actuatorUrl() + ")");
             if (onServerSelected != null) {
                 onServerSelected.accept(srv);
             }
@@ -934,6 +969,8 @@ public class SpringDiscoveryPanel extends VBox {
      * @param isPost   {@code true} for POST, {@code false} for GET
      */
     private void invokeAndShowActuatorEndpoint(DiscoveredSpringServer srv, String endpoint, boolean isPost) {
+        emitSystemAction(srv.appName(), (isPost ? "actuator_post:" : "actuator_get:") + "/" + endpoint,
+                "Invoked " + (isPost ? "POST " : "GET ") + srv.actuatorUrl() + "/" + endpoint);
         statusLabel.setText("⏳ " + (isPost ? "POST " : "GET ") + srv.appName() + " /" + endpoint + "...");
         Thread.ofVirtual().name("noc-actuator-ep-" + endpoint).start(() -> {
             SpringDiscoveryService.ActuatorEndpointResponse resp =

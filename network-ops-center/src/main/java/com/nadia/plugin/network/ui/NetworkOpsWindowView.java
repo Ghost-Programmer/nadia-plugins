@@ -9,6 +9,7 @@ import com.nadia.plugin.network.model.SpringDiscoveryServerConfig;
 import com.nadia.plugin.network.service.DockerComposeDeployService;
 import com.nadia.plugin.network.service.DockerMonitorService;
 import com.nadia.plugin.network.service.NetworkScannerService;
+import com.nadia.plugin.network.service.NocEventBus;
 import com.nadia.plugin.network.service.NetworkScannerService.Device;
 import com.nadia.plugin.network.service.NetworkScannerService.GeoLocation;
 import com.nadia.plugin.network.service.NetworkToolsHelper;
@@ -103,6 +104,8 @@ public class NetworkOpsWindowView extends BorderPane {
     private final DockerMonitorService dockerMonitorService;
     /** Optional host plugin context used for invoking specialist staff personas (e.g., Network Operations Engineer). */
     private final NadiaPluginContext pluginContext;
+    /** Centralized NOC event bus for system-added, user-action, compose, and telemetry-change events. */
+    private final NocEventBus nocEventBus;
     /** Primary center TabPane hosting System Dashboard and all LAN/NOC tabs. */
     private TabPane primaryTabs;
     /** System Dashboard tab reference for automatic focus when selecting a discovered Spring server. */
@@ -266,7 +269,19 @@ public class NetworkOpsWindowView extends BorderPane {
                 ? dockerMonitorService
                 : new DockerMonitorService();
         this.pluginContext = pluginContext;
+        this.nocEventBus = new NocEventBus(pluginContext);
+        this.springDiscoveryService.setEventBus(this.nocEventBus);
+        this.dockerMonitorService.setEventBus(this.nocEventBus);
         this.onHubRefreshRequested = onHubRefreshRequested;
+
+        // Forward live NOC events into the Recent Network Events feed
+        this.nocEventBus.addListener(ev -> Platform.runLater(() -> {
+            String ts = LocalTime.now().format(EVENT_TIME_FMT);
+            recentEvents.add(0, "[" + ts + "] 📡 [" + ev.eventType() + "] " + ev.target() + " — " + ev.details());
+            while (recentEvents.size() > 80) {
+                recentEvents.remove(recentEvents.size() - 1);
+            }
+        }));
 
         getStyleClass().add("settings-tab-content");
         setStyle("-fx-background-color: -window-bg;");
@@ -321,6 +336,7 @@ public class NetworkOpsWindowView extends BorderPane {
                         systemDashboardView.updateDiscoveredServers(allServers);
                     }
                 });
+        springDiscoveryPanel.setEventBus(nocEventBus);
 
         DraggablePanelDock.DockPanelCard springDiscoveryCard = new DraggablePanelDock.DockPanelCard(
                 "spring-discovery-server",
@@ -330,8 +346,10 @@ public class NetworkOpsWindowView extends BorderPane {
         coordinator.addPanel(springDiscoveryCard, leftDock);
 
         // Right Panel (1st control panel): Docker Deployment (draggable between Right and Left panels)
+        DockerComposeDeployService composeDeployService = new DockerComposeDeployService();
+        composeDeployService.setEventBus(nocEventBus);
         DockerDeploymentPanel dockerDeployPanel = new DockerDeploymentPanel(
-                new DockerComposeDeployService(),
+                composeDeployService,
                 pluginContext,
                 () -> {
                     if (springDiscoveryPanel != null) {

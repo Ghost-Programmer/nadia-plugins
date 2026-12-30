@@ -141,6 +141,18 @@ public class DockerComposeDeployService {
     /** Subprocess executor used to run Docker Compose CLI commands. */
     private final ProcessExecutor processExecutor;
 
+    /** Optional NOC event bus for publishing Docker Compose lifecycle events. */
+    private volatile NocEventBus eventBus;
+
+    /**
+     * Attaches the {@link NocEventBus} used to publish compose start/complete/stop events.
+     *
+     * @param eventBus NOC event bus (nullable)
+     */
+    public void setEventBus(NocEventBus eventBus) {
+        this.eventBus = eventBus;
+    }
+
     /**
      * Constructs a {@code DockerComposeDeployService} backed by the system {@code docker} CLI.
      */
@@ -253,6 +265,15 @@ public class DockerComposeDeployService {
         }
         emitStatuses(statusMap, onContainerUpdate);
 
+        String composeName = composeFile.getFileName() != null ? composeFile.getFileName().toString() : composeFile.toString();
+        if (eventBus != null) {
+            eventBus.publish(
+                    NocEventBus.EVENT_COMPOSE_STARTED,
+                    composeName,
+                    "Started Docker Compose deployment (" + statusMap.size() + " service(s): "
+                            + String.join(", ", statusMap.keySet()) + ")");
+        }
+
         StringBuilder errorBuf = new StringBuilder();
         Path workDir = composeFile.toAbsolutePath().getParent();
         List<String> cmd = List.of("docker", "compose", "-f", composeFile.toAbsolutePath().toString(), "up", "-d");
@@ -312,7 +333,16 @@ public class DockerComposeDeployService {
         }
 
         emitStatuses(statusMap, onContainerUpdate);
-        return new DeploymentResult(exitCode, List.copyOf(statusMap.values()), errorBuf.toString());
+        DeploymentResult result = new DeploymentResult(exitCode, List.copyOf(statusMap.values()), errorBuf.toString());
+        if (eventBus != null) {
+            eventBus.publish(
+                    NocEventBus.EVENT_COMPOSE_COMPLETED,
+                    composeName,
+                    result.isSuccess()
+                            ? "Compose stack started successfully (" + result.containers().size() + " container(s))"
+                            : "Compose deployment failed (exit " + exitCode + "): " + result.errorText());
+        }
+        return result;
     }
 
     /**
@@ -328,11 +358,17 @@ public class DockerComposeDeployService {
         }
         Path workDir = composeFile.toAbsolutePath().getParent();
         List<String> cmd = List.of("docker", "compose", "-f", composeFile.toAbsolutePath().toString(), "down");
-        return processExecutor.execute(cmd, workDir, DEPLOY_TIMEOUT_SECONDS, (line, isErr) -> {
+        int exit = processExecutor.execute(cmd, workDir, DEPLOY_TIMEOUT_SECONDS, (line, isErr) -> {
             if (line != null && !line.isBlank() && isLikelyErrorLine(line) && onErrorLine != null) {
                 onErrorLine.accept(line);
             }
         });
+        if (eventBus != null) {
+            String composeName = composeFile.getFileName() != null ? composeFile.getFileName().toString() : composeFile.toString();
+            eventBus.publish(NocEventBus.EVENT_COMPOSE_STOPPED, composeName,
+                    exit == 0 ? "Compose stack stopped" : "docker compose down failed (exit " + exit + ")");
+        }
+        return exit;
     }
 
     /**

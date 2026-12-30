@@ -13,9 +13,12 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -66,6 +69,21 @@ public class DockerMonitorService {
 
     /** Last error message from Docker CLI (e.g., daemon stopped or CLI not installed). */
     private final AtomicReference<String> lastError = new AtomicReference<>(null);
+
+    /** Previous telemetry snapshot per container ID used to detect and emit Docker data-change events. */
+    private final Map<String, DockerContainerStats> previousStatsById = new ConcurrentHashMap<>();
+
+    /** Optional NOC event bus for publishing container-added and Docker data-change events. */
+    private volatile NocEventBus eventBus;
+
+    /**
+     * Attaches the {@link NocEventBus} used to publish container-added and Docker data-change events.
+     *
+     * @param eventBus NOC event bus (nullable)
+     */
+    public void setEventBus(NocEventBus eventBus) {
+        this.eventBus = eventBus;
+    }
 
     /**
      * Constructs a {@code DockerMonitorService} backed by the system {@code docker} CLI.
@@ -146,9 +164,36 @@ public class DockerMonitorService {
             }
         }
 
+        List<DockerContainerInfo> previous = cachedContainers.get();
         List<DockerContainerInfo> immutable = List.copyOf(list);
         cachedContainers.set(immutable);
         lastError.set(null);
+
+        // Emit monitored_system_added for newly appearing containers and docker_data_changed on state/image changes
+        if (eventBus != null) {
+            Map<String, DockerContainerInfo> prevById = new LinkedHashMap<>();
+            for (DockerContainerInfo p : previous) {
+                prevById.put(p.containerId(), p);
+            }
+            for (DockerContainerInfo cur : immutable) {
+                DockerContainerInfo old = prevById.get(cur.containerId());
+                if (old == null) {
+                    eventBus.publish(
+                            NocEventBus.EVENT_MONITORED_SYSTEM_ADDED,
+                            cur.name(),
+                            "Docker container added (" + cur.image() + ", state=" + cur.state() + ")");
+                } else if (!old.state().equalsIgnoreCase(cur.state())
+                        || old.connectivityStatus() != cur.connectivityStatus()
+                        || !old.image().equals(cur.image())) {
+                    eventBus.publish(
+                            NocEventBus.EVENT_DOCKER_DATA_CHANGED,
+                            cur.name(),
+                            "State/image changed: " + old.state() + "->" + cur.state()
+                                    + " [" + old.connectivityStatus() + "->" + cur.connectivityStatus() + "]"
+                                    + (!old.image().equals(cur.image()) ? " image " + old.image() + "->" + cur.image() : ""));
+                }
+            }
+        }
         return immutable;
     }
 
@@ -269,7 +314,7 @@ public class DockerMonitorService {
         ConnectivityStatus connStatus = classifyContainerStatus(state,
                 "unhealthy".equalsIgnoreCase(healthStatus) ? status + " (unhealthy)" : status);
 
-        return new DockerContainerStats(
+        DockerContainerStats snapshot = new DockerContainerStats(
                 containerId,
                 name,
                 image,
@@ -293,6 +338,52 @@ public class DockerMonitorService {
                 mountsCount,
                 Instant.now()
         );
+        detectAndEmitDockerChanges(snapshot);
+        return snapshot;
+    }
+
+    /**
+     * Compares a newly fetched {@link DockerContainerStats} against the previous snapshot for the same
+     * container and publishes {@link NocEventBus#EVENT_DOCKER_DATA_CHANGED} whenever state, health,
+     * image, restart count, OOM flag, or significant CPU/memory metrics change.
+     *
+     * @param current newly captured Docker stats snapshot
+     */
+    private void detectAndEmitDockerChanges(DockerContainerStats current) {
+        DockerContainerStats prev = previousStatsById.put(current.containerId(), current);
+        if (prev == null || eventBus == null) {
+            return;
+        }
+        List<String> diffs = new ArrayList<>();
+        if (!prev.state().equalsIgnoreCase(current.state())) {
+            diffs.add("state " + prev.state() + "->" + current.state());
+        }
+        if (!prev.healthStatus().equalsIgnoreCase(current.healthStatus())) {
+            diffs.add("health " + prev.healthStatus() + "->" + current.healthStatus());
+        }
+        if (!prev.image().equals(current.image())) {
+            diffs.add("image " + prev.image() + "->" + current.image());
+        }
+        if (prev.restartCount() != current.restartCount()) {
+            diffs.add("restarts " + prev.restartCount() + "->" + current.restartCount());
+        }
+        if (prev.oomKilled() != current.oomKilled()) {
+            diffs.add("OOMKilled=" + current.oomKilled());
+        }
+        if (prev.cpuPercent() >= 0 && current.cpuPercent() >= 0
+                && Math.abs(current.cpuPercent() - prev.cpuPercent()) >= 10.0) {
+            diffs.add(String.format(Locale.ROOT, "CPU %.1f%%->%.1f%%", prev.cpuPercent(), current.cpuPercent()));
+        }
+        if (prev.memoryPercent() >= 0 && current.memoryPercent() >= 0
+                && Math.abs(current.memoryPercent() - prev.memoryPercent()) >= 10.0) {
+            diffs.add(String.format(Locale.ROOT, "Mem %.1f%%->%.1f%%", prev.memoryPercent(), current.memoryPercent()));
+        }
+        if (!diffs.isEmpty()) {
+            eventBus.publish(
+                    NocEventBus.EVENT_DOCKER_DATA_CHANGED,
+                    current.name(),
+                    String.join("; ", diffs));
+        }
     }
 
     /**

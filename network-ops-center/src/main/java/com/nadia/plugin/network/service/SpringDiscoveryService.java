@@ -104,6 +104,21 @@ public class SpringDiscoveryService {
     /** Cached exposed Actuator endpoint names per server instanceId (populated from root {@code /actuator}). */
     private final Map<String, List<String>> cachedEndpointsByInstance = new ConcurrentHashMap<>();
 
+    /** Previous Actuator snapshot per instanceId used to detect and emit telemetry data-change events. */
+    private final Map<String, ActuatorSnapshot> previousSnapshotsByInstance = new ConcurrentHashMap<>();
+
+    /** Optional NOC event bus for publishing system-added and Actuator data-change events. */
+    private volatile NocEventBus eventBus;
+
+    /**
+     * Attaches the {@link NocEventBus} used to publish system-added and Actuator data-change events.
+     *
+     * @param eventBus NOC event bus (nullable)
+     */
+    public void setEventBus(NocEventBus eventBus) {
+        this.eventBus = eventBus;
+    }
+
     /**
      * Result of invoking an individual Spring Boot Actuator endpoint via GET or POST.
      *
@@ -205,7 +220,15 @@ public class SpringDiscoveryService {
      * @return saved configuration
      */
     public SpringDiscoveryServerConfig saveDiscoveryServer(SpringDiscoveryServerConfig config) {
-        return store.save(config);
+        boolean isNew = store.findById(config.id()).isEmpty();
+        SpringDiscoveryServerConfig saved = store.save(config);
+        if (isNew && eventBus != null) {
+            eventBus.publish(
+                    NocEventBus.EVENT_DISCOVERY_SERVER_ADDED,
+                    saved.name(),
+                    "Added " + saved.discoveryType().getDisplayName() + " discovery server (" + saved.baseUrl() + ")");
+        }
+        return saved;
     }
 
     /**
@@ -256,7 +279,15 @@ public class SpringDiscoveryService {
      * @return saved configuration
      */
     public DirectSpringServerConfig saveDirectServer(DirectSpringServerConfig config) {
-        return directStore.save(config);
+        boolean isNew = directStore.findById(config.id()).isEmpty();
+        DirectSpringServerConfig saved = directStore.save(config);
+        if (isNew && eventBus != null) {
+            eventBus.publish(
+                    NocEventBus.EVENT_DIRECT_SERVER_ADDED,
+                    saved.name(),
+                    "Added direct Spring Actuator server (" + saved.resolvedActuatorUrl() + ")");
+        }
+        return saved;
     }
 
     /**
@@ -417,12 +448,36 @@ public class SpringDiscoveryService {
                 case CUSTOM_JSON -> queryCustomJson(config);
             };
 
+            List<DiscoveredSpringServer> previous = discoveredByRegistry.getOrDefault(config.id(), List.of());
             List<DiscoveredSpringServer> probed = new ArrayList<>(rawInstances.size());
             for (RawDiscoveredInstance raw : rawInstances) {
                 probed.add(probeInstance(config, raw));
             }
             discoveredByRegistry.put(config.id(), List.copyOf(probed));
             lastErrorByRegistry.remove(config.id());
+
+            // Emit monitored_system_added for newly discovered instances and actuator_data_changed on status shifts
+            if (eventBus != null) {
+                Map<String, DiscoveredSpringServer> prevById = new LinkedHashMap<>();
+                for (DiscoveredSpringServer p : previous) {
+                    prevById.put(p.instanceId(), p);
+                }
+                for (DiscoveredSpringServer cur : probed) {
+                    DiscoveredSpringServer old = prevById.get(cur.instanceId());
+                    if (old == null) {
+                        eventBus.publish(
+                                NocEventBus.EVENT_MONITORED_SYSTEM_ADDED,
+                                cur.displayLabel(),
+                                "Discovered via " + config.name() + " [" + cur.connectivityStatus().name() + "]");
+                    } else if (old.connectivityStatus() != cur.connectivityStatus()) {
+                        eventBus.publish(
+                                NocEventBus.EVENT_ACTUATOR_DATA_CHANGED,
+                                cur.displayLabel(),
+                                "Connectivity changed: " + old.connectivityStatus() + " -> " + cur.connectivityStatus()
+                                        + " (" + cur.statusDetail() + ")");
+                    }
+                }
+            }
             return probed;
         } catch (Exception ex) {
             String msg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
@@ -564,7 +619,7 @@ public class SpringDiscoveryService {
 
         updateCachedServerStatus(server, status, detail, now);
 
-        return new ActuatorSnapshot(
+        ActuatorSnapshot snapshot = new ActuatorSnapshot(
                 server.instanceId(),
                 server.appName(),
                 server.host(),
@@ -593,6 +648,51 @@ public class SpringDiscoveryService {
                 endpoints,
                 now
         );
+        detectAndEmitActuatorChanges(snapshot);
+        return snapshot;
+    }
+
+    /**
+     * Compares a newly fetched {@link ActuatorSnapshot} against the previous snapshot for the same
+     * instance and publishes {@link NocEventBus#EVENT_ACTUATOR_DATA_CHANGED} whenever connectivity,
+     * health, components, version, or significant resource metrics change.
+     *
+     * @param current newly captured snapshot
+     */
+    private void detectAndEmitActuatorChanges(ActuatorSnapshot current) {
+        ActuatorSnapshot prev = previousSnapshotsByInstance.put(current.instanceId(), current);
+        if (prev == null || eventBus == null) {
+            return;
+        }
+        List<String> diffs = new ArrayList<>();
+        if (prev.connectivityStatus() != current.connectivityStatus()) {
+            diffs.add("connectivity " + prev.connectivityStatus() + "->" + current.connectivityStatus());
+        }
+        if (!prev.healthStatus().equalsIgnoreCase(current.healthStatus())) {
+            diffs.add("health " + prev.healthStatus() + "->" + current.healthStatus());
+        }
+        if (!prev.healthComponents().equals(current.healthComponents())) {
+            diffs.add("healthComponents updated (" + current.healthComponents() + ")");
+        }
+        if (!prev.appVersion().equals(current.appVersion()) && !current.appVersion().isBlank()) {
+            diffs.add("version " + prev.appVersion() + "->" + current.appVersion());
+        }
+        if (prev.systemCpuUsage() >= 0 && current.systemCpuUsage() >= 0
+                && Math.abs(current.systemCpuUsage() - prev.systemCpuUsage()) >= 0.10) {
+            diffs.add(String.format(Locale.ROOT, "CPU %.1f%%->%.1f%%",
+                    prev.systemCpuUsage() * 100.0, current.systemCpuUsage() * 100.0));
+        }
+        if (prev.jvmMemoryPercent() >= 0 && current.jvmMemoryPercent() >= 0
+                && Math.abs(current.jvmMemoryPercent() - prev.jvmMemoryPercent()) >= 10.0) {
+            diffs.add(String.format(Locale.ROOT, "JVM mem %.1f%%->%.1f%%",
+                    prev.jvmMemoryPercent(), current.jvmMemoryPercent()));
+        }
+        if (!diffs.isEmpty()) {
+            eventBus.publish(
+                    NocEventBus.EVENT_ACTUATOR_DATA_CHANGED,
+                    current.appName() + " (" + current.host() + ":" + current.port() + ")",
+                    String.join("; ", diffs));
+        }
     }
 
     // -------------------------------------------------------------------------
