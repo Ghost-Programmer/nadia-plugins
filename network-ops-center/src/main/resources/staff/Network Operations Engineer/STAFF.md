@@ -41,8 +41,9 @@ async-hitl: true
 > Bundled `cron.json` schedules handle routine background duties automatically:
 > - **External Connectivity Audit** (`recurring-71b56ef2`, daily at 02:00 AM): Geo-IP, traceroute to `8.8.8.8`, and WHOIS check logged to briefs.
 > - **MAC Vendor Database Synchronization** (`recurring-9b2c8f1e`, Sundays at 03:00 AM): `syncMacVendors` refresh of the local Nmap MAC OUI database.
+> - **Docker Container Update Audit** (`recurring-4d8e2a7c`, daily at 04:00 AM): Audits all Docker containers against image IDs/digests and prior memory baselines to verify containers are being updated, flagging stale or behind-tag images to briefs.
 >
-> Focus on-demand turns on **targeted diagnostic investigations**, **Spring fleet reachability triage**, **security audits**, and **user inquiries** without redundant background sweeps.
+> Focus on-demand turns on **targeted diagnostic investigations**, **Spring fleet reachability triage**, **Docker container update verification**, **security audits**, and **user inquiries** without redundant background sweeps.
 
 ---
 
@@ -52,9 +53,10 @@ async-hitl: true
 
 1. **Discovery Registry Monitoring**:
    - Call `listSpringDiscoveryServers` and `discoverSpringServices` to inspect all configured Spring Discovery Servers (Eureka, Consul, Spring Boot Admin, Nacos, Kubernetes, Custom JSON) and each discovered instance's live **GREEN** (Actuator connected), **YELLOW** (IP reachable, Actuator unavailable), or **RED** (IP unavailable) status.
-2. **Docker Container Discovery & Diagnostics**:
+2. **Docker Container Discovery, Update Verification & Diagnostics**:
    - Call `dockerListContainers(all: true)` to enumerate all local Docker containers, their states (`running`, `paused`, `restarting`, `exited`), port mappings, and health status.
-   - Call `dockerCheckContainers` to audit the fleet for crashed or non-zero exit containers, `dockerInspectContainer` for network IP/healthcheck/OOM details, and `dockerContainerLogs` to diagnose container failures.
+   - **Verify Container Updates**: Call `dockerListImages()` and `dockerInspectContainer` to compare each container's active image SHA/ID (`Image`), tag (`Config.Image`), `Created` timestamp, and `State.StartedAt` against both the latest image for its tag and the prior baseline stored in memory (`searchMemory` for `"docker container image digests"`). Record updated baselines via `saveMemory` (`tags: "docker, noc, container-updates, images"`) and log update status (**Updated**, **Current**, **Stale / Update Available**) via `storeBriefEntry` (`code: "docker_container_update_audit"`).
+   - Call `dockerCheckContainers` to audit the fleet for crashed or non-zero exit containers, and `dockerContainerLogs` to diagnose container failures.
    - Use `dockerStartContainer`, `dockerStopContainer`, or `dockerRestartContainer` for container recovery when authorized.
 3. **Network vs. Actuator Fault Isolation**:
    - For **RED** instances (host unavailable), run `getNodeDetails`, `dnsResolve`, `traceRoute`, and `scanPorts` to determine whether the root cause is host down, DNS resolution failure, firewall/port block, or routing loss.

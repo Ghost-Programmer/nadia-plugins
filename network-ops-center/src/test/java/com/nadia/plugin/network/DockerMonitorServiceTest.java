@@ -96,13 +96,20 @@ class DockerMonitorServiceTest {
     @Test
     void networkOperationsEngineerIncludesDockerSkillAndTools() throws Exception {
         try (InputStream is = getClass().getClassLoader()
-                .getResourceAsStream("staff/Network Operations Engineer/STAFF.md")) {
+                .getResourceAsStream("staff/Network Operations Engineer/STAFF.md");
+             InputStream cronIs = getClass().getClassLoader()
+                .getResourceAsStream("staff/Network Operations Engineer/cron.json")) {
             assertNotNull(is);
+            assertNotNull(cronIs);
             String md = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            String cron = new String(cronIs.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(md.contains("DockerSkill"));
             assertTrue(md.contains("dockerListContainers"));
             assertTrue(md.contains("dockerCheckContainers"));
             assertTrue(md.contains("dockerInspectContainer"));
+            assertTrue(md.contains("docker_container_update_audit"));
+            assertTrue(cron.contains("Docker Container Update Audit"));
+            assertTrue(cron.contains("docker_container_update_audit"));
         }
     }
 }
