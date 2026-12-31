@@ -2029,18 +2029,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
             else if (alertLvl === 'ORANGE') alertColor = '#fb923c';
             else if (alertLvl === 'RED') alertColor = '#f87171';
 
-            return '<div class="plane-card-root" style="border-color:' + sevColor + '88; box-shadow: 0 14px 34px rgba(0,0,0,0.82), 0 0 20px ' + sevColor + '33;">' +
+            return '<div class="plane-card-root" style="border-color:' + sevColor + '88; box-shadow: 0 10px 26px rgba(0,0,0,0.75), 0 0 14px ' + sevColor + '33;">' +
                 '<div class="plane-card-header">' +
                     '<div class="plane-card-title">' +
-                        '<span style="display:inline-flex; align-items:center; justify-content:center; background:' + sevColor + '26; border:1px solid ' + sevColor + '; color:' + sevColor + '; border-radius:6px; padding:2px 8px; font-size:14px; font-weight:800;">M ' + magStr + magType + '</span>' +
-                        '<span style="font-size:12px; color:#cbd5e1; font-weight:700;">USGS Seismic</span>' +
+                        '<span style="display:inline-flex; align-items:center; justify-content:center; background:' + sevColor + '26; border:1px solid ' + sevColor + '; color:' + sevColor + '; border-radius:6px; padding:2px 8px; font-size:13.5px; font-weight:800; white-space:nowrap;">M ' + magStr + magType + '</span>' +
+                        '<span style="font-size:11.5px; color:#cbd5e1; font-weight:700; white-space:nowrap;">USGS Seismic</span>' +
                     '</div>' +
                     '<div class="plane-card-badges">' +
                         (tsunami ? '<span class="plane-card-badge" style="background:rgba(239,68,68,0.22); color:#fca5a5; border:1px solid #ef4444;">🌊 Tsunami</span>' : '') +
-                        '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + status + '</span>' +
+                        '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + escapePinHtml(status) + '</span>' +
                     '</div>' +
                 '</div>' +
-                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px;">📍 ' + place + '</div>' +
+                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">📍 ' + escapePinHtml(place) + '</div>' +
                 '<div class="transponder-grid">' +
                     '<div class="transponder-pill">' +
                         '<span class="transponder-pill-label">Depth</span>' +
@@ -2058,10 +2058,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 '</div>' +
                 '<div class="faa-card-box" style="border-color: rgba(255,255,255,0.12);">' +
                     '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
-                        '<span style="font-size:10.5px; color:#94a3b8;"><b>UTC:</b> ' + timeUtc + '</span>' +
-                        '<a href="' + eventUrl + '" onclick="openFaaLink(event, \'' + eventUrl + '\');" class="faa-link-btn">USGS Event ↗</a>' +
+                        '<span style="font-size:10.5px; color:#94a3b8;"><b>UTC:</b> ' + escapePinHtml(timeUtc) + '</span>' +
+                        '<a href="' + escapePinHtml(eventUrl) + '" onclick="openFaaLink(event, \'' + escapePinHtml(eventUrl) + '\');" class="faa-link-btn">USGS Event ↗</a>' +
                     '</div>' +
-                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace;">Epicenter: ' + latStr + ', ' + lonStr + ' · ID: ' + eventId + '</div>' +
+                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace; white-space:normal; word-wrap:break-word;">Epicenter: ' + latStr + ', ' + lonStr + ' &middot; ID: ' + escapePinHtml(eventId) + '</div>' +
                 '</div>' +
             '</div>';
         }
@@ -2283,11 +2283,223 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (c === 'cyber' || c === 'threat' || c === 'ddos' || c === 'ioc' || c === 'cve') return '🛡️';
             if (c === 'outage' || c === 'internet_outage' || c === 'bgp') return '📡';
             if (c === 'radiation') return '☢️';
-            if (c === 'hazard' || c === 'crisis' || c === 'disaster' || c === 'emergency') return '⚠️';
+            if (c === 'hazard' || c === 'crisis' || c === 'humanitarian' || c === 'disaster' || c === 'emergency' || c === 'famine' || c === 'displacement' || c === 'refugee') return '🚨';
             if (c === 'maritime' || c === 'shipping' || c === 'vessel') return '🚢';
             if (c === 'chokepoint' || c === 'port' || c === 'nautical') return '⚓';
             if (c === 'sanctions' || c === 'tariff' || c === 'trade' || c === 'compliance') return '🛡️';
             return '📍';
+        }
+
+        function isEarthquakePin(pin) {
+            if (!pin) return false;
+            var c = (pin.category || '').toLowerCase();
+            if (c === 'earthquake' || c === 'seismic' || c === 'quake') {
+                return true;
+            }
+            var t = (pin.title || '').trim();
+            return /^M\s*\d+(?:\.\d+)?\b/i.test(t) || /\bearthquake\b/i.test(t);
+        }
+
+        function getEarthquakePinCardContent(pin) {
+            var title = pin.title || 'Earthquake Event';
+            var desc = pin.description || '';
+            var combined = title + ' ' + desc;
+
+            var magMatch = combined.match(/\bM\s*(\d+(?:\.\d+)?)(?:\s*(mww|mw|ml|mb|md|mwp))?/i);
+            var mag = magMatch ? Number(magMatch[1]) : 5.0;
+            var magStr = mag.toFixed(1);
+            var magType = (magMatch && magMatch[2]) ? (' ' + magMatch[2]) : '';
+            var sevColor = pin.color || getQuakeSeverityColor(mag);
+
+            var depthMatch = combined.match(/(\d+(?:\.\d+)?)\s*km\b/i);
+            var depthNum = depthMatch ? Number(depthMatch[1]) : undefined;
+            var depthKm = depthNum !== undefined ? depthNum.toFixed(1) + ' km' : 'N/A';
+            var depthRegime = depthNum !== undefined
+                ? (depthNum < 70 ? 'Shallow' : (depthNum < 300 ? 'Intermediate' : 'Deep'))
+                : '';
+
+            var lowerAll = combined.toLowerCase();
+            var tsunami = lowerAll.indexOf('tsunami') !== -1 && lowerAll.indexOf('no tsunami') === -1;
+            var alertLvl = 'NONE';
+            var alertColor = '#94a3b8';
+            if (/\bred\b/i.test(combined) && (lowerAll.indexOf('pager') !== -1 || lowerAll.indexOf('alert') !== -1 || mag >= 6.5)) {
+                alertLvl = 'RED'; alertColor = '#f87171';
+            } else if (/\borange\b/i.test(combined) && (lowerAll.indexOf('pager') !== -1 || lowerAll.indexOf('alert') !== -1)) {
+                alertLvl = 'ORANGE'; alertColor = '#fb923c';
+            } else if (/\byellow\b/i.test(combined) && (lowerAll.indexOf('pager') !== -1 || lowerAll.indexOf('alert') !== -1)) {
+                alertLvl = 'YELLOW'; alertColor = '#facc15';
+            } else if (/\bgreen\b/i.test(combined) && (lowerAll.indexOf('pager') !== -1 || lowerAll.indexOf('alert') !== -1)) {
+                alertLvl = 'GREEN'; alertColor = '#34d399';
+            } else if (mag >= 6.0) {
+                alertLvl = 'MAJOR'; alertColor = '#f87171';
+            }
+
+            var feltMatch = combined.match(/(\d[\d,]*)\s*(?:felt|reports?)/i);
+            var feltSig = feltMatch ? feltMatch[1] + ' felt' : (mag >= 6.0 ? 'Major' : 'Reported');
+
+            var urlMatch = desc.match(/https?:\/\/[^\s<>"')]+/i);
+            var eventUrl = urlMatch ? urlMatch[0] : 'https://earthquake.usgs.gov/earthquakes/map/';
+            var dateMatch = desc.match(/\b(\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?\s*(?:UTC|Z)?)?)\b/i);
+            var timeUtc = dateMatch ? dateMatch[1] : (pin.updatedAt ? new Date(pin.updatedAt).toISOString().replace('T', ' ').substring(0, 19) + ' UTC' : 'Recent');
+
+            var staff = pin.staffName || 'Seismic Monitor';
+            var pinId = pin.id || 'N/A';
+            var latStr = Number(pin.lat).toFixed(3) + '&deg;';
+            var lonStr = Number(pin.lon).toFixed(3) + '&deg;';
+            var safeUrl = escapePinHtml(eventUrl);
+
+            return '<div class="plane-card-root" style="border-color:' + escapePinHtml(sevColor) + '88; box-shadow: 0 10px 26px rgba(0,0,0,0.75), 0 0 14px ' + escapePinHtml(sevColor) + '33;">' +
+                '<div class="plane-card-header">' +
+                    '<div class="plane-card-title">' +
+                        '<span style="display:inline-flex; align-items:center; justify-content:center; background:' + escapePinHtml(sevColor) + '26; border:1px solid ' + escapePinHtml(sevColor) + '; color:' + escapePinHtml(sevColor) + '; border-radius:6px; padding:2px 8px; font-size:13.5px; font-weight:800; white-space:nowrap;">M ' + magStr + magType + '</span>' +
+                        '<span style="font-size:11.5px; color:#cbd5e1; font-weight:700; white-space:nowrap;">USGS Seismic</span>' +
+                    '</div>' +
+                    '<div class="plane-card-badges">' +
+                        (tsunami ? '<span class="plane-card-badge" style="background:rgba(239,68,68,0.22); color:#fca5a5; border:1px solid #ef4444;">🌊 Tsunami</span>' : '') +
+                        '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + escapePinHtml(staff) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">📍 ' + escapePinHtml(title) + '</div>' +
+                '<div class="transponder-grid">' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Depth</span>' +
+                        '<span class="transponder-pill-val" style="color:#38bdf8;">' + depthKm + '</span>' +
+                        (depthRegime ? '<span style="font-size:9px; color:#64748b;">' + depthRegime + '</span>' : '') +
+                    '</div>' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">PAGER Alert</span>' +
+                        '<span class="transponder-pill-val" style="color:' + alertColor + ';">' + alertLvl + '</span>' +
+                    '</div>' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Impact</span>' +
+                        '<span class="transponder-pill-val" style="color:#fbbf24; font-size:10.5px;">' + escapePinHtml(feltSig) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                (desc ? '<div style="background:rgba(15,23,42,0.78); border:1px solid rgba(148,163,184,0.18); border-radius:6px; padding:7px 9px; margin:8px 0; font-size:11px; line-height:1.45; color:#e2e8f0; max-height:130px; overflow-y:auto; overflow-x:hidden; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">' + escapePinHtml(desc) + '</div>' : '') +
+                '<div class="faa-card-box" style="border-color: rgba(255,255,255,0.12);">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                        '<span style="font-size:10.5px; color:#94a3b8;"><b>UTC:</b> ' + escapePinHtml(timeUtc) + '</span>' +
+                        '<a href="' + safeUrl + '" onclick="openFaaLink(event, \'' + safeUrl + '\');" class="faa-link-btn">USGS Event ↗</a>' +
+                    '</div>' +
+                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace; white-space:normal; word-wrap:break-word;">Epicenter: ' + latStr + ', ' + lonStr + ' &middot; ID: ' + escapePinHtml(pinId) + '</div>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function isHumanitarianCrisisPin(pin) {
+            if (!pin) return false;
+            var c = (pin.category || '').toLowerCase();
+            if (c === 'crisis' || c === 'humanitarian' || c === 'disaster' || c === 'emergency'
+                || c === 'famine' || c === 'displacement' || c === 'refugee' || c === 'hazard') {
+                return true;
+            }
+            var text = ((pin.title || '') + ' ' + (pin.description || '')).toLowerCase();
+            return text.indexOf('humanitarian crisis') !== -1 || text.indexOf('reliefweb.int') !== -1
+                || text.indexOf('unhcr') !== -1;
+        }
+
+        function getHumanitarianCrisisCardContent(pin) {
+            var title = pin.title || 'Humanitarian Crisis';
+            var desc = pin.description || 'No additional humanitarian situation details provided.';
+            var combined = title + ' ' + desc;
+            var lowerAll = combined.toLowerCase();
+
+            // Determine severity tier and color
+            var sevLabel = 'ACTIVE';
+            var sevColor = '#f97316';
+            if (lowerAll.indexOf('critical') !== -1 || lowerAll.indexOf('catastrophic') !== -1
+                || lowerAll.indexOf('famine') !== -1 || lowerAll.indexOf('ipc 5') !== -1
+                || lowerAll.indexOf('level 3') !== -1 || lowerAll.indexOf('extreme') !== -1) {
+                sevLabel = 'CRITICAL';
+                sevColor = '#ef4444';
+            } else if (lowerAll.indexOf('severe') !== -1 || lowerAll.indexOf('high') !== -1
+                || lowerAll.indexOf('emergency') !== -1 || lowerAll.indexOf('acute') !== -1) {
+                sevLabel = 'SEVERE';
+                sevColor = '#f97316';
+            } else if (lowerAll.indexOf('elevated') !== -1 || lowerAll.indexOf('moderate') !== -1) {
+                sevLabel = 'ELEVATED';
+                sevColor = '#facc15';
+            }
+            var color = pin.color || sevColor;
+
+            // Classify primary crisis type
+            var crisisType = 'Humanitarian Emergency';
+            if (lowerAll.indexOf('famine') !== -1 || lowerAll.indexOf('food insecurity') !== -1 || lowerAll.indexOf('starvation') !== -1) {
+                crisisType = 'Food / Famine';
+            } else if (lowerAll.indexOf('displace') !== -1 || lowerAll.indexOf('refugee') !== -1 || lowerAll.indexOf('idp') !== -1) {
+                crisisType = 'Mass Displacement';
+            } else if (lowerAll.indexOf('conflict') !== -1 || lowerAll.indexOf('war') !== -1 || lowerAll.indexOf('violence') !== -1) {
+                crisisType = 'Armed Conflict';
+            } else if (lowerAll.indexOf('flood') !== -1 || lowerAll.indexOf('cyclone') !== -1 || lowerAll.indexOf('hurricane') !== -1 || lowerAll.indexOf('storm') !== -1) {
+                crisisType = 'Flood / Storm';
+            } else if (lowerAll.indexOf('drought') !== -1) {
+                crisisType = 'Severe Drought';
+            } else if (lowerAll.indexOf('epidemic') !== -1 || lowerAll.indexOf('cholera') !== -1 || lowerAll.indexOf('outbreak') !== -1) {
+                crisisType = 'Health Emergency';
+            }
+
+            // Extract region from "Crisis — Country" or "Country: Crisis"
+            var region = 'Affected Region';
+            var dashSplit = title.match(/^.+?\s+[-–—:]\s+(.+)$/);
+            if (dashSplit) {
+                region = dashSplit[1].trim();
+            } else if (title.length <= 24) {
+                region = title;
+            }
+            if (region.length > 22) region = region.substring(0, 21) + '…';
+
+            // Extract affected / displaced figure if present
+            var impactMatch = combined.match(/(\d+(?:[.,]\d+)?\s*(?:million|m|k|thousand)?\+?\s*(?:people\s+)?(?:displaced|refugees?|idps?|affected|in\s+need|facing\s+hunger))/i);
+            var impactVal = impactMatch ? impactMatch[1].trim() : 'Active SitRep';
+            if (impactVal.length > 24) impactVal = impactVal.substring(0, 23) + '…';
+
+            var urlMatch = desc.match(/https?:\/\/[^\s<>"')]+/i);
+            var reportUrl = urlMatch ? urlMatch[0] : 'https://reliefweb.int/disasters';
+            var dateMatch = desc.match(/\b(\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?\s*(?:UTC|Z)?)?)\b/i);
+            var timeUtc = dateMatch ? dateMatch[1] : (pin.updatedAt ? new Date(pin.updatedAt).toISOString().replace('T', ' ').substring(0, 19) + ' UTC' : 'Recent');
+
+            var staff = pin.staffName || 'Geopolitical Intelligence Analyst';
+            var pinId = pin.id || 'N/A';
+            var latStr = Number(pin.lat).toFixed(3) + '&deg;';
+            var lonStr = Number(pin.lon).toFixed(3) + '&deg;';
+            var safeUrl = escapePinHtml(reportUrl);
+
+            return '<div class="plane-card-root" style="border-color:' + escapePinHtml(color) + '88; box-shadow: 0 10px 26px rgba(0,0,0,0.75), 0 0 14px ' + escapePinHtml(color) + '33;">' +
+                '<div class="plane-card-header">' +
+                    '<div class="plane-card-title">' +
+                        '<span style="display:inline-flex; align-items:center; justify-content:center; background:' + escapePinHtml(color) + '26; border:1px solid ' + escapePinHtml(color) + '; color:' + escapePinHtml(color) + '; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:800; white-space:nowrap;">🚨 HUMANITARIAN</span>' +
+                    '</div>' +
+                    '<div class="plane-card-badges">' +
+                        '<span class="plane-card-badge" style="background:' + sevColor + '26; color:' + sevColor + '; border:1px solid ' + sevColor + ';">' + sevLabel + '</span>' +
+                        '<span class="plane-card-badge" style="background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);">' + escapePinHtml(staff) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="font-size:12.5px; font-weight:700; color:#f8fafc; margin-bottom:8px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">📍 ' + escapePinHtml(title) + '</div>' +
+                '<div class="transponder-grid">' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Crisis Type</span>' +
+                        '<span class="transponder-pill-val" style="color:#f87171; font-size:10.5px;">' + escapePinHtml(crisisType) + '</span>' +
+                    '</div>' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Region</span>' +
+                        '<span class="transponder-pill-val" style="color:#38bdf8; font-size:10.5px;">' + escapePinHtml(region) + '</span>' +
+                    '</div>' +
+                    '<div class="transponder-pill">' +
+                        '<span class="transponder-pill-label">Impact / Scale</span>' +
+                        '<span class="transponder-pill-val" style="color:#fbbf24; font-size:10.5px;">' + escapePinHtml(impactVal) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="background:rgba(15,23,42,0.78); border:1px solid rgba(148,163,184,0.18); border-radius:6px; padding:7px 9px; margin:8px 0; font-size:11px; line-height:1.45; color:#e2e8f0; max-height:155px; overflow-y:auto; overflow-x:hidden; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;">' +
+                    escapePinHtml(desc) +
+                '</div>' +
+                '<div class="faa-card-box" style="border-color: rgba(255,255,255,0.12);">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                        '<span style="font-size:10.5px; color:#94a3b8;"><b>Reported:</b> ' + escapePinHtml(timeUtc) + '</span>' +
+                        '<a href="' + safeUrl + '" onclick="openFaaLink(event, \'' + safeUrl + '\');" class="faa-link-btn">SitRep ↗</a>' +
+                    '</div>' +
+                    '<div style="font-size:10.5px; color:#cbd5e1; font-family:ui-monospace, monospace; white-space:normal; word-wrap:break-word;">Location: ' + latStr + ', ' + lonStr + ' &middot; ID: ' + escapePinHtml(pinId) + '</div>' +
+                '</div>' +
+            '</div>';
         }
 
         function isCyberOrOutagePin(pin) {
@@ -2484,6 +2696,101 @@ svg.leaflet-image-layer.leaflet-interactive path {
                     })
                 }).addTo(map);
                 window.mapPins.push(whoLabel);
+                return;
+            }
+
+            // Render Earthquake / Seismic pins with full USGS Seismic pulsing marker, magnitude label badge, and telemetry card
+            if (isEarthquakePin(pin)) {
+                var eqMagMatch = ((pin.title || '') + ' ' + (pin.description || '')).match(/\bM\s*(\d+(?:\.\d+)?)/i);
+                var eqMag = eqMagMatch ? Number(eqMagMatch[1]) : 5.0;
+                var eqColor = pin.color || getQuakeSeverityColor(eqMag);
+                var eqSvgDim = Math.round(Math.max(24, Math.min(48, 16 + eqMag * 4.5)));
+                var eqHalf = Math.round(eqSvgDim / 2);
+                var eqCore = Math.max(4.5, Math.min(10, 2.5 + eqMag * 1.1));
+                var eqSvg = '<svg viewBox="0 0 40 40" width="' + eqSvgDim + '" height="' + eqSvgDim + '" style="overflow:visible; display:block; filter: drop-shadow(0 0 6px ' + escapePinHtml(eqColor) + ');">' +
+                            '<circle class="quake-pulse-ring" cx="20" cy="20" r="11" fill="none" stroke="' + escapePinHtml(eqColor) + '" stroke-width="2" />' +
+                            '<circle cx="20" cy="20" r="' + (eqCore + 3.5).toFixed(1) + '" fill="' + escapePinHtml(eqColor) + '" fill-opacity="0.28" stroke="' + escapePinHtml(eqColor) + '" stroke-width="1.4" />' +
+                            '<circle cx="20" cy="20" r="' + eqCore.toFixed(1) + '" fill="' + escapePinHtml(eqColor) + '" stroke="#0f172a" stroke-width="1.6" />' +
+                            '</svg>';
+                var eqIcon = L.divIcon({
+                    className: 'earthquake-marker-icon',
+                    html: eqSvg,
+                    iconSize: [eqSvgDim, eqSvgDim],
+                    iconAnchor: [eqHalf, eqHalf]
+                });
+                var eqCard = getEarthquakePinCardContent(pin);
+                var eqMarker = L.marker([pin.lat, pin.lon], { icon: eqIcon }).addTo(map);
+                eqMarker.bindTooltip(eqCard, {
+                    className: 'plane-hover-tooltip',
+                    permanent: false,
+                    sticky: false,
+                    interactive: true,
+                    direction: 'auto',
+                    offset: [0, -16],
+                    opacity: 1.0
+                });
+                eqMarker.bindPopup(eqCard, {
+                    className: 'plane-popup-card',
+                    maxWidth: 380,
+                    closeButton: true
+                });
+                window.mapPins.push(eqMarker);
+
+                var eqLabel = L.marker([pin.lat, pin.lon], {
+                    icon: L.divIcon({
+                        className: 'object-label-container',
+                        html: '<div class="object-label-badge" style="border-color:' + escapePinHtml(eqColor) + ';">M' + eqMag.toFixed(1) + '</div>',
+                        iconSize: null,
+                        iconAnchor: [-12, 12]
+                    })
+                }).addTo(map);
+                window.mapPins.push(eqLabel);
+                return;
+            }
+
+            // Render Humanitarian Crisis pins with pulsing marker, label badge, and detailed SitRep telemetry card
+            if (isHumanitarianCrisisPin(pin)) {
+                var hcColor = pin.color || '#ef4444';
+                var hcSvg = '<svg viewBox="0 0 40 40" width="34" height="34" style="overflow:visible; display:block; filter: drop-shadow(0 0 6px ' + escapePinHtml(hcColor) + ');">' +
+                            '<circle class="quake-pulse-ring" cx="20" cy="20" r="11" fill="none" stroke="' + escapePinHtml(hcColor) + '" stroke-width="2" />' +
+                            '<circle cx="20" cy="20" r="11" fill="' + escapePinHtml(hcColor) + '" fill-opacity="0.28" stroke="' + escapePinHtml(hcColor) + '" stroke-width="1.5" />' +
+                            '<circle cx="20" cy="20" r="7.5" fill="' + escapePinHtml(hcColor) + '" stroke="#0f172a" stroke-width="1.6" />' +
+                            '</svg>';
+                var hcIcon = L.divIcon({
+                    className: 'earthquake-marker-icon',
+                    html: hcSvg,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17]
+                });
+                var hcCard = getHumanitarianCrisisCardContent(pin);
+                var hcMarker = L.marker([pin.lat, pin.lon], { icon: hcIcon }).addTo(map);
+                hcMarker.bindTooltip(hcCard, {
+                    className: 'plane-hover-tooltip',
+                    permanent: false,
+                    sticky: false,
+                    interactive: true,
+                    direction: 'auto',
+                    offset: [0, -16],
+                    opacity: 1.0
+                });
+                hcMarker.bindPopup(hcCard, {
+                    className: 'plane-popup-card',
+                    maxWidth: 380,
+                    closeButton: true
+                });
+                window.mapPins.push(hcMarker);
+
+                var hcTag = pin.title || 'Humanitarian Crisis';
+                if (hcTag.length > 22) hcTag = hcTag.substring(0, 21) + '…';
+                var hcLabel = L.marker([pin.lat, pin.lon], {
+                    icon: L.divIcon({
+                        className: 'object-label-container',
+                        html: '<div class="object-label-badge" style="border-color:' + escapePinHtml(hcColor) + ';">🚨 ' + escapePinHtml(hcTag) + '</div>',
+                        iconSize: null,
+                        iconAnchor: [-12, 12]
+                    })
+                }).addTo(map);
+                window.mapPins.push(hcLabel);
                 return;
             }
 
