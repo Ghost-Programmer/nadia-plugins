@@ -90,6 +90,17 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
                     + "-fx-padding: 2 8;"
                     + "-fx-cursor: hand;";
 
+    private static final String DELETE_MINI_BUTTON_STYLE =
+            "-fx-background-color: -header-bg;"
+                    + "-fx-text-fill: #f87171;"
+                    + "-fx-border-color: -input-border;"
+                    + "-fx-border-radius: 4;"
+                    + "-fx-background-radius: 4;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-font-size: 11px;"
+                    + "-fx-padding: 2 7;"
+                    + "-fx-cursor: hand;";
+
     private final VBox content = new VBox(12);
     private GedcomDocument document;
     private GedcomPerson person;
@@ -317,7 +328,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
                 edit.setOnAction(e -> showEditFactDialog(fact));
 
                 Button del = new Button("✕");
-                del.setStyle("-fx-font-size: 11px; -fx-padding: 2 7; -fx-cursor: hand;");
+                del.setStyle(DELETE_MINI_BUTTON_STYLE);
                 del.setOnAction(e -> {
                     person.getFacts().remove(idx);
                     notifyMutated();
@@ -456,7 +467,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
                 HBox.setHgrow(lbl, Priority.ALWAYS);
 
                 Button del = new Button("✕");
-                del.setStyle("-fx-font-size: 10px; -fx-padding: 2 6;");
+                del.setStyle(DELETE_MINI_BUTTON_STYLE);
                 del.setOnAction(e -> {
                     person.getNotes().remove(idx);
                     notifyMutated();
@@ -504,7 +515,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
                 HBox.setHgrow(lbl, Priority.ALWAYS);
 
                 Button del = new Button("✕");
-                del.setStyle("-fx-font-size: 10px; -fx-padding: 2 6;");
+                del.setStyle(DELETE_MINI_BUTTON_STYLE);
                 del.setOnAction(e -> {
                     person.getSources().remove(idx);
                     notifyMutated();

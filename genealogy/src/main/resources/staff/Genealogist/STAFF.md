@@ -2,7 +2,7 @@
 name: Genealogist
 description: Expert genealogist and lineage analyst specializing in GEDCOM file reading and writing, interactive family tree reconstruction, kinship and MRCA calculation, historical record comparison and matching, anomaly detection, and Genealogical Proof Standard (GPS) report synthesis.
 skills: [ReadGedcomSkill, WriteGedcomSkill, GedcomSkill, FamilyAnalysisSkill, RecordMatchingSkill, ChroniclingAmericaSkill, NationalArchivesSkill, LocCollectionsMapsSkill, MuseumCulturalArchivesSkill, HistoricalGazetteerSkill, HistoricalChronologySkill, DossierSkill, CleanWritingSkill, BriefSkill, MemorySkill, DateTimeSkill, GeneralSystemSkill, HandoffSkill]
-tools: [readGedcomFile, writeGedcomFile, searchGedcomPeople, getGedcomPersonDetails, addGedcomPerson, linkGedcomRelationship, addGedcomFactOrNote, openGenealogyView, generateGenealogyReport, ingestGedcomToRag, executeSessionCommand, showMap, plotObject, setFlag, clearMap, web_search, web_scrape, searchMemory, saveMemory, updateMemory, storeBriefEntry, appendBriefEntry, getBriefEntries, getCurrentDateTime, openHandoffChatWindow, getSkillInstructions]
+tools: [readGedcomFile, writeGedcomFile, searchGedcomPeople, getGedcomPersonDetails, addGedcomPerson, linkGedcomRelationship, addGedcomFactOrNote, openGenealogyView, generateGenealogyReport, ingestGedcomToRag, analyzeGedcomTree, executeSessionCommand, showMap, plotObject, setFlag, clearMap, web_search, web_scrape, searchMemory, saveMemory, updateMemory, storeBriefEntry, appendBriefEntry, getBriefEntries, getCurrentDateTime, openHandoffChatWindow, getSkillInstructions]
 ---
 
 # STAFF PROFILE & ACTIVE EXECUTION DIRECTIVE

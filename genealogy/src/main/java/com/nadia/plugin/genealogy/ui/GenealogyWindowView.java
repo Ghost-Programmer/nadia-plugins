@@ -4,6 +4,7 @@ import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.genealogy.GenealogyPlugin;
 import com.nadia.plugin.genealogy.model.GedcomDocument;
 import com.nadia.plugin.genealogy.model.GedcomPerson;
+import com.nadia.plugin.genealogy.service.GedcomAuditService;
 import com.nadia.plugin.genealogy.service.GedcomRagIngestionService;
 import com.nadia.plugin.genealogy.service.GedcomReportService;
 import com.nadia.plugin.genealogy.service.GedcomService;
@@ -57,6 +58,54 @@ import java.util.Optional;
  */
 public class GenealogyWindowView extends BorderPane {
 
+    private static final String TOOLBAR_BTN_STYLE =
+            "-fx-background-color: -input-bg;"
+                    + "-fx-text-fill: -text-color;"
+                    + "-fx-border-color: -input-border;"
+                    + "-fx-border-width: 1;"
+                    + "-fx-border-radius: 6;"
+                    + "-fx-background-radius: 6;"
+                    + "-fx-padding: 5 11;"
+                    + "-fx-font-size: 12px;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-cursor: hand;";
+
+    private static final String TOOLBAR_BTN_HOVER_STYLE =
+            "-fx-background-color: -panel-bg;"
+                    + "-fx-text-fill: -text-color;"
+                    + "-fx-border-color: -accent-color;"
+                    + "-fx-border-width: 1;"
+                    + "-fx-border-radius: 6;"
+                    + "-fx-background-radius: 6;"
+                    + "-fx-padding: 5 11;"
+                    + "-fx-font-size: 12px;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-cursor: hand;";
+
+    private static final String PRIMARY_BTN_STYLE =
+            "-fx-background-color: -accent-color;"
+                    + "-fx-text-fill: white;"
+                    + "-fx-border-color: transparent;"
+                    + "-fx-border-radius: 6;"
+                    + "-fx-background-radius: 6;"
+                    + "-fx-padding: 5 12;"
+                    + "-fx-font-size: 12px;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-cursor: hand;";
+
+    private static final String ZOOM_BTN_STYLE =
+            "-fx-background-color: -input-bg;"
+                    + "-fx-text-fill: -text-color;"
+                    + "-fx-border-color: -input-border;"
+                    + "-fx-border-width: 1;"
+                    + "-fx-border-radius: 5;"
+                    + "-fx-background-radius: 5;"
+                    + "-fx-padding: 4 9;"
+                    + "-fx-min-width: 30;"
+                    + "-fx-font-size: 12px;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-cursor: hand;";
+
     private final GedcomService gedcomService;
     private final ObservableList<GedcomPerson> allPeople = FXCollections.observableArrayList();
     private final FilteredList<GedcomPerson> filteredPeople = new FilteredList<>(allPeople, p -> true);
@@ -79,6 +128,7 @@ public class GenealogyWindowView extends BorderPane {
     private Button saveBtn;
     private Button addPersonBtn;
     private MenuButton reportsBtn;
+    private Button analyzeBtn;
     private Button addToRagBtn;
 
     private String selectedPersonId;
@@ -142,52 +192,61 @@ public class GenealogyWindowView extends BorderPane {
         bar.setPadding(new Insets(8, 12, 8, 12));
         bar.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; -fx-border-width: 0 0 1 0;");
 
-        openBtn = new Button("📂 Open .ged");
+        openBtn = styledToolbarButton("📂 Open .ged");
         openBtn.setOnAction(e -> promptOpenFile());
 
-        makeDefaultBtn = new Button("⭐ Make Default");
+        makeDefaultBtn = styledToolbarButton("⭐ Make Default");
         makeDefaultBtn.setOnAction(e -> handleMakeDefault());
 
-        Button newBtn = new Button("✨ New Tree");
+        Button newBtn = styledToolbarButton("✨ New Tree");
         newBtn.setOnAction(e -> {
             gedcomService.setActiveDocument(new GedcomDocument());
             selectedPersonId = null;
             refreshFromService();
         });
 
-        saveBtn = new Button("💾 Save");
+        saveBtn = styledToolbarButton("💾 Save");
         saveBtn.setOnAction(e -> saveActiveDocument(false));
 
-        Button saveAsBtn = new Button("Save As...");
+        Button saveAsBtn = styledToolbarButton("Save As...");
         saveAsBtn.setOnAction(e -> saveActiveDocument(true));
 
         addPersonBtn = new Button("➕ Add Person");
-        addPersonBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 5;");
+        addPersonBtn.setStyle(PRIMARY_BTN_STYLE);
         addPersonBtn.setOnAction(e -> showAddPersonDialog());
 
         reportsBtn = new MenuButton("📄 Reports");
+        reportsBtn.setStyle(TOOLBAR_BTN_STYLE);
+        reportsBtn.setOnMouseEntered(e -> reportsBtn.setStyle(TOOLBAR_BTN_HOVER_STYLE));
+        reportsBtn.setOnMouseExited(e -> reportsBtn.setStyle(TOOLBAR_BTN_STYLE));
         MenuItem descReportItem = new MenuItem("⬇ Descendant Report (Selected Person)...");
         descReportItem.setOnAction(e -> showReportBuilderDialog(GedcomReportService.ReportType.DESCENDANT));
         MenuItem ancReportItem = new MenuItem("⬆ Ancestor Report (Selected Person)...");
         ancReportItem.setOnAction(e -> showReportBuilderDialog(GedcomReportService.ReportType.ANCESTOR));
         reportsBtn.getItems().addAll(descReportItem, ancReportItem);
 
-        addToRagBtn = new Button("🧠 Add to RAG");
+        analyzeBtn = styledToolbarButton("🔍 Analyze Tree");
+        analyzeBtn.setOnAction(e -> handleAnalyzeTree());
+
+        addToRagBtn = styledToolbarButton("🧠 Add to RAG");
         addToRagBtn.setOnAction(e -> handleAddToRag());
 
         Button zoomOutBtn = new Button("−");
+        zoomOutBtn.setStyle(ZOOM_BTN_STYLE);
         zoomOutBtn.setOnAction(e -> {
             treeCanvas.zoomOut();
             updateZoomLabel();
         });
 
         Button zoomResetBtn = new Button("100%");
+        zoomResetBtn.setStyle(ZOOM_BTN_STYLE);
         zoomResetBtn.setOnAction(e -> {
             treeCanvas.resetZoom();
             updateZoomLabel();
         });
 
         Button zoomInBtn = new Button("+");
+        zoomInBtn.setStyle(ZOOM_BTN_STYLE);
         zoomInBtn.setOnAction(e -> {
             treeCanvas.zoomIn();
             updateZoomLabel();
@@ -208,12 +267,20 @@ public class GenealogyWindowView extends BorderPane {
         bar.getChildren().addAll(
                 openBtn, makeDefaultBtn, newBtn, saveBtn, saveAsBtn,
                 new Separator(javafx.geometry.Orientation.VERTICAL),
-                addPersonBtn, reportsBtn, addToRagBtn,
+                addPersonBtn, reportsBtn, analyzeBtn, addToRagBtn,
                 new Separator(javafx.geometry.Orientation.VERTICAL),
                 zoomOutBtn, zoomResetBtn, zoomInBtn, zoomLabel,
                 spacer, toolbarProgressBar, statusLabel
         );
         return bar;
+    }
+
+    private static Button styledToolbarButton(String text) {
+        Button btn = new Button(text);
+        btn.setStyle(TOOLBAR_BTN_STYLE);
+        btn.setOnMouseEntered(e -> btn.setStyle(TOOLBAR_BTN_HOVER_STYLE));
+        btn.setOnMouseExited(e -> btn.setStyle(TOOLBAR_BTN_STYLE));
+        return btn;
     }
 
     private VBox buildLoadingOverlay() {
@@ -449,6 +516,75 @@ public class GenealogyWindowView extends BorderPane {
         worker.start();
     }
 
+    private void handleAnalyzeTree() {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        if (doc == null || doc.getIndividuals().isEmpty()) {
+            showError("No Genealogy Data Loaded", "Please open a GEDCOM (.ged) file before running a Genealogist analysis.");
+            return;
+        }
+        NadiaPluginContext ctx = GenealogyPlugin.getCurrentPluginContext();
+        Path projectDir = resolveReportProjectDir(doc);
+        String label = doc.getSourcePath() != null ? doc.getSourcePath().getFileName().toString() : "Genealogy Tree";
+
+        setLoadingState(true, "Genealogist Analyzing " + label + "...");
+
+        Task<Path> task = new Task<>() {
+            @Override
+            protected Path call() throws Exception {
+                updateProgress(0, 1);
+                return GedcomAuditService.runFullAnalysisAndSave(doc, ctx, projectDir, (pct, msg) -> {
+                    updateProgress(pct, 1.0);
+                    updateMessage(msg);
+                });
+            }
+        };
+
+        toolbarProgressBar.progressProperty().bind(task.progressProperty());
+        overlayProgressBar.progressProperty().bind(task.progressProperty());
+        statusLabel.textProperty().bind(task.messageProperty());
+        task.messageProperty().addListener((obs, oldMsg, newMsg) -> {
+            if (newMsg == null) return;
+            int sep = newMsg.indexOf(" — ");
+            if (sep > 0) {
+                loadingDetailLabel.setText(newMsg.substring(0, sep));
+                loadingCountsLabel.setText(newMsg.substring(sep + 3));
+            } else {
+                loadingDetailLabel.setText(newMsg);
+            }
+        });
+
+        task.setOnSucceeded(ev -> {
+            unbindProgress();
+            setLoadingState(false, null);
+            refreshFromService();
+            Path reportPath = task.getValue();
+            if (ctx != null && reportPath != null) {
+                ctx.openFile(reportPath.toFile());
+            }
+            Alert info = new Alert(Alert.AlertType.INFORMATION);
+            info.setTitle("Genealogist Analysis Complete");
+            info.setHeaderText("GEDCOM Analysis Report Generated");
+            info.setContentText("Saved under project and opened:\n" + reportPath.toAbsolutePath());
+            if (getScene() != null) {
+                if (getScene().getWindow() != null) info.initOwner(getScene().getWindow());
+                info.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+            }
+            info.showAndWait();
+        });
+
+        task.setOnFailed(ev -> {
+            unbindProgress();
+            setLoadingState(false, null);
+            refreshFromService();
+            Throwable ex = task.getException();
+            showError("Genealogist Analysis Failed", ex != null ? ex.getMessage() : "Unknown error");
+        });
+
+        Thread worker = new Thread(task, "gedcom-genealogist-audit");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     private void loadGedcomFile(Path path) {
         setLoadingState(true, "Loading " + path.getFileName() + "...");
 
@@ -520,6 +656,7 @@ public class GenealogyWindowView extends BorderPane {
         if (saveBtn != null) saveBtn.setDisable(loading);
         if (addPersonBtn != null) addPersonBtn.setDisable(loading);
         if (reportsBtn != null) reportsBtn.setDisable(loading);
+        if (analyzeBtn != null) analyzeBtn.setDisable(loading);
         if (addToRagBtn != null) addToRagBtn.setDisable(loading);
     }
 

@@ -24,6 +24,7 @@ Open the view from **View → 🌳 Genealogy** or by opening any `.ged` file.
 - **💾 Save / Save As...**: Write the current tree to disk as UTF-8 GEDCOM 5.5.1.
 - **➕ Add Person**: Open a dialog to add a new individual to the tree.
 - **📄 Reports**: Build a **Descendant Report** (Register-style generation hierarchy) or **Ancestor Report** (Ahnentafel-numbered pedigree) starting from the currently selected person, saved directly into the project's `reports/` folder and opened automatically.
+- **🔍 Analyze Tree**: Triggers a full **Genealogist** audit checking date/timeline anomalies (e.g., death before birth), missing records, disconnected individuals & branches, malformed/inconsistent place names, and potential duplicates, with prioritized improvement suggestions saved as a Markdown report under the project and opened automatically.
 - **🧠 Add to RAG**: Ingests the entire GEDCOM dataset (tree overview, every individual with full parent/grandparent/sibling/spouse/child/grandchild links, and every family unit) into Nadia's RAG vector database with live progress counts.
 - **− / 100% / +**: Zoom the family tree canvas (you can also hold **Ctrl + Mouse Wheel** or drag to pan).
 

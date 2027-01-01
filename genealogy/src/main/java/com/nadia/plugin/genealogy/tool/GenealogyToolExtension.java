@@ -9,6 +9,7 @@ import com.nadia.plugin.genealogy.GenealogyPlugin;
 import com.nadia.plugin.genealogy.model.GedcomDocument;
 import com.nadia.plugin.genealogy.model.GedcomFact;
 import com.nadia.plugin.genealogy.model.GedcomPerson;
+import com.nadia.plugin.genealogy.service.GedcomAuditService;
 import com.nadia.plugin.genealogy.service.GedcomRagIngestionService;
 import com.nadia.plugin.genealogy.service.GedcomReportService;
 import com.nadia.plugin.genealogy.service.GedcomService;
@@ -372,6 +373,40 @@ public final class GenealogyToolExtension implements NadiaToolExtension {
                     res.ingestedDocuments(), res.totalDocuments(), res.individualsCount(), res.familiesCount());
         } catch (Exception e) {
             return "Error ingesting GEDCOM into RAG: " + e.getMessage();
+        }
+    }
+
+    @NadiaTool(
+            name = "analyzeGedcomTree",
+            description = "Runs a full Genealogist audit on the active GEDCOM tree checking date/timeline anomalies, missing records, disconnected individuals & clusters, place-name issues, and potential duplicates, then saves and opens a Markdown report under the active project.",
+            riskLevel = ToolRiskLevel.LOCAL_MUTATION
+    )
+    public String analyzeGedcomTree() {
+        try {
+            GedcomDocument doc = resolveService().getActiveDocument();
+            if (doc == null || doc.getIndividuals().isEmpty()) {
+                return "No active GEDCOM data loaded. Call readGedcomFile first.";
+            }
+            NadiaPluginContext ctx = resolveContext();
+            Path projectDir = null;
+            if (doc.getSourcePath() != null) {
+                projectDir = GenealogyPlugin.ensureProjectForGedcomFile(doc.getSourcePath()).orElse(null);
+            }
+            if (projectDir == null && ctx != null) {
+                projectDir = ctx.getActiveProjectDir().orElse(null);
+            }
+            if (projectDir == null) {
+                projectDir = (doc.getSourcePath() != null && doc.getSourcePath().getParent() != null)
+                        ? doc.getSourcePath().getParent()
+                        : Path.of(System.getProperty("user.home"), ".nadia", "session");
+            }
+            Path report = GedcomAuditService.runFullAnalysisAndSave(doc, ctx, projectDir, null);
+            if (ctx != null) {
+                ctx.openFile(report.toFile());
+            }
+            return "Genealogist analysis report saved and opened: " + report.toAbsolutePath();
+        } catch (Exception e) {
+            return "Error analyzing GEDCOM tree: " + e.getMessage();
         }
     }
 
