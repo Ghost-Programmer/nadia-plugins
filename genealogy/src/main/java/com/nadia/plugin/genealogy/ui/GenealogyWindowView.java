@@ -111,9 +111,9 @@ public class GenealogyWindowView extends BorderPane {
         // Show direct-to-Genealogist chat in Nadia's bottom panel ONLY while this view is open
         sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (oldScene == null && newScene != null) {
-                GenealogyPlugin.onGenealogyViewOpened();
+                Platform.runLater(GenealogyPlugin::onGenealogyViewOpened);
             } else if (oldScene != null && newScene == null) {
-                GenealogyPlugin.onGenealogyViewClosed();
+                Platform.runLater(GenealogyPlugin::onGenealogyViewClosed);
             }
         });
 

@@ -44,13 +44,16 @@ public class GenealogyTreeCanvas extends ScrollPane {
 
     private static final double CARD_WIDTH = 220;
     private static final double CARD_HEIGHT = 96;
-    private static final double SPOUSE_GAP = 28;
-    private static final double SIBLING_GAP = 48;
-    private static final double GENERATION_GAP = 86;
+    private static final double SPOUSE_GAP = 34;
+    private static final double SIBLING_GAP = 58;
+    private static final double GENERATION_GAP = 136;
     private static final double CANVAS_PADDING = 80;
     private static final int FULL_TREE_RENDER_LIMIT = 250;
     private static final int FOCUSED_BRANCH_MAX_NODES = 180;
     private static final int MAX_GENERATION_DEPTH = 40;
+    private static final String[] FAMILY_LINE_PALETTE = {
+            "#38bdf8", "#34d399", "#a78bfa", "#fbbf24", "#f472b6", "#2dd4bf", "#60a5fa", "#fb923c"
+    };
 
     private final Pane canvasPane = new Pane();
     private final Group zoomGroup = new Group(canvasPane);
@@ -228,6 +231,41 @@ public class GenealogyTreeCanvas extends ScrollPane {
             maxHeight = Math.max(maxHeight, y + CARD_HEIGHT + CANVAS_PADDING);
         }
 
+        // 3b. Bottom-up centering pass: center parent units above their children while preserving strict non-overlap
+        for (int g = maxGen - 1; g >= 0; g--) {
+            List<List<String>> units = rowsByGen.get(g);
+            for (int uIdx = 0; uIdx < units.size(); uIdx++) {
+                List<String> unit = units.get(uIdx);
+                double childCenterX = averageChildX(doc, unit);
+                if (childCenterX >= Double.MAX_VALUE / 2) continue;
+
+                double unitStartX = cardPositions.get(unit.get(0))[0];
+                double unitEndX = cardPositions.get(unit.get(unit.size() - 1))[0] + CARD_WIDTH;
+                double unitW = unitEndX - unitStartX;
+                double desiredStartX = childCenterX - unitW / 2.0;
+
+                double minAllowedX = CANVAS_PADDING;
+                if (uIdx > 0) {
+                    List<String> prevUnit = units.get(uIdx - 1);
+                    minAllowedX = cardPositions.get(prevUnit.get(prevUnit.size() - 1))[0] + CARD_WIDTH + SIBLING_GAP;
+                }
+                double maxAllowedX = Double.MAX_VALUE;
+                if (uIdx + 1 < units.size()) {
+                    List<String> nextUnit = units.get(uIdx + 1);
+                    maxAllowedX = cardPositions.get(nextUnit.get(0))[0] - SIBLING_GAP - unitW;
+                }
+                double clampedStart = Math.max(minAllowedX, Math.min(desiredStartX, maxAllowedX));
+                double delta = clampedStart - unitStartX;
+                if (Math.abs(delta) > 1.0) {
+                    for (String pid : unit) {
+                        double[] p = cardPositions.get(pid);
+                        p[0] += delta;
+                    }
+                    maxWidth = Math.max(maxWidth, clampedStart + unitW + CANVAS_PADDING);
+                }
+            }
+        }
+
         canvasPane.setPrefSize(maxWidth, maxHeight);
         canvasPane.setMinSize(maxWidth, maxHeight);
 
@@ -298,10 +336,48 @@ public class GenealogyTreeCanvas extends ScrollPane {
     }
 
     private void drawConnectors(GedcomDocument doc) {
-        Color spouseLineColor = Color.web("#64748b", 0.9);
-        Color childLineColor = Color.web("#38bdf8", 0.78);
+        Color spouseLineColor = Color.web("#94a3b8", 0.9);
 
+        // Group families that have visible children by parent bottom Y so each gets its own non-overlapping bus lane
+        Map<Integer, List<GedcomFamily>> familiesByRowBucket = new LinkedHashMap<>();
+        List<GedcomFamily> allVisibleFamilies = new ArrayList<>();
         for (GedcomFamily fam : doc.getFamilies().values()) {
+            double[] hp = !fam.getHusbandId().isBlank() ? cardPositions.get(fam.getHusbandId()) : null;
+            double[] wp = !fam.getWifeId().isBlank() ? cardPositions.get(fam.getWifeId()) : null;
+            if (hp == null && wp == null) continue;
+            allVisibleFamilies.add(fam);
+            boolean hasVisibleChild = fam.getChildIds().stream().anyMatch(cardPositions::containsKey);
+            if (hasVisibleChild) {
+                double parentBottomY = Math.max(hp != null ? hp[1] : 0, wp != null ? wp[1] : 0) + CARD_HEIGHT;
+                int bucket = (int) Math.round(parentBottomY / 10.0);
+                familiesByRowBucket.computeIfAbsent(bucket, k -> new ArrayList<>()).add(fam);
+            }
+        }
+
+        // Precompute a dedicated lane Y for each family in its generation gutter
+        Map<String, Double> familyBusY = new HashMap<>();
+        Map<String, Color> familyColors = new HashMap<>();
+        int colorIdx = 0;
+        for (Map.Entry<Integer, List<GedcomFamily>> entry : familiesByRowBucket.entrySet()) {
+            List<GedcomFamily> rowFams = entry.getValue();
+            // Sort left-to-right by parent anchor X so lanes fan out cleanly without crossing unnecessarily
+            rowFams.sort(Comparator.comparingDouble(f -> parentAnchorX(f)));
+            int count = rowFams.size();
+            double gutterTop = entry.getKey() * 10.0 + 18.0;
+            double gutterUsable = Math.max(24.0, GENERATION_GAP - 38.0);
+            for (int i = 0; i < count; i++) {
+                GedcomFamily f = rowFams.get(i);
+                double fraction = (count == 1) ? 0.5 : (double) i / (count - 1);
+                familyBusY.put(f.getId(), gutterTop + fraction * gutterUsable);
+                familyColors.put(f.getId(), Color.web(FAMILY_LINE_PALETTE[colorIdx % FAMILY_LINE_PALETTE.length], 0.82));
+                colorIdx++;
+            }
+        }
+
+        // Track overhead spouse arc offset per row so multiple non-adjacent spouse arcs never overlap
+        Map<Integer, Integer> overheadArcCount = new HashMap<>();
+
+        for (GedcomFamily fam : allVisibleFamilies) {
             double[] husbPos = !fam.getHusbandId().isBlank() ? cardPositions.get(fam.getHusbandId()) : null;
             double[] wifePos = !fam.getWifeId().isBlank() ? cardPositions.get(fam.getWifeId()) : null;
 
@@ -309,42 +385,56 @@ public class GenealogyTreeCanvas extends ScrollPane {
             double anchorY;
 
             if (husbPos != null && wifePos != null) {
-                double hCenterX = husbPos[0] + CARD_WIDTH / 2.0;
-                double hCenterY = husbPos[1] + CARD_HEIGHT / 2.0;
-                double wCenterX = wifePos[0] + CARD_WIDTH / 2.0;
-                double wCenterY = wifePos[1] + CARD_HEIGHT / 2.0;
+                double leftX = Math.min(husbPos[0], wifePos[0]);
+                double rightX = Math.max(husbPos[0], wifePos[0]);
+                double leftEdge = leftX + CARD_WIDTH;
+                double gap = rightX - leftEdge;
+                boolean sameRow = Math.abs(husbPos[1] - wifePos[1]) < 5.0;
 
-                // Horizontal spouse bar connecting facing edges when on same row
-                if (Math.abs(husbPos[1] - wifePos[1]) < 5.0) {
-                    double leftEdge = Math.min(husbPos[0], wifePos[0]) + CARD_WIDTH;
-                    double rightEdge = Math.max(husbPos[0], wifePos[0]);
-                    Line spouseLine = new Line(leftEdge, hCenterY, rightEdge, wCenterY);
+                if (sameRow && gap >= 0 && gap <= SPOUSE_GAP + 8.0) {
+                    // Directly adjacent spouses: crisp horizontal bar in the empty gap between cards
+                    double midY = husbPos[1] + CARD_HEIGHT / 2.0;
+                    Line spouseLine = new Line(leftEdge, midY, rightX, midY);
                     spouseLine.setStroke(spouseLineColor);
                     spouseLine.setStrokeWidth(2.4);
                     canvasPane.getChildren().add(spouseLine);
-                    anchorX = (leftEdge + rightEdge) / 2.0;
-                    anchorY = hCenterY;
+                    anchorX = (leftEdge + rightX) / 2.0;
+                    anchorY = midY;
+                } else if (sameRow) {
+                    // Non-adjacent spouses on same row: route cleanly OVER the cards in the top gutter
+                    int rowKey = (int) Math.round(husbPos[1] / 10.0);
+                    int arcIdx = overheadArcCount.merge(rowKey, 1, Integer::sum);
+                    double arcY = husbPos[1] - 12.0 - (arcIdx - 1) * 9.0;
+                    double hTopX = husbPos[0] + CARD_WIDTH * 0.5;
+                    double wTopX = wifePos[0] + CARD_WIDTH * 0.5;
+                    Polyline arc = new Polyline(hTopX, husbPos[1], hTopX, arcY, wTopX, arcY, wTopX, wifePos[1]);
+                    arc.setStroke(spouseLineColor);
+                    arc.setStrokeWidth(1.8);
+                    arc.getStrokeDashArray().addAll(6.0, 4.0);
+                    canvasPane.getChildren().add(arc);
+                    anchorX = (husbPos[0] + CARD_WIDTH / 2.0);
+                    anchorY = husbPos[1] + CARD_HEIGHT;
                 } else {
-                    Line spouseLine = new Line(hCenterX, hCenterY, wCenterX, wCenterY);
+                    // Cross-generation spouses: subtle dashed line between bottom/top edges
+                    double hBotX = husbPos[0] + CARD_WIDTH / 2.0;
+                    double wBotX = wifePos[0] + CARD_WIDTH / 2.0;
+                    Line spouseLine = new Line(hBotX, husbPos[1] + CARD_HEIGHT, wBotX, wifePos[1]);
                     spouseLine.setStroke(spouseLineColor);
-                    spouseLine.setStrokeWidth(2.0);
-                    spouseLine.getStrokeDashArray().addAll(5.0, 4.0);
+                    spouseLine.setStrokeWidth(1.6);
+                    spouseLine.getStrokeDashArray().addAll(5.0, 5.0);
                     canvasPane.getChildren().add(spouseLine);
-                    anchorX = (hCenterX + wCenterX) / 2.0;
+                    anchorX = (hBotX + wBotX) / 2.0;
                     anchorY = Math.max(husbPos[1], wifePos[1]) + CARD_HEIGHT;
                 }
 
-                // Small union dot at couple midpoint
-                Circle unionDot = new Circle(anchorX, anchorY, 4.0, Color.web("#94a3b8"));
+                Circle unionDot = new Circle(anchorX, anchorY, 3.8, spouseLineColor);
                 canvasPane.getChildren().add(unionDot);
             } else if (husbPos != null) {
                 anchorX = husbPos[0] + CARD_WIDTH / 2.0;
                 anchorY = husbPos[1] + CARD_HEIGHT;
-            } else if (wifePos != null) {
+            } else {
                 anchorX = wifePos[0] + CARD_WIDTH / 2.0;
                 anchorY = wifePos[1] + CARD_HEIGHT;
-            } else {
-                continue;
             }
 
             List<double[]> childAnchors = new ArrayList<>();
@@ -356,16 +446,16 @@ public class GenealogyTreeCanvas extends ScrollPane {
             }
             if (childAnchors.isEmpty()) continue;
 
-            double minChildY = childAnchors.stream().mapToDouble(c -> c[1]).min().orElse(anchorY + 40);
-            double busY = Math.max(anchorY + 24, minChildY - 26);
+            Color childLineColor = familyColors.getOrDefault(fam.getId(), Color.web("#38bdf8", 0.8));
+            double busY = familyBusY.getOrDefault(fam.getId(), anchorY + 32.0);
 
-            // Drop from parent anchor to sibling bus
+            // Vertical stem from couple/parent anchor down to this family's dedicated horizontal lane
             Line stem = new Line(anchorX, anchorY, anchorX, busY);
             stem.setStroke(childLineColor);
             stem.setStrokeWidth(2.0);
             canvasPane.getChildren().add(stem);
 
-            // Horizontal sibling bus spanning anchorX and all children
+            // Horizontal sibling bus along this family's dedicated lane
             double minX = anchorX;
             double maxX = anchorX;
             for (double[] ca : childAnchors) {
@@ -377,14 +467,45 @@ public class GenealogyTreeCanvas extends ScrollPane {
             bus.setStrokeWidth(2.0);
             canvasPane.getChildren().add(bus);
 
-            // Drop from sibling bus to each child's top center
+            // Drop from sibling bus into each child's top-center
             for (double[] ca : childAnchors) {
                 Polyline drop = new Polyline(ca[0], busY, ca[0], ca[1]);
                 drop.setStroke(childLineColor);
                 drop.setStrokeWidth(2.0);
+                // Use subtle dashed drop if child skips more than one generation row
+                if (ca[1] - busY > GENERATION_GAP + 20) {
+                    drop.getStrokeDashArray().addAll(6.0, 4.0);
+                }
                 canvasPane.getChildren().add(drop);
             }
         }
+    }
+
+    private double parentAnchorX(GedcomFamily fam) {
+        double[] hp = !fam.getHusbandId().isBlank() ? cardPositions.get(fam.getHusbandId()) : null;
+        double[] wp = !fam.getWifeId().isBlank() ? cardPositions.get(fam.getWifeId()) : null;
+        if (hp != null && wp != null) return (hp[0] + wp[0] + CARD_WIDTH) / 2.0;
+        if (hp != null) return hp[0] + CARD_WIDTH / 2.0;
+        if (wp != null) return wp[0] + CARD_WIDTH / 2.0;
+        return 0;
+    }
+
+    private double averageChildX(GedcomDocument doc, List<String> unit) {
+        double sum = 0;
+        int count = 0;
+        Set<String> seen = new LinkedHashSet<>();
+        for (String pid : unit) {
+            for (GedcomPerson child : doc.getChildren(pid)) {
+                if (seen.add(child.getId())) {
+                    double[] pos = cardPositions.get(child.getId());
+                    if (pos != null) {
+                        sum += pos[0] + CARD_WIDTH / 2.0;
+                        count++;
+                    }
+                }
+            }
+        }
+        return count > 0 ? sum / count : Double.MAX_VALUE;
     }
 
     private VBox buildPersonCard(GedcomPerson person, boolean selected) {
