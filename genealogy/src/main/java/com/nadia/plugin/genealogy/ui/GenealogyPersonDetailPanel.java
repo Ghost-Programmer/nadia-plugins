@@ -34,10 +34,61 @@ import java.util.function.Consumer;
  */
 public class GenealogyPersonDetailPanel extends ScrollPane {
 
-    private static final List<String> FACT_TAGS = List.of(
-            "OCCU", "RESI", "EDUC", "CENS", "BAPM", "CHR", "MILT",
-            "EMIG", "IMMI", "NATU", "RELI", "PROB", "WILL", "EVEN"
+    private record FactOption(String tag, String label) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private static final List<FactOption> FACT_OPTIONS = List.of(
+            new FactOption("OCCU", "Occupation (OCCU)"),
+            new FactOption("RESI", "Residence (RESI)"),
+            new FactOption("EDUC", "Education (EDUC)"),
+            new FactOption("CENS", "Census Record (CENS)"),
+            new FactOption("BAPM", "Baptism (BAPM)"),
+            new FactOption("CHR", "Christening (CHR)"),
+            new FactOption("MILT", "Military Service (MILT)"),
+            new FactOption("EMIG", "Emigration (EMIG)"),
+            new FactOption("IMMI", "Immigration (IMMI)"),
+            new FactOption("NATU", "Naturalization (NATU)"),
+            new FactOption("RELI", "Religion (RELI)"),
+            new FactOption("PROB", "Probate (PROB)"),
+            new FactOption("WILL", "Will (WILL)"),
+            new FactOption("TITL", "Title / Honorific (TITL)"),
+            new FactOption("DSCR", "Physical Description (DSCR)"),
+            new FactOption("PROP", "Property / Land (PROP)"),
+            new FactOption("EVEN", "Custom Event (EVEN)")
     );
+
+    private static final String ACTION_BUTTON_STYLE =
+            "-fx-background-color: -accent-color;"
+                    + "-fx-text-fill: white;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-font-size: 12px;"
+                    + "-fx-padding: 6 12;"
+                    + "-fx-background-radius: 6;"
+                    + "-fx-cursor: hand;";
+
+    private static final String COMPACT_ACTION_BUTTON_STYLE =
+            "-fx-background-color: -accent-color;"
+                    + "-fx-text-fill: white;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-font-size: 11.5px;"
+                    + "-fx-padding: 4 10;"
+                    + "-fx-background-radius: 5;"
+                    + "-fx-cursor: hand;";
+
+    private static final String EDIT_MINI_BUTTON_STYLE =
+            "-fx-background-color: -header-bg;"
+                    + "-fx-text-fill: -accent-color;"
+                    + "-fx-border-color: -accent-color;"
+                    + "-fx-border-radius: 4;"
+                    + "-fx-background-radius: 4;"
+                    + "-fx-font-weight: bold;"
+                    + "-fx-font-size: 11px;"
+                    + "-fx-padding: 2 8;"
+                    + "-fx-cursor: hand;";
 
     private final VBox content = new VBox(12);
     private GedcomDocument document;
@@ -172,12 +223,12 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         box.getChildren().add(sectionLabel("Family & Relationships"));
 
         // Parents
-        box.getChildren().add(buildRelativeGroup("Parents", document.getParents(person.getId()), "+ Add Parent",
+        box.getChildren().add(buildRelativeGroup("Parents", document.getParents(person.getId()), "➕ Add Parent",
                 () -> showAddRelativeDialog("Parent")));
 
         // Spouses
         VBox spouseGroup = new VBox(4);
-        HBox spouseHeader = groupHeader("Spouses", "+ Add Spouse", () -> showAddRelativeDialog("Spouse"));
+        HBox spouseHeader = groupHeader("Spouses", "➕ Add Spouse", () -> showAddRelativeDialog("Spouse"));
         spouseGroup.getChildren().add(spouseHeader);
         List<GedcomPerson> spouses = document.getSpouses(person.getId());
         if (spouses.isEmpty()) {
@@ -192,7 +243,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         box.getChildren().add(spouseGroup);
 
         // Children
-        box.getChildren().add(buildRelativeGroup("Children", document.getChildren(person.getId()), "+ Add Child",
+        box.getChildren().add(buildRelativeGroup("Children", document.getChildren(person.getId()), "➕ Add Child",
                 () -> showAddRelativeDialog("Child")));
 
         return box;
@@ -221,7 +272,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         lbl.setMaxWidth(Double.MAX_VALUE);
 
         Button addBtn = new Button(addBtnText);
-        addBtn.setStyle("-fx-font-size: 11px; -fx-padding: 3 8;");
+        addBtn.setStyle(COMPACT_ACTION_BUTTON_STYLE);
         addBtn.setOnAction(e -> onAdd.run());
         row.getChildren().addAll(lbl, addBtn);
         return row;
@@ -261,13 +312,17 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
                 lbl.setMaxWidth(Double.MAX_VALUE);
                 HBox.setHgrow(lbl, Priority.ALWAYS);
 
+                Button edit = new Button("✎ Edit");
+                edit.setStyle(EDIT_MINI_BUTTON_STYLE);
+                edit.setOnAction(e -> showEditFactDialog(fact));
+
                 Button del = new Button("✕");
-                del.setStyle("-fx-font-size: 10px; -fx-padding: 2 6;");
+                del.setStyle("-fx-font-size: 11px; -fx-padding: 2 7; -fx-cursor: hand;");
                 del.setOnAction(e -> {
                     person.getFacts().remove(idx);
                     notifyMutated();
                 });
-                head.getChildren().addAll(lbl, del);
+                head.getChildren().addAll(lbl, edit, del);
                 card.getChildren().add(head);
 
                 if (!fact.getValue().isBlank()) card.getChildren().add(detailLine("Detail: " + fact.getValue()));
@@ -286,14 +341,14 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         addForm.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; -fx-border-radius: 6; -fx-background-radius: 6;");
 
         Label addTitle = new Label("Add New Event / Fact");
-        addTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 11.5px; -fx-text-fill: -text-color;");
+        addTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: -text-color;");
 
-        ComboBox<String> tagBox = new ComboBox<>();
-        tagBox.getItems().addAll(FACT_TAGS);
-        tagBox.setValue("OCCU");
+        ComboBox<FactOption> tagBox = new ComboBox<>();
+        tagBox.getItems().addAll(FACT_OPTIONS);
+        tagBox.setValue(FACT_OPTIONS.get(0));
         tagBox.setMaxWidth(Double.MAX_VALUE);
 
-        TextField typeField = styledField("", "Custom type (optional, for EVEN)");
+        TextField typeField = styledField("", "Custom event name (optional, for Custom Event)");
         TextField valField = styledField("", "Description / value (e.g., Carpenter)");
         TextField dateField = styledField("", "Date (e.g., 1920)");
         TextField placeField = styledField("", "Place");
@@ -302,12 +357,14 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
 
         Button addFactBtn = new Button("➕ Add Event / Fact");
         addFactBtn.setMaxWidth(Double.MAX_VALUE);
+        addFactBtn.setStyle(ACTION_BUTTON_STYLE);
         addFactBtn.setOnAction(e -> {
             if (valField.getText().isBlank() && dateField.getText().isBlank() && placeField.getText().isBlank() && typeField.getText().isBlank()) {
                 return;
             }
+            FactOption selectedOption = tagBox.getValue() != null ? tagBox.getValue() : FACT_OPTIONS.get(FACT_OPTIONS.size() - 1);
             person.getFacts().add(new GedcomFact(
-                    tagBox.getValue(), typeField.getText(), valField.getText(),
+                    selectedOption.tag(), typeField.getText(), valField.getText(),
                     dateField.getText(), placeField.getText(), noteField.getText(), srcField.getText()
             ));
             notifyMutated();
@@ -316,6 +373,66 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         addForm.getChildren().addAll(addTitle, tagBox, typeField, valField, dateField, placeField, noteField, srcField, addFactBtn);
         box.getChildren().add(addForm);
         return box;
+    }
+
+    private void showEditFactDialog(GedcomFact fact) {
+        Dialog<Boolean> dialog = new Dialog<>();
+        dialog.setTitle("Edit Event / Fact — " + fact.displayLabel());
+        if (getScene() != null) {
+            if (getScene().getWindow() != null) dialog.initOwner(getScene().getWindow());
+            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+
+        ButtonType saveType = new ButtonType("Save Event", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveType, ButtonType.CANCEL);
+
+        ComboBox<FactOption> tagBox = new ComboBox<>();
+        tagBox.getItems().addAll(FACT_OPTIONS);
+        FactOption matched = FACT_OPTIONS.stream()
+                .filter(o -> o.tag().equalsIgnoreCase(fact.getTag()))
+                .findFirst()
+                .orElse(new FactOption(fact.getTag(), fact.displayLabel() + " (" + fact.getTag() + ")"));
+        if (!tagBox.getItems().contains(matched)) {
+            tagBox.getItems().add(matched);
+        }
+        tagBox.setValue(matched);
+        tagBox.setMaxWidth(Double.MAX_VALUE);
+
+        TextField typeField = styledField(fact.getType(), "Custom event name (optional)");
+        TextField valField = styledField(fact.getValue(), "Description / value");
+        TextField dateField = styledField(fact.getDate(), "Date (e.g., 1920)");
+        TextField placeField = styledField(fact.getPlace(), "Place");
+        TextField noteField = styledField(fact.getNote(), "Note (optional)");
+        TextField srcField = styledField(fact.getSource(), "Source citation (optional)");
+
+        GridPane grid = formGrid();
+        addRow(grid, 0, "Event Type:", tagBox);
+        addRow(grid, 1, "Custom Type:", typeField);
+        addRow(grid, 2, "Detail:", valField);
+        addRow(grid, 3, "Date:", dateField);
+        addRow(grid, 4, "Place:", placeField);
+        addRow(grid, 5, "Note:", noteField);
+        addRow(grid, 6, "Source:", srcField);
+        grid.setPadding(new Insets(10));
+        grid.setPrefWidth(420);
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(btn -> {
+            if (btn != saveType) return false;
+            FactOption chosen = tagBox.getValue();
+            if (chosen != null) fact.setTag(chosen.tag());
+            fact.setType(typeField.getText());
+            fact.setValue(valField.getText());
+            fact.setDate(dateField.getText());
+            fact.setPlace(placeField.getText());
+            fact.setNote(noteField.getText());
+            fact.setSource(srcField.getText());
+            return true;
+        });
+
+        if (dialog.showAndWait().orElse(false)) {
+            notifyMutated();
+        }
     }
 
     private VBox buildNotesSection() {
@@ -355,6 +472,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         newNoteArea.setWrapText(true);
         Button addNoteBtn = new Button("➕ Add Note");
         addNoteBtn.setMaxWidth(Double.MAX_VALUE);
+        addNoteBtn.setStyle(ACTION_BUTTON_STYLE);
         addNoteBtn.setOnAction(e -> {
             if (!newNoteArea.getText().isBlank()) {
                 person.getNotes().add(newNoteArea.getText().trim());
@@ -399,6 +517,7 @@ public class GenealogyPersonDetailPanel extends ScrollPane {
         TextField newSourceField = styledField("", "Add source citation (e.g., 1900 US Federal Census)");
         Button addSrcBtn = new Button("➕ Add Source");
         addSrcBtn.setMaxWidth(Double.MAX_VALUE);
+        addSrcBtn.setStyle(ACTION_BUTTON_STYLE);
         addSrcBtn.setOnAction(e -> {
             if (!newSourceField.getText().isBlank()) {
                 person.getSources().add(newSourceField.getText().trim());
