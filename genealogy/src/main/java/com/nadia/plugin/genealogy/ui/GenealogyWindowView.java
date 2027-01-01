@@ -4,6 +4,7 @@ import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.genealogy.GenealogyPlugin;
 import com.nadia.plugin.genealogy.model.GedcomDocument;
 import com.nadia.plugin.genealogy.model.GedcomPerson;
+import com.nadia.plugin.genealogy.service.GedcomRagIngestionService;
 import com.nadia.plugin.genealogy.service.GedcomReportService;
 import com.nadia.plugin.genealogy.service.GedcomService;
 import javafx.application.Platform;
@@ -74,12 +75,15 @@ public class GenealogyWindowView extends BorderPane {
     private final Label loadingCountsLabel = new Label("");
 
     private Button openBtn;
+    private Button makeDefaultBtn;
     private Button saveBtn;
     private Button addPersonBtn;
     private MenuButton reportsBtn;
+    private Button addToRagBtn;
 
     private String selectedPersonId;
     private boolean syncingSelection = false;
+    private boolean loadingInProgress = false;
 
     public GenealogyWindowView(GedcomService gedcomService, File initialFile) {
         this.gedcomService = gedcomService;
@@ -108,12 +112,10 @@ public class GenealogyWindowView extends BorderPane {
         // Listen for external updates (e.g., AI tools reading/modifying the GEDCOM)
         gedcomService.addChangeListener(() -> Platform.runLater(this::refreshFromService));
 
-        // Show direct-to-Genealogist chat in Nadia's bottom panel ONLY while this view is open
+        // Auto-load the default GEDCOM file whenever the Genealogy view is opened
         sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (oldScene == null && newScene != null) {
-                Platform.runLater(GenealogyPlugin::onGenealogyViewOpened);
-            } else if (oldScene != null && newScene == null) {
-                Platform.runLater(GenealogyPlugin::onGenealogyViewClosed);
+                Platform.runLater(this::loadDefaultIfEmpty);
             }
         });
 
@@ -124,6 +126,16 @@ public class GenealogyWindowView extends BorderPane {
         }
     }
 
+    private void loadDefaultIfEmpty() {
+        if (loadingInProgress) return;
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        if (doc != null && !doc.getIndividuals().isEmpty()) {
+            return;
+        }
+        Optional<Path> defaultGed = GenealogyPlugin.getDefaultGedcomFile();
+        defaultGed.ifPresent(this::loadGedcomFile);
+    }
+
     private HBox buildToolbar() {
         HBox bar = new HBox(8);
         bar.setAlignment(Pos.CENTER_LEFT);
@@ -132,6 +144,9 @@ public class GenealogyWindowView extends BorderPane {
 
         openBtn = new Button("📂 Open .ged");
         openBtn.setOnAction(e -> promptOpenFile());
+
+        makeDefaultBtn = new Button("⭐ Make Default");
+        makeDefaultBtn.setOnAction(e -> handleMakeDefault());
 
         Button newBtn = new Button("✨ New Tree");
         newBtn.setOnAction(e -> {
@@ -156,6 +171,9 @@ public class GenealogyWindowView extends BorderPane {
         MenuItem ancReportItem = new MenuItem("⬆ Ancestor Report (Selected Person)...");
         ancReportItem.setOnAction(e -> showReportBuilderDialog(GedcomReportService.ReportType.ANCESTOR));
         reportsBtn.getItems().addAll(descReportItem, ancReportItem);
+
+        addToRagBtn = new Button("🧠 Add to RAG");
+        addToRagBtn.setOnAction(e -> handleAddToRag());
 
         Button zoomOutBtn = new Button("−");
         zoomOutBtn.setOnAction(e -> {
@@ -188,9 +206,9 @@ public class GenealogyWindowView extends BorderPane {
         toolbarProgressBar.setManaged(false);
 
         bar.getChildren().addAll(
-                openBtn, newBtn, saveBtn, saveAsBtn,
+                openBtn, makeDefaultBtn, newBtn, saveBtn, saveAsBtn,
                 new Separator(javafx.geometry.Orientation.VERTICAL),
-                addPersonBtn, reportsBtn,
+                addPersonBtn, reportsBtn, addToRagBtn,
                 new Separator(javafx.geometry.Orientation.VERTICAL),
                 zoomOutBtn, zoomResetBtn, zoomInBtn, zoomLabel,
                 spacer, toolbarProgressBar, statusLabel
@@ -330,6 +348,107 @@ public class GenealogyWindowView extends BorderPane {
         }
     }
 
+    private void handleMakeDefault() {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        Path currentPath = doc != null ? doc.getSourcePath() : null;
+        if (currentPath == null || !java.nio.file.Files.exists(currentPath)) {
+            showError("No GEDCOM File Loaded", "Please open or save a GEDCOM (.ged) file before setting it as the default.");
+            return;
+        }
+        try {
+            Path copiedPath = GenealogyPlugin.makeDefaultGedcomFile(currentPath);
+            doc.setSourcePath(copiedPath);
+            gedcomService.notifyListeners();
+            refreshFromService();
+
+            Alert info = new Alert(Alert.AlertType.INFORMATION);
+            info.setTitle("Default GEDCOM Set");
+            info.setHeaderText("Default GEDCOM File Configured");
+            info.setContentText("Copied into Nadia project folder and set as default:\n" + copiedPath.toAbsolutePath());
+            if (getScene() != null) {
+                if (getScene().getWindow() != null) info.initOwner(getScene().getWindow());
+                info.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+            }
+            info.showAndWait();
+        } catch (Exception ex) {
+            showError("Failed to Set Default GEDCOM", ex.getMessage());
+        }
+    }
+
+    private void handleAddToRag() {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        if (doc == null || doc.getIndividuals().isEmpty()) {
+            showError("No Genealogy Data Loaded", "Please open a GEDCOM (.ged) file or add people before ingesting into RAG.");
+            return;
+        }
+        NadiaPluginContext ctx = GenealogyPlugin.getCurrentPluginContext();
+        if (ctx == null) {
+            showError("RAG Unavailable", "Nadia plugin context is unavailable.");
+            return;
+        }
+
+        String label = doc.getSourcePath() != null ? doc.getSourcePath().getFileName().toString() : "Genealogy Tree";
+        setLoadingState(true, "Ingesting " + label + " into RAG Vector DB...");
+
+        Task<GedcomRagIngestionService.IngestionResult> task = new Task<>() {
+            @Override
+            protected GedcomRagIngestionService.IngestionResult call() {
+                updateProgress(0, 1);
+                return GedcomRagIngestionService.ingestDocument(doc, ctx, (pct, msg) -> {
+                    updateProgress(pct, 1.0);
+                    updateMessage(msg);
+                });
+            }
+        };
+
+        toolbarProgressBar.progressProperty().bind(task.progressProperty());
+        overlayProgressBar.progressProperty().bind(task.progressProperty());
+        statusLabel.textProperty().bind(task.messageProperty());
+        task.messageProperty().addListener((obs, oldMsg, newMsg) -> {
+            if (newMsg == null) return;
+            int sep = newMsg.indexOf(" — ");
+            if (sep > 0) {
+                loadingDetailLabel.setText(newMsg.substring(0, sep));
+                loadingCountsLabel.setText(newMsg.substring(sep + 3));
+            } else {
+                loadingDetailLabel.setText(newMsg);
+            }
+        });
+
+        task.setOnSucceeded(ev -> {
+            unbindProgress();
+            setLoadingState(false, null);
+            refreshFromService();
+            GedcomRagIngestionService.IngestionResult res = task.getValue();
+            Alert info = new Alert(res.ingestedDocuments() > 0 ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
+            info.setTitle("Genealogy RAG Ingestion");
+            info.setHeaderText(res.ingestedDocuments() > 0
+                    ? "Genealogy Tree Added to RAG Vector Database"
+                    : "No Active RAG Vector Store");
+            info.setContentText(res.ingestedDocuments() > 0
+                    ? String.format("Ingested %,d / %,d connected records (%,d people, %,d families + tree overview) with parent, grandparent, sibling, spouse, child, and grandchild links.",
+                    res.ingestedDocuments(), res.totalDocuments(), res.individualsCount(), res.familiesCount())
+                    : "Could not ingest records because no RAG vector store is currently active in Nadia.");
+            if (getScene() != null) {
+                if (getScene().getWindow() != null) info.initOwner(getScene().getWindow());
+                info.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+            }
+            info.showAndWait();
+        });
+
+        task.setOnFailed(ev -> {
+            unbindProgress();
+            setLoadingState(false, null);
+            refreshFromService();
+            Throwable ex = task.getException();
+            showError("RAG Ingestion Failed", ex != null ? ex.getMessage() : "Unknown error");
+        });
+
+        Thread worker = new Thread(task, "gedcom-rag-ingestor");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     private void loadGedcomFile(Path path) {
         setLoadingState(true, "Loading " + path.getFileName() + "...");
 
@@ -387,6 +506,7 @@ public class GenealogyWindowView extends BorderPane {
     }
 
     private void setLoadingState(boolean loading, String title) {
+        this.loadingInProgress = loading;
         if (title != null) {
             loadingTitleLabel.setText(title);
             loadingCountsLabel.setText("People: 0 | Families: 0");
@@ -396,9 +516,11 @@ public class GenealogyWindowView extends BorderPane {
         toolbarProgressBar.setVisible(loading);
         toolbarProgressBar.setManaged(loading);
         if (openBtn != null) openBtn.setDisable(loading);
+        if (makeDefaultBtn != null) makeDefaultBtn.setDisable(loading);
         if (saveBtn != null) saveBtn.setDisable(loading);
         if (addPersonBtn != null) addPersonBtn.setDisable(loading);
         if (reportsBtn != null) reportsBtn.setDisable(loading);
+        if (addToRagBtn != null) addToRagBtn.setDisable(loading);
     }
 
     private void saveActiveDocument(boolean saveAs) {

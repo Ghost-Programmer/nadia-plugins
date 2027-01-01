@@ -4,28 +4,29 @@ import com.nadia.app.plugin.api.NadiaPlugin;
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.plugin.genealogy.model.GedcomPerson;
 import com.nadia.plugin.genealogy.service.GedcomService;
-import com.nadia.plugin.genealogy.ui.GenealogistChatPanel;
 import org.pf4j.PluginWrapper;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * PF4J plugin entrypoint for Nadia's Genealogy plugin:
  * bundles the Genealogist staff persona, Read/Write GEDCOM skills, AI tools,
- * interactive 3-pane Genealogy Tree view, and contextual bottom-panel Genealogist chat.
+ * and interactive 3-pane Genealogy Tree view.
  */
 public final class GenealogyPlugin extends NadiaPlugin {
 
     public static final String PLUGIN_ID = "genealogy";
-    public static final String BOTTOM_CHAT_ID = "genealogy-chat";
+    public static final String PROP_DEFAULT_GEDCOM = "genealogy.defaultGedcomFile";
 
     private static volatile GedcomService sharedGedcomService;
     private static volatile NadiaPluginContext currentPluginContext;
-    private static volatile GenealogistChatPanel sharedChatPanel;
     private static volatile String selectedPersonId;
-    private static final AtomicInteger openViewCount = new AtomicInteger(0);
 
     public GenealogyPlugin(PluginWrapper wrapper) {
         super(wrapper);
@@ -35,16 +36,17 @@ public final class GenealogyPlugin extends NadiaPlugin {
     public void start() {
         super.start();
         currentPluginContext = getPluginContext();
+        if (currentPluginContext != null) {
+            currentPluginContext.registerPropertiesWithDescriptions(
+                    Map.of(PROP_DEFAULT_GEDCOM, "Default GEDCOM (.ged) file automatically loaded when opening the Genealogy view"),
+                    "Plugin: Genealogy"
+            );
+        }
     }
 
     @Override
     public void stop() {
-        NadiaPluginContext ctx = currentPluginContext;
-        if (ctx != null) {
-            ctx.hideBottomPanel(BOTTOM_CHAT_ID);
-        }
-        openViewCount.set(0);
-        sharedChatPanel = null;
+        selectedPersonId = null;
         sharedGedcomService = null;
         currentPluginContext = null;
         super.stop();
@@ -65,39 +67,10 @@ public final class GenealogyPlugin extends NadiaPlugin {
     }
 
     /**
-     * Called when a Genealogy view is attached to Nadia's workspace scene.
-     * Shows the direct-to-Genealogist chat tab in Nadia's bottom panel.
-     */
-    public static void onGenealogyViewOpened() {
-        int count = openViewCount.incrementAndGet();
-        NadiaPluginContext ctx = currentPluginContext;
-        if (count >= 1 && ctx != null) {
-            GenealogistChatPanel panel = getOrCreateChatPanel(ctx);
-            ctx.showBottomPanel(BOTTOM_CHAT_ID, "🌳 Genealogist Chat", panel);
-        }
-    }
-
-    /**
-     * Called when a Genealogy view is closed/detached from Nadia's workspace scene.
-     * Hides the direct-to-Genealogist chat tab from Nadia's bottom panel when no Genealogy views remain open.
-     */
-    public static void onGenealogyViewClosed() {
-        int count = openViewCount.updateAndGet(c -> Math.max(0, c - 1));
-        NadiaPluginContext ctx = currentPluginContext;
-        if (count == 0 && ctx != null) {
-            ctx.hideBottomPanel(BOTTOM_CHAT_ID);
-        }
-    }
-
-    /**
-     * Updates the selected person context badge in the bottom Genealogist chat panel.
+     * Tracks the currently selected individual ID for report generation and AI tools.
      */
     public static void updateSelectedPerson(GedcomPerson person) {
         selectedPersonId = person != null ? person.getId() : null;
-        GenealogistChatPanel panel = sharedChatPanel;
-        if (panel != null) {
-            panel.setSelectedPerson(person);
-        }
     }
 
     public static String getSelectedPersonId() {
@@ -126,10 +99,106 @@ public final class GenealogyPlugin extends NadiaPlugin {
         return ctx.createOrOpenProject(baseName);
     }
 
-    private static synchronized GenealogistChatPanel getOrCreateChatPanel(NadiaPluginContext ctx) {
-        if (sharedChatPanel == null) {
-            sharedChatPanel = new GenealogistChatPanel(getOrCreateGedcomService(ctx), ctx);
+    /**
+     * Copies the specified GEDCOM file into the matching Nadia project directory under
+     * {@code ~/.nadia/session/projects/<projectName>/<filename>} and records it as the default
+     * GEDCOM file loaded automatically when the Genealogy view opens.
+     *
+     * @param sourceGedcom path to the currently loaded GEDCOM file
+     * @return path to the copied default GEDCOM file inside {@code .nadia}
+     * @throws IOException if copying or persisting the default path fails
+     */
+    public static Path makeDefaultGedcomFile(Path sourceGedcom) throws IOException {
+        if (sourceGedcom == null || !Files.exists(sourceGedcom)) {
+            throw new IOException("GEDCOM file does not exist: " + sourceGedcom);
         }
-        return sharedChatPanel;
+        String fileName = sourceGedcom.getFileName().toString();
+        String baseName = fileName.replaceAll("(?i)\\.(ged|gedcom)$", "").trim();
+        if (baseName.isBlank()) {
+            baseName = "Genealogy";
+        }
+
+        // Resolve/create the matching project directory under ~/.nadia/session/projects/<baseName>
+        Path projectDir = ensureProjectForGedcomFile(sourceGedcom).orElse(null);
+        if (projectDir == null) {
+            NadiaPluginContext ctx = currentPluginContext;
+            Path nadiaHome = (ctx != null && ctx.getNadiaHomeDir() != null)
+                    ? ctx.getNadiaHomeDir()
+                    : Path.of(System.getProperty("user.home"), ".nadia");
+            projectDir = nadiaHome.resolve("session").resolve("projects").resolve(baseName);
+        }
+        Files.createDirectories(projectDir);
+
+        Path targetPath = projectDir.resolve(fileName).toAbsolutePath().normalize();
+        Path normalizedSource = sourceGedcom.toAbsolutePath().normalize();
+        if (!normalizedSource.equals(targetPath)) {
+            Files.copy(normalizedSource, targetPath, StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        // Persist default GEDCOM path in both Nadia properties and plugin data directory
+        NadiaPluginContext ctx = currentPluginContext;
+        if (ctx != null) {
+            ctx.setProperty(PROP_DEFAULT_GEDCOM, targetPath.toString());
+            Path dataDir = ctx.getPluginDataDir(PLUGIN_ID);
+            if (dataDir != null) {
+                Files.createDirectories(dataDir);
+                Files.writeString(dataDir.resolve("default-gedcom.txt"), targetPath.toString(), StandardCharsets.UTF_8);
+            }
+        }
+        return targetPath;
+    }
+
+    /**
+     * Returns the configured default GEDCOM file (copied into its project directory) if one has
+     * been set and exists on disk, falling back to any {@code .ged} file inside the active project.
+     *
+     * @return optional path to the default {@code .ged} file
+     */
+    public static Optional<Path> getDefaultGedcomFile() {
+        NadiaPluginContext ctx = currentPluginContext;
+        if (ctx != null) {
+            String propVal = ctx.getProperty(PROP_DEFAULT_GEDCOM, "");
+            if (propVal != null && !propVal.isBlank()) {
+                Path p = Path.of(propVal.trim());
+                if (Files.exists(p)) {
+                    return Optional.of(p);
+                }
+            }
+        }
+        try {
+            Path dataDir = (ctx != null && ctx.getPluginDataDir(PLUGIN_ID) != null)
+                    ? ctx.getPluginDataDir(PLUGIN_ID)
+                    : Path.of(System.getProperty("user.home"), ".nadia", "plugins", "data", PLUGIN_ID);
+            Path marker = dataDir.resolve("default-gedcom.txt");
+            if (Files.exists(marker)) {
+                String saved = Files.readString(marker, StandardCharsets.UTF_8).trim();
+                if (!saved.isBlank()) {
+                    Path p = Path.of(saved);
+                    if (Files.exists(p)) {
+                        return Optional.of(p);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Ignore fallback read errors
+        }
+        if (ctx != null && ctx.getActiveProjectDir().isPresent()) {
+            Path projectDir = ctx.getActiveProjectDir().get();
+            try (var stream = Files.list(projectDir)) {
+                Optional<Path> projectGed = stream
+                        .filter(Files::isRegularFile)
+                        .filter(p -> {
+                            String n = p.getFileName().toString().toLowerCase();
+                            return n.endsWith(".ged") || n.endsWith(".gedcom");
+                        })
+                        .findFirst();
+                if (projectGed.isPresent()) {
+                    return projectGed;
+                }
+            } catch (Exception ignored) {
+                // Ignore directory scan errors
+            }
+        }
+        return Optional.empty();
     }
 }

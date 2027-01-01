@@ -9,6 +9,7 @@ import com.nadia.plugin.genealogy.GenealogyPlugin;
 import com.nadia.plugin.genealogy.model.GedcomDocument;
 import com.nadia.plugin.genealogy.model.GedcomFact;
 import com.nadia.plugin.genealogy.model.GedcomPerson;
+import com.nadia.plugin.genealogy.service.GedcomRagIngestionService;
 import com.nadia.plugin.genealogy.service.GedcomReportService;
 import com.nadia.plugin.genealogy.service.GedcomService;
 import org.pf4j.Extension;
@@ -348,6 +349,29 @@ public final class GenealogyToolExtension implements NadiaToolExtension {
                     + saved.toAbsolutePath();
         } catch (Exception e) {
             return "Error generating genealogy report: " + e.getMessage();
+        }
+    }
+
+    @NadiaTool(
+            name = "ingestGedcomToRag",
+            description = "Ingests the entire active GEDCOM tree (overview, all individuals with parent/grandparent/sibling/spouse/child/grandchild connectivity, and all family units) into Nadia's RAG vector database.",
+            riskLevel = ToolRiskLevel.LOCAL_MUTATION
+    )
+    public String ingestGedcomToRag() {
+        try {
+            GedcomDocument doc = resolveService().getActiveDocument();
+            if (doc == null || doc.getIndividuals().isEmpty()) {
+                return "No active GEDCOM data loaded. Call readGedcomFile first.";
+            }
+            NadiaPluginContext ctx = resolveContext();
+            if (ctx == null) {
+                return "Nadia plugin context is unavailable for RAG ingestion.";
+            }
+            GedcomRagIngestionService.IngestionResult res = GedcomRagIngestionService.ingestDocument(doc, ctx, null);
+            return String.format("Ingested %d / %d connected genealogy documents into RAG (%d individuals, %d families + tree overview).",
+                    res.ingestedDocuments(), res.totalDocuments(), res.individualsCount(), res.familiesCount());
+        } catch (Exception e) {
+            return "Error ingesting GEDCOM into RAG: " + e.getMessage();
         }
     }
 

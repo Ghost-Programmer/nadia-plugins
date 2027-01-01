@@ -19,10 +19,12 @@ Open the view from **View → 🌳 Genealogy** or by opening any `.ged` file.
 
 ### Top Toolbar
 - **📂 Open .ged**: Load any GEDCOM 5.5 / 5.5.1 / 7.0 file from disk. Automatically creates (or opens) a Nadia **Project** named after the GEDCOM file.
+- **⭐ Make Default**: Copies the currently loaded `.ged` file into the matching project folder under `~/.nadia/session/projects/<filename>/` and sets it as the default GEDCOM file automatically loaded whenever the Genealogy view opens.
 - **✨ New Tree**: Start a blank family tree.
 - **💾 Save / Save As...**: Write the current tree to disk as UTF-8 GEDCOM 5.5.1.
 - **➕ Add Person**: Open a dialog to add a new individual to the tree.
 - **📄 Reports**: Build a **Descendant Report** (Register-style generation hierarchy) or **Ancestor Report** (Ahnentafel-numbered pedigree) starting from the currently selected person, saved directly into the project's `reports/` folder and opened automatically.
+- **🧠 Add to RAG**: Ingests the entire GEDCOM dataset (tree overview, every individual with full parent/grandparent/sibling/spouse/child/grandchild links, and every family unit) into Nadia's RAG vector database with live progress counts.
 - **− / 100% / +**: Zoom the family tree canvas (you can also hold **Ctrl + Mouse Wheel** or drag to pan).
 
 ### Left Panel — People Directory
@@ -45,10 +47,8 @@ Open the view from **View → 🌳 Genealogy** or by opening any `.ged` file.
   - **Notes & Sources**: View, remove, or add biographical notes and source citations.
 - Click **💾 Save Person Details** after editing identity or vital fields to update the tree immediately. All changes are automatically saved back to the open `.ged` file.
 
-### Bottom Panel — Direct Genealogist Chat (`🌳 Genealogist Chat`)
-- Automatically appears in Nadia's **bottom panel** whenever the Genealogy view is open, and automatically hides when the Genealogy view is closed.
-- Routes messages directly to the **Genealogist** staff persona with live context of your active `.ged` file and currently selected person.
-- Any edits the Genealogist makes via tools immediately refresh the tree and auto-save back to the `.ged` file.
+### Chatting Directly with the Genealogist
+- Open **Chat → 💬 Chat With → 🌳 Genealogist** from the main menu bar to open a bottom-panel chat session that defaults directly to the **Genealogist** staff persona. Any edits the Genealogist makes via tools immediately refresh the tree and auto-save back to the `.ged` file.
 
 ---
 
