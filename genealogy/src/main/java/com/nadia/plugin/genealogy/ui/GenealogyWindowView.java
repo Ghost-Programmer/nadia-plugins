@@ -1,0 +1,647 @@
+package com.nadia.plugin.genealogy.ui;
+
+import com.nadia.app.plugin.api.NadiaPluginContext;
+import com.nadia.plugin.genealogy.GenealogyPlugin;
+import com.nadia.plugin.genealogy.model.GedcomDocument;
+import com.nadia.plugin.genealogy.model.GedcomPerson;
+import com.nadia.plugin.genealogy.service.GedcomReportService;
+import com.nadia.plugin.genealogy.service.GedcomService;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Separator;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * Three-pane dockable Genealogy workspace:
+ * <ul>
+ *   <li><b>Left panel</b>: Live-filterable directory of every individual sorted
+ *       {@code Last Name, First Name} with birth/death years and birthplace. Clicking any person
+ *       locates, pans/centers the tree to them, and selects them.</li>
+ *   <li><b>Center view</b>: Interactive, zoomable/pannable {@link GenealogyTreeCanvas} with
+ *       person cards connected to parents and children.</li>
+ *   <li><b>Right panel</b>: {@link GenealogyPersonDetailPanel} showing all details for the
+ *       selected person and allowing edits and additions.</li>
+ * </ul>
+ */
+public class GenealogyWindowView extends BorderPane {
+
+    private final GedcomService gedcomService;
+    private final ObservableList<GedcomPerson> allPeople = FXCollections.observableArrayList();
+    private final FilteredList<GedcomPerson> filteredPeople = new FilteredList<>(allPeople, p -> true);
+
+    private final TextField filterField = new TextField();
+    private final ListView<GedcomPerson> directoryList = new ListView<>(filteredPeople);
+    private final GenealogyTreeCanvas treeCanvas = new GenealogyTreeCanvas();
+    private final GenealogyPersonDetailPanel detailPanel = new GenealogyPersonDetailPanel();
+    private final Label statusLabel = new Label("No GEDCOM file loaded");
+    private final Label zoomLabel = new Label("100%");
+    private final ProgressBar toolbarProgressBar = new ProgressBar(0);
+    private final VBox loadingOverlay = new VBox(10);
+    private final Label loadingTitleLabel = new Label("Loading GEDCOM file...");
+    private final ProgressBar overlayProgressBar = new ProgressBar(0);
+    private final Label loadingDetailLabel = new Label("");
+    private final Label loadingCountsLabel = new Label("");
+
+    private Button openBtn;
+    private Button saveBtn;
+    private Button addPersonBtn;
+    private MenuButton reportsBtn;
+
+    private String selectedPersonId;
+    private boolean syncingSelection = false;
+
+    public GenealogyWindowView(GedcomService gedcomService, File initialFile) {
+        this.gedcomService = gedcomService;
+        setStyle("-fx-background-color: -window-bg;");
+
+        setTop(buildToolbar());
+        StackPane centerStack = new StackPane(buildMainSplitPane(), buildLoadingOverlay());
+        setCenter(centerStack);
+
+        // Wire selection synchronization across Left List <-> Center Tree <-> Right Detail Panel
+        directoryList.getSelectionModel().selectedItemProperty().addListener((obs, oldP, newP) -> {
+            if (syncingSelection || newP == null) return;
+            selectPerson(newP.getId(), true);
+        });
+        directoryList.setOnMouseClicked(ev -> {
+            GedcomPerson sel = directoryList.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                selectPerson(sel.getId(), true);
+            }
+        });
+
+        treeCanvas.setOnPersonSelected(id -> selectPerson(id, false));
+        detailPanel.setOnNavigateToPerson(id -> selectPerson(id, true));
+        detailPanel.setOnDocumentMutated(this::persistAndRefresh);
+
+        // Listen for external updates (e.g., AI tools reading/modifying the GEDCOM)
+        gedcomService.addChangeListener(() -> Platform.runLater(this::refreshFromService));
+
+        // Show direct-to-Genealogist chat in Nadia's bottom panel ONLY while this view is open
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (oldScene == null && newScene != null) {
+                GenealogyPlugin.onGenealogyViewOpened();
+            } else if (oldScene != null && newScene == null) {
+                GenealogyPlugin.onGenealogyViewClosed();
+            }
+        });
+
+        if (initialFile != null && initialFile.exists()) {
+            loadGedcomFile(initialFile.toPath());
+        } else {
+            refreshFromService();
+        }
+    }
+
+    private HBox buildToolbar() {
+        HBox bar = new HBox(8);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(8, 12, 8, 12));
+        bar.setStyle("-fx-background-color: -header-bg; -fx-border-color: -window-border; -fx-border-width: 0 0 1 0;");
+
+        openBtn = new Button("📂 Open .ged");
+        openBtn.setOnAction(e -> promptOpenFile());
+
+        Button newBtn = new Button("✨ New Tree");
+        newBtn.setOnAction(e -> {
+            gedcomService.setActiveDocument(new GedcomDocument());
+            selectedPersonId = null;
+            refreshFromService();
+        });
+
+        saveBtn = new Button("💾 Save");
+        saveBtn.setOnAction(e -> saveActiveDocument(false));
+
+        Button saveAsBtn = new Button("Save As...");
+        saveAsBtn.setOnAction(e -> saveActiveDocument(true));
+
+        addPersonBtn = new Button("➕ Add Person");
+        addPersonBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 5;");
+        addPersonBtn.setOnAction(e -> showAddPersonDialog());
+
+        reportsBtn = new MenuButton("📄 Reports");
+        MenuItem descReportItem = new MenuItem("⬇ Descendant Report (Selected Person)...");
+        descReportItem.setOnAction(e -> showReportBuilderDialog(GedcomReportService.ReportType.DESCENDANT));
+        MenuItem ancReportItem = new MenuItem("⬆ Ancestor Report (Selected Person)...");
+        ancReportItem.setOnAction(e -> showReportBuilderDialog(GedcomReportService.ReportType.ANCESTOR));
+        reportsBtn.getItems().addAll(descReportItem, ancReportItem);
+
+        Button zoomOutBtn = new Button("−");
+        zoomOutBtn.setOnAction(e -> {
+            treeCanvas.zoomOut();
+            updateZoomLabel();
+        });
+
+        Button zoomResetBtn = new Button("100%");
+        zoomResetBtn.setOnAction(e -> {
+            treeCanvas.resetZoom();
+            updateZoomLabel();
+        });
+
+        Button zoomInBtn = new Button("+");
+        zoomInBtn.setOnAction(e -> {
+            treeCanvas.zoomIn();
+            updateZoomLabel();
+        });
+
+        zoomLabel.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11.5px; -fx-min-width: 38;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        statusLabel.setStyle("-fx-text-fill: -text-muted; -fx-font-size: 11.5px;");
+
+        toolbarProgressBar.setPrefWidth(130);
+        toolbarProgressBar.setPrefHeight(12);
+        toolbarProgressBar.setVisible(false);
+        toolbarProgressBar.setManaged(false);
+
+        bar.getChildren().addAll(
+                openBtn, newBtn, saveBtn, saveAsBtn,
+                new Separator(javafx.geometry.Orientation.VERTICAL),
+                addPersonBtn, reportsBtn,
+                new Separator(javafx.geometry.Orientation.VERTICAL),
+                zoomOutBtn, zoomResetBtn, zoomInBtn, zoomLabel,
+                spacer, toolbarProgressBar, statusLabel
+        );
+        return bar;
+    }
+
+    private VBox buildLoadingOverlay() {
+        loadingOverlay.setAlignment(Pos.CENTER);
+        loadingOverlay.setStyle("-fx-background-color: rgba(15, 23, 42, 0.78);");
+        loadingOverlay.setVisible(false);
+        loadingOverlay.setManaged(false);
+
+        VBox card = new VBox(10);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(22, 28, 22, 28));
+        card.setMaxWidth(520);
+        card.setStyle(
+                "-fx-background-color: -panel-bg;"
+                        + "-fx-background-radius: 10;"
+                        + "-fx-border-color: -accent-color;"
+                        + "-fx-border-width: 1.5;"
+                        + "-fx-border-radius: 10;"
+                        + "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 18, 0.25, 0, 4);"
+        );
+
+        loadingTitleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+        overlayProgressBar.setPrefWidth(420);
+        overlayProgressBar.setPrefHeight(14);
+        loadingDetailLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: -text-muted;");
+        loadingCountsLabel.setStyle("-fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: -accent-color;");
+
+        card.getChildren().addAll(loadingTitleLabel, overlayProgressBar, loadingDetailLabel, loadingCountsLabel);
+        loadingOverlay.getChildren().setAll(card);
+        return loadingOverlay;
+    }
+
+    private SplitPane buildMainSplitPane() {
+        // Left Panel: Directory with filter
+        VBox leftPane = new VBox(8);
+        leftPane.setPadding(new Insets(10));
+        leftPane.setMinWidth(230);
+        leftPane.setPrefWidth(275);
+        leftPane.setStyle("-fx-background-color: -panel-bg; -fx-border-color: -window-border; -fx-border-width: 0 1 0 0;");
+
+        Label dirTitle = new Label("People Directory");
+        dirTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+
+        filterField.setPromptText("Filter name, year, or birthplace...");
+        filterField.textProperty().addListener((obs, oldV, newV) -> applyDirectoryFilter(newV));
+
+        directoryList.setCellFactory(lv -> new PersonDirectoryCell());
+        directoryList.setStyle("-fx-background-color: transparent; -fx-control-inner-background: -panel-bg;");
+        VBox.setVgrow(directoryList, Priority.ALWAYS);
+
+        leftPane.getChildren().addAll(dirTitle, filterField, directoryList);
+
+        // Right Panel sizing
+        detailPanel.setMinWidth(270);
+        detailPanel.setPrefWidth(340);
+
+        SplitPane split = new SplitPane(leftPane, treeCanvas, detailPanel);
+        split.setDividerPositions(0.22, 0.74);
+        return split;
+    }
+
+    private void applyDirectoryFilter(String query) {
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        filteredPeople.setPredicate(p -> {
+            if (q.isEmpty()) return true;
+            return p.displayLastFirst().toLowerCase(Locale.ROOT).contains(q)
+                    || p.displayFullName().toLowerCase(Locale.ROOT).contains(q)
+                    || p.getBirthYear().contains(q)
+                    || p.getDeathYear().contains(q)
+                    || p.getBirthPlace().toLowerCase(Locale.ROOT).contains(q)
+                    || p.getId().toLowerCase(Locale.ROOT).contains(q);
+        });
+    }
+
+    private void selectPerson(String personId, boolean centerTree) {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        GedcomPerson person = doc != null ? doc.getPerson(personId) : null;
+        this.selectedPersonId = person != null ? person.getId() : null;
+
+        syncingSelection = true;
+        try {
+            if (person != null) {
+                if (directoryList.getItems().contains(person)) {
+                    directoryList.getSelectionModel().select(person);
+                    directoryList.scrollTo(person);
+                }
+            } else {
+                directoryList.getSelectionModel().clearSelection();
+            }
+        } finally {
+            syncingSelection = false;
+        }
+
+        if (centerTree && selectedPersonId != null) {
+            treeCanvas.selectAndCenterPerson(selectedPersonId);
+        }
+        detailPanel.setPerson(doc, person);
+        GenealogyPlugin.updateSelectedPerson(person);
+    }
+
+    private void refreshFromService() {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        allPeople.setAll(doc.getPeopleSortedLastFirst());
+        applyDirectoryFilter(filterField.getText());
+
+        if (selectedPersonId != null && doc.getPerson(selectedPersonId) == null) {
+            selectedPersonId = null;
+        }
+        if (selectedPersonId == null && !allPeople.isEmpty()) {
+            selectedPersonId = allPeople.get(0).getId();
+        }
+
+        treeCanvas.renderTree(doc, selectedPersonId);
+        detailPanel.setPerson(doc, selectedPersonId != null ? doc.getPerson(selectedPersonId) : null);
+
+        String fileLabel = doc.getSourcePath() != null ? doc.getSourcePath().getFileName().toString() : "Unsaved Tree";
+        if (!statusLabel.textProperty().isBound()) {
+            statusLabel.setText(fileLabel + "  •  " + doc.getIndividuals().size() + " people, " + doc.getFamilies().size() + " families");
+        }
+    }
+
+    private void promptOpenFile() {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Open GEDCOM File");
+        fc.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("GEDCOM Files (*.ged, *.gedcom)", "*.ged", "*.gedcom"),
+                new FileChooser.ExtensionFilter("All Files", "*.*")
+        );
+        File file = fc.showOpenDialog(getScene() != null ? getScene().getWindow() : null);
+        if (file != null) {
+            loadGedcomFile(file.toPath());
+        }
+    }
+
+    private void loadGedcomFile(Path path) {
+        setLoadingState(true, "Loading " + path.getFileName() + "...");
+
+        Task<GedcomDocument> task = new Task<>() {
+            @Override
+            protected GedcomDocument call() throws Exception {
+                updateProgress(-1, 1);
+                updateMessage("Reading " + path.getFileName() + "...");
+                return gedcomService.loadFile(path, (pct, msg) -> {
+                    updateProgress(pct, 1.0);
+                    updateMessage(msg);
+                }, false);
+            }
+        };
+
+        toolbarProgressBar.progressProperty().bind(task.progressProperty());
+        overlayProgressBar.progressProperty().bind(task.progressProperty());
+        statusLabel.textProperty().bind(task.messageProperty());
+        task.messageProperty().addListener((obs, oldMsg, newMsg) -> {
+            if (newMsg == null) return;
+            int sep = newMsg.indexOf(" — ");
+            if (sep > 0) {
+                loadingDetailLabel.setText(newMsg.substring(0, sep));
+                loadingCountsLabel.setText(newMsg.substring(sep + 3));
+            } else {
+                loadingDetailLabel.setText(newMsg);
+            }
+        });
+
+        task.setOnSucceeded(ev -> {
+            unbindProgress();
+            GenealogyPlugin.ensureProjectForGedcomFile(path);
+            selectedPersonId = null;
+            setLoadingState(false, null);
+            refreshFromService();
+        });
+
+        task.setOnFailed(ev -> {
+            unbindProgress();
+            setLoadingState(false, null);
+            Throwable ex = task.getException();
+            showError("Failed to open GEDCOM file", ex != null ? ex.getMessage() : "Unknown error");
+            refreshFromService();
+        });
+
+        Thread worker = new Thread(task, "gedcom-loader");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void unbindProgress() {
+        toolbarProgressBar.progressProperty().unbind();
+        overlayProgressBar.progressProperty().unbind();
+        statusLabel.textProperty().unbind();
+    }
+
+    private void setLoadingState(boolean loading, String title) {
+        if (title != null) {
+            loadingTitleLabel.setText(title);
+            loadingCountsLabel.setText("People: 0 | Families: 0");
+        }
+        loadingOverlay.setVisible(loading);
+        loadingOverlay.setManaged(loading);
+        toolbarProgressBar.setVisible(loading);
+        toolbarProgressBar.setManaged(loading);
+        if (openBtn != null) openBtn.setDisable(loading);
+        if (saveBtn != null) saveBtn.setDisable(loading);
+        if (addPersonBtn != null) addPersonBtn.setDisable(loading);
+        if (reportsBtn != null) reportsBtn.setDisable(loading);
+    }
+
+    private void saveActiveDocument(boolean saveAs) {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        Path target = doc.getSourcePath();
+        boolean isNewPath = (target == null || saveAs);
+        if (saveAs || target == null) {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Save GEDCOM File");
+            fc.setInitialFileName(target != null ? target.getFileName().toString() : "family-tree.ged");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("GEDCOM Files (*.ged)", "*.ged"));
+            File chosen = fc.showSaveDialog(getScene() != null ? getScene().getWindow() : null);
+            if (chosen == null) return;
+            target = chosen.toPath();
+        }
+        try {
+            gedcomService.saveFile(doc, target);
+            if (isNewPath) {
+                GenealogyPlugin.ensureProjectForGedcomFile(target);
+            }
+            refreshFromService();
+        } catch (Exception ex) {
+            showError("Failed to save GEDCOM file", ex.getMessage());
+        }
+    }
+
+    private void showReportBuilderDialog(GedcomReportService.ReportType defaultType) {
+        GedcomDocument doc = gedcomService.getActiveDocument();
+        GedcomPerson subject = selectedPersonId != null ? doc.getPerson(selectedPersonId) : null;
+        if (subject == null) {
+            showError("No Person Selected", "Please select a person in the directory or family tree first.");
+            return;
+        }
+
+        Dialog<Boolean> dialog = new Dialog<>();
+        dialog.setTitle("Build Genealogy Report");
+        if (getScene() != null) {
+            if (getScene().getWindow() != null) dialog.initOwner(getScene().getWindow());
+            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+
+        ButtonType buildBtn = new ButtonType("Build Report", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(buildBtn, ButtonType.CANCEL);
+
+        Label subjectLbl = new Label("Subject: " + subject.displayFullName() + " (" + subject.getId() + " — " + subject.getLifeSpanLabel() + ")");
+        subjectLbl.setStyle("-fx-font-weight: bold;");
+
+        ComboBox<GedcomReportService.ReportType> typeBox = new ComboBox<>();
+        typeBox.getItems().addAll(GedcomReportService.ReportType.DESCENDANT, GedcomReportService.ReportType.ANCESTOR);
+        typeBox.setValue(defaultType);
+        typeBox.setMaxWidth(Double.MAX_VALUE);
+
+        ComboBox<String> genBox = new ComboBox<>();
+        genBox.getItems().addAll("5 generations", "8 generations", "12 generations", "All generations");
+        genBox.setValue("8 generations");
+        genBox.setMaxWidth(Double.MAX_VALUE);
+
+        CheckBox includeNotesCheck = new CheckBox("Include biographical notes & source citations");
+        includeNotesCheck.setSelected(true);
+
+        VBox content = new VBox(10,
+                subjectLbl,
+                new Label("Report Type:"), typeBox,
+                new Label("Maximum Generations:"), genBox,
+                includeNotesCheck
+        );
+        content.setPadding(new Insets(12));
+        content.setPrefWidth(380);
+        dialog.getDialogPane().setContent(content);
+
+        dialog.setResultConverter(btn -> btn == buildBtn);
+        if (!dialog.showAndWait().orElse(false)) {
+            return;
+        }
+
+        int maxGens = switch (genBox.getValue()) {
+            case "5 generations" -> 5;
+            case "8 generations" -> 8;
+            case "12 generations" -> 12;
+            default -> 0;
+        };
+
+        try {
+            Path targetDir = resolveReportProjectDir(doc);
+            Path reportPath = GedcomReportService.saveReportToProject(
+                    doc, subject.getId(), typeBox.getValue(), maxGens, includeNotesCheck.isSelected(), targetDir);
+            NadiaPluginContext ctx = GenealogyPlugin.getCurrentPluginContext();
+            if (ctx != null) {
+                ctx.openFile(reportPath.toFile());
+            }
+            Alert info = new Alert(Alert.AlertType.INFORMATION);
+            info.setTitle("Report Generated");
+            info.setHeaderText((typeBox.getValue() == GedcomReportService.ReportType.DESCENDANT ? "Descendant" : "Ancestor")
+                    + " Report Created");
+            info.setContentText("Saved to: " + reportPath.toAbsolutePath());
+            if (getScene() != null) {
+                if (getScene().getWindow() != null) info.initOwner(getScene().getWindow());
+                info.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+            }
+            info.showAndWait();
+        } catch (Exception ex) {
+            showError("Failed to generate report", ex.getMessage());
+        }
+    }
+
+    private Path resolveReportProjectDir(GedcomDocument doc) {
+        if (doc.getSourcePath() != null) {
+            var proj = GenealogyPlugin.ensureProjectForGedcomFile(doc.getSourcePath());
+            if (proj.isPresent()) return proj.get();
+        }
+        NadiaPluginContext ctx = GenealogyPlugin.getCurrentPluginContext();
+        if (ctx != null && ctx.getActiveProjectDir().isPresent()) {
+            return ctx.getActiveProjectDir().get();
+        }
+        if (doc.getSourcePath() != null && doc.getSourcePath().getParent() != null) {
+            return doc.getSourcePath().getParent();
+        }
+        return Path.of(System.getProperty("user.home"), ".nadia", "session");
+    }
+
+    private void showAddPersonDialog() {
+        Dialog<GedcomPerson> dialog = new Dialog<>();
+        dialog.setTitle("Add New Person");
+        if (getScene() != null) {
+            if (getScene().getWindow() != null) dialog.initOwner(getScene().getWindow());
+            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+
+        ButtonType addType = new ButtonType("Add Person", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(addType, ButtonType.CANCEL);
+
+        TextField given = new TextField();
+        given.setPromptText("Given / First Name");
+        TextField surname = new TextField();
+        surname.setPromptText("Surname / Last Name");
+        ComboBox<String> sex = new ComboBox<>();
+        sex.getItems().addAll("M", "F", "X", "U");
+        sex.setValue("U");
+        TextField birthDate = new TextField();
+        birthDate.setPromptText("e.g., 12 MAR 1910");
+        TextField birthPlace = new TextField();
+        birthPlace.setPromptText("City, State, Country");
+        TextField deathDate = new TextField();
+        deathDate.setPromptText("Optional death date");
+
+        VBox box = new VBox(8,
+                new Label("Given Name:"), given,
+                new Label("Surname:"), surname,
+                new Label("Sex:"), sex,
+                new Label("Birth Date:"), birthDate,
+                new Label("Birth Place:"), birthPlace,
+                new Label("Death Date:"), deathDate
+        );
+        box.setPadding(new Insets(10));
+        box.setPrefWidth(360);
+        dialog.getDialogPane().setContent(box);
+
+        dialog.setResultConverter(btn -> {
+            if (btn != addType) return null;
+            if (given.getText().isBlank() && surname.getText().isBlank()) return null;
+            GedcomDocument doc = gedcomService.getActiveDocument();
+            GedcomPerson p = new GedcomPerson(doc.nextIndividualId());
+            p.setGivenName(given.getText());
+            p.setSurname(surname.getText());
+            p.setSex(sex.getValue());
+            p.setBirthDate(birthDate.getText());
+            p.setBirthPlace(birthPlace.getText());
+            p.setDeathDate(deathDate.getText());
+            return p;
+        });
+
+        Optional<GedcomPerson> result = dialog.showAndWait();
+        result.ifPresent(p -> {
+            gedcomService.getActiveDocument().putPerson(p);
+            selectedPersonId = p.getId();
+            persistAndRefresh();
+            treeCanvas.selectAndCenterPerson(p.getId());
+        });
+    }
+
+    private void persistAndRefresh() {
+        try {
+            gedcomService.saveActiveIfBacked();
+        } catch (Exception ex) {
+            showError("Failed to auto-save changes to GEDCOM file", ex.getMessage());
+        }
+        refreshFromService();
+    }
+
+    private void updateZoomLabel() {
+        zoomLabel.setText(Math.round(treeCanvas.getZoomLevel() * 100) + "%");
+    }
+
+    private void showError(String header, String msg) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Genealogy");
+        alert.setHeaderText(header);
+        alert.setContentText(msg);
+        if (getScene() != null) {
+            if (getScene().getWindow() != null) alert.initOwner(getScene().getWindow());
+            alert.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+        alert.showAndWait();
+    }
+
+    /**
+     * Custom {@link ListCell} displaying each individual as {@code Last Name, First Name},
+     * birth/death years, and birthplace.
+     */
+    private static final class PersonDirectoryCell extends ListCell<GedcomPerson> {
+        private final VBox root = new VBox(2);
+        private final Label nameLabel = new Label();
+        private final Label yearsLabel = new Label();
+        private final Label placeLabel = new Label();
+
+        PersonDirectoryCell() {
+            root.setPadding(new Insets(5, 6, 5, 6));
+            nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12.5px; -fx-text-fill: -text-color;");
+            yearsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
+            placeLabel.setStyle("-fx-font-size: 10.5px; -fx-text-fill: -text-muted;");
+            root.getChildren().addAll(nameLabel, yearsLabel, placeLabel);
+        }
+
+        @Override
+        protected void updateItem(GedcomPerson p, boolean empty) {
+            super.updateItem(p, empty);
+            if (empty || p == null) {
+                setGraphic(null);
+                setText(null);
+            } else {
+                nameLabel.setText(p.displayLastFirst());
+                yearsLabel.setText(p.getLifeSpanLabel());
+                if (!p.getBirthPlace().isBlank()) {
+                    placeLabel.setText("📍 " + p.getBirthPlace());
+                    placeLabel.setVisible(true);
+                    placeLabel.setManaged(true);
+                } else {
+                    placeLabel.setText("");
+                    placeLabel.setVisible(false);
+                    placeLabel.setManaged(false);
+                }
+                setGraphic(root);
+            }
+        }
+    }
+}

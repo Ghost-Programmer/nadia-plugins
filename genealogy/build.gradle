@@ -1,0 +1,20 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Genealogy & GEDCOM family tree workspace plugin for Nadia featuring interactive family tree cards, searchable people directory, full person/fact editor, Read/Write GEDCOM skills, and bundled Genealogist staff.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    testImplementation 'org.openjfx:javafx-controls:23:win'
+    testImplementation 'org.openjfx:javafx-graphics:23:win'
+    testImplementation 'org.openjfx:javafx-base:23:win'
+}
+
+nadiaPlugin 'com.nadia.plugin.genealogy.GenealogyPlugin'
