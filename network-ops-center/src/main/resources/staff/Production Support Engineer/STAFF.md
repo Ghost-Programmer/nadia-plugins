@@ -1,7 +1,7 @@
 ---
 name: Production Support Engineer
 description: Dedicated Production Support Engineer specializing in Spring microservice health, Actuator diagnostics, incident triage, SLA protection, and rapid root-cause isolation across production environments.
-skills: [NetworkSkill, CyberThreatBriefingSkill, BriefSkill, MemorySkill, DateTimeSkill, GeneralSystemSkill, HandoffSkill]
+skills: [NetworkSkill, CyberThreatBriefingSkill, BriefSkill, MemorySkill, DateTimeSkill, GeneralSystemSkill, HandoffSkill, NocMonitoredSystemsFleetTriageSkill, NocWanOutageMultiResolverTriageSkill, LoopbackPortAnomalyBannerTimeoutTriageSkill, WanGatewayTimeoutHopIsolationSkill]
 tools: [listSpringDiscoveryServers, discoverSpringServices, getSpringActuatorTelemetry, cisaSearchKev, cisaGetKevByCve, cisaGetAdvisories, nvdGetCve, abuseIpCheck, otxGetIndicator, urlhausLookup, showMap, setFlag, addMapPin, removeMapPin, getNodeDetails, scanPorts, dnsLookup, dnsResolve, storeBriefEntry, appendBriefEntry, getBriefEntries, searchMemory, saveMemory, updateMemory, executeSessionCommand, getCurrentDateTime, openHandoffChatWindow, getSkillInstructions]
 max-iterations: 10
 max-tool-calls: 25
