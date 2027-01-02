@@ -35,6 +35,12 @@ public final class MusicPlugin extends NadiaPlugin {
     /** Property key for default musical key signature. */
     public static final String PROP_DEFAULT_KEY = "music.defaultKey";
 
+    /** Property key for custom Audiveris OMR executable path. */
+    public static final String PROP_AUDIVERIS_PATH = "music.audiverisPath";
+
+    /** Property key for preferred PDF/image sheet import engine ({@code AUTO}, {@code AUDIVERIS}, {@code VISION_LLM}). */
+    public static final String PROP_PDF_IMPORT_ENGINE = "music.pdfImportEngine";
+
     /** Active host plugin context captured at plugin start. */
     private static volatile NadiaPluginContext currentPluginContext;
 
@@ -69,6 +75,8 @@ public final class MusicPlugin extends NadiaPlugin {
             props.put(PROP_DEFAULT_INSTRUMENT, "Default General MIDI instrument name used in Music Studio (e.g., Acoustic Grand Piano, Violin)");
             props.put(PROP_DEFAULT_TEMPO, "Default composition tempo in BPM (e.g., 120)");
             props.put(PROP_DEFAULT_KEY, "Default musical key signature (e.g., C, G, D, Am)");
+            props.put(PROP_AUDIVERIS_PATH, "Optional full path to the Audiveris CLI executable (auto-detected on PATH / OS install paths if blank)");
+            props.put(PROP_PDF_IMPORT_ENGINE, "Preferred sheet music PDF/image import engine: AUTO (Audiveris if installed, else Vision AI), AUDIVERIS, or VISION_LLM");
             currentPluginContext.registerPropertiesWithDescriptions(props, "Plugin: Music");
         }
     }

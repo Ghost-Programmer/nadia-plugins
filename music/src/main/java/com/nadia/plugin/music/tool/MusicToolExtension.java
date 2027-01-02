@@ -7,10 +7,10 @@ import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.app.plugin.api.NadiaToolExtension;
 import com.nadia.plugin.music.MusicPlugin;
 import com.nadia.plugin.music.model.MidiInstrument;
+import com.nadia.plugin.music.service.AudiverisOmrService;
 import com.nadia.plugin.music.service.MusicPlaybackService;
 import com.nadia.plugin.music.service.MusicianPromptBuilder;
 import com.nadia.plugin.music.service.SheetMusicImportService;
-import com.nadia.plugin.music.service.VisionAbcTranscriber;
 import org.pf4j.Extension;
 
 import java.nio.charset.StandardCharsets;
@@ -324,25 +324,27 @@ public final class MusicToolExtension implements NadiaToolExtension {
      */
     @NadiaTool(
             name = "importSheetMusic",
-            description = "Reads a sheet music PDF (.pdf) or image (.png, .jpg, .jpeg), rasterizes pages, transcribes them to ABC Notation via Musician Vision AI, and loads the score into Music Studio.",
+            description = "Reads a sheet music PDF (.pdf) or image (.png, .jpg, .jpeg), converts it to ABC Notation using Audiveris OMR (if installed) with automatic fallback to Musician Vision AI, and loads the score into Music Studio.",
             riskLevel = ToolRiskLevel.LOCAL_MUTATION
     )
     public String importSheetMusic(
             @NadiaToolParam(description = "Absolute or project-relative path to a .pdf, .png, .jpg, or .jpeg sheet music file") String filePath,
             @NadiaToolParam(description = "Optional 1-based PDF page range (e.g., 'All', '1-3', '1,3'); ignored for single images", required = false) String pageRange,
-            @NadiaToolParam(description = "Optional General MIDI instrument name or program number (0-127)", required = false) String instrumentOverride) {
+            @NadiaToolParam(description = "Optional General MIDI instrument name or program number (0-127)", required = false) String instrumentOverride,
+            @NadiaToolParam(description = "Optional OMR engine: AUTO (default: Audiveris if installed, else Vision AI), AUDIVERIS, or VISION_LLM", required = false) String engine) {
         try {
             Path path = resolveScorePath(filePath);
             SheetMusicImportService importService = new SheetMusicImportService();
             MidiInstrument inst = (instrumentOverride != null && !instrumentOverride.isBlank())
                     ? MidiInstrument.findByNameOrProgram(instrumentOverride).orElse(null)
                     : null;
+            AudiverisOmrService.SheetImportEngine mode = AudiverisOmrService.SheetImportEngine.parse(engine);
             try (SheetMusicImportService.PreparedSheetPages prepared = importService.preparePages(path, pageRange)) {
-                VisionAbcTranscriber transcriber = new VisionAbcTranscriber(resolveContext(), resolvePlayback());
-                VisionAbcTranscriber.TranscriptionResult res = transcriber.transcribe(prepared, inst, null);
+                AudiverisOmrService omr = new AudiverisOmrService(resolveContext(), resolvePlayback());
+                AudiverisOmrService.SheetImportResult res = omr.transcribeWithFallback(prepared, mode, inst, null);
                 MusicPlugin.updateActiveAbcScore(res.abcNotation());
                 return "Transcribed " + res.pagesTranscribed() + " page(s) from `" + path.getFileName()
-                        + "` into ABC Notation:\n\n```abc\n" + res.abcNotation() + "\n```";
+                        + "` using **" + res.engineUsed() + "**:\n\n```abc\n" + res.abcNotation() + "\n```";
             }
         } catch (Exception e) {
             return "Error importing sheet music: " + e.getMessage();

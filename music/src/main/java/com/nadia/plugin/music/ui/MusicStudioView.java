@@ -6,10 +6,10 @@ import com.nadia.app.plugin.api.ui.FxUi;
 import com.nadia.app.plugin.api.ui.PluginMarkdownRenderer;
 import com.nadia.plugin.music.MusicPlugin;
 import com.nadia.plugin.music.model.MidiInstrument;
+import com.nadia.plugin.music.service.AudiverisOmrService;
 import com.nadia.plugin.music.service.MusicPlaybackService;
 import com.nadia.plugin.music.service.MusicianPromptBuilder;
 import com.nadia.plugin.music.service.SheetMusicImportService;
-import com.nadia.plugin.music.service.VisionAbcTranscriber;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
@@ -594,13 +594,17 @@ public final class MusicStudioView extends VBox {
         }
         boolean isPdf = chosen.getName().toLowerCase().endsWith(".pdf");
 
+        NadiaPluginContext ctx = pluginContext != null ? pluginContext : MusicPlugin.getCurrentPluginContext();
+        AudiverisOmrService omrProbe = new AudiverisOmrService(ctx, playbackService);
+        boolean audiverisDetected = omrProbe.isAudiverisAvailable();
+
         Dialog<ButtonType> dialog = new Dialog<>();
         FxUi.configureDialog(
                 dialog,
                 getScene() != null ? getScene().getWindow() : null,
                 getScene(),
                 "Import Sheet Music to ABC Notation",
-                "Transcribe " + chosen.getName() + " using @Musician Vision AI"
+                "Convert " + chosen.getName() + " into playable ABC Notation"
         );
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
@@ -608,6 +612,20 @@ public final class MusicStudioView extends VBox {
         grid.setHgap(10);
         grid.setVgap(10);
         grid.setPadding(new Insets(12));
+
+        ComboBox<String> engineCombo = new ComboBox<>();
+        engineCombo.getStyleClass().add("settings-choice-box");
+        String autoLabel = audiverisDetected
+                ? "Auto (Audiveris OMR detected)"
+                : "Auto (Vision AI fallback — Audiveris not installed)";
+        engineCombo.getItems().addAll(autoLabel, "Vision AI (@Musician)", "Audiveris OMR (MusicXML)");
+        AudiverisOmrService.SheetImportEngine configuredEngine = omrProbe.resolveConfiguredEngine();
+        engineCombo.setValue(switch (configuredEngine) {
+            case VISION_LLM -> "Vision AI (@Musician)";
+            case AUDIVERIS -> "Audiveris OMR (MusicXML)";
+            case AUTO -> autoLabel;
+        });
+        engineCombo.setPrefWidth(290);
 
         TextField pageRangeField = new TextField("All");
         pageRangeField.getStyleClass().add("settings-input");
@@ -621,22 +639,26 @@ public final class MusicStudioView extends VBox {
             instCombo.getItems().add(inst.toDisplayLabel());
         }
         instCombo.setValue("Auto-detect from Sheet");
-        instCombo.setPrefWidth(270);
+        instCombo.setPrefWidth(290);
 
+        Label engineLbl = new Label("OMR Engine:");
+        engineLbl.setStyle("-fx-text-fill: -text-color;");
         Label pageLbl = new Label("PDF Page Range:");
         pageLbl.setStyle("-fx-text-fill: -text-color;");
         Label instLbl = new Label("Instrument:");
         instLbl.setStyle("-fx-text-fill: -text-color;");
-        Label hintLbl = new Label("Pages are rendered at high resolution and transcribed page-by-page. The original sheet image will also load in the Original Sheet Image tab for side-by-side proofreading.");
+        Label hintLbl = new Label("Auto mode uses Audiveris OMR when installed and falls back seamlessly to @Musician Vision AI. The original sheet also loads in the Original Sheet Image tab for side-by-side proofreading.");
         hintLbl.setWrapText(true);
-        hintLbl.setMaxWidth(380);
+        hintLbl.setMaxWidth(400);
         hintLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
 
-        grid.add(pageLbl, 0, 0);
-        grid.add(pageRangeField, 1, 0);
-        grid.add(instLbl, 0, 1);
-        grid.add(instCombo, 1, 1);
-        grid.add(hintLbl, 0, 2, 2, 1);
+        grid.add(engineLbl, 0, 0);
+        grid.add(engineCombo, 1, 0);
+        grid.add(pageLbl, 0, 1);
+        grid.add(pageRangeField, 1, 1);
+        grid.add(instLbl, 0, 2);
+        grid.add(instCombo, 1, 2);
+        grid.add(hintLbl, 0, 3, 2, 1);
 
         dialog.getDialogPane().setContent(grid);
         var result = dialog.showAndWait();
@@ -644,20 +666,28 @@ public final class MusicStudioView extends VBox {
             return;
         }
 
+        String selectedEngineText = engineCombo.getValue();
+        AudiverisOmrService.SheetImportEngine chosenEngine = selectedEngineText.startsWith("Auto")
+                ? AudiverisOmrService.SheetImportEngine.AUTO
+                : AudiverisOmrService.SheetImportEngine.parse(selectedEngineText);
         String pageRange = isPdf ? pageRangeField.getText().trim() : "1";
         MidiInstrument overrideInst = "Auto-detect from Sheet".equals(instCombo.getValue())
                 ? null
                 : MidiInstrument.findByNameOrProgram(instCombo.getValue()).orElse(null);
 
-        startSheetMusicImport(chosen.toPath(), pageRange, overrideInst);
+        startSheetMusicImport(chosen.toPath(), pageRange, overrideInst, chosenEngine);
     }
 
     /**
-     * Runs PDF/image preparation and page-by-page Vision LLM transcription on a virtual thread.
+     * Runs PDF/image preparation and OMR transcription (Audiveris with automatic Vision AI fallback) on a virtual thread.
      */
-    private void startSheetMusicImport(Path filePath, String pageRange, MidiInstrument overrideInst) {
+    private void startSheetMusicImport(
+            Path filePath,
+            String pageRange,
+            MidiInstrument overrideInst,
+            AudiverisOmrService.SheetImportEngine engine) {
         NadiaPluginContext ctx = pluginContext != null ? pluginContext : MusicPlugin.getCurrentPluginContext();
-        if (ctx == null) {
+        if (ctx == null && engine != AudiverisOmrService.SheetImportEngine.AUDIVERIS) {
             showComposeFeedbackError("Nadia plugin context unavailable — cannot reach @Musician staff.");
             return;
         }
@@ -672,12 +702,13 @@ public final class MusicStudioView extends VBox {
                 SheetMusicImportService.PreparedSheetPages prepared = sheetImportService.preparePages(filePath, pageRange);
                 Platform.runLater(() -> loadPreparedPagesIntoViewer(prepared));
 
-                VisionAbcTranscriber transcriber = new VisionAbcTranscriber(ctx, playbackService);
-                VisionAbcTranscriber.TranscriptionResult res = transcriber.transcribe(
+                AudiverisOmrService omrService = new AudiverisOmrService(ctx, playbackService);
+                AudiverisOmrService.SheetImportResult res = omrService.transcribeWithFallback(
                         prepared,
+                        engine,
                         overrideInst,
                         (curPage, total) -> Platform.runLater(() -> {
-                            String msg = "♪ Transcribing page " + curPage + " of " + total
+                            String msg = "♪ Reading page " + curPage + " of " + total
                                     + " (" + filePath.getFileName() + ")...";
                             composingIndicatorLabel.setText(msg);
                             statusLabel.setText(msg);
@@ -692,9 +723,9 @@ public final class MusicStudioView extends VBox {
                     abcEditor.setText(res.abcNotation());
                     MusicPlugin.updateActiveAbcScore(res.abcNotation());
                     renderSheetPreview();
-                    String warnSuffix = res.warnings().isEmpty() ? "" : " (" + res.warnings().size() + " warning(s))";
                     statusLabel.setText("Transcribed " + res.pagesTranscribed() + " page(s) from "
-                            + filePath.getFileName() + warnSuffix + ". Compare in Original Sheet Image tab or click Play!");
+                            + filePath.getFileName() + " via " + res.engineUsed()
+                            + ". Compare in Original Sheet Image tab or click Play!");
                 });
             } catch (Throwable t) {
                 logger.error("[MusicStudioView] Sheet music import failed: {}", t.getMessage(), t);

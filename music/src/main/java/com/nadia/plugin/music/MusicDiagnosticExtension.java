@@ -5,6 +5,7 @@ import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.app.plugin.api.PluginDiagnosticCategory;
 import com.nadia.app.plugin.api.PluginDiagnosticProbe;
 import com.nadia.app.plugin.api.PluginDiagnosticResult;
+import com.nadia.plugin.music.service.AudiverisOmrService;
 import com.nadia.plugin.music.service.MusicPlaybackService;
 import org.pf4j.Extension;
 
@@ -37,7 +38,30 @@ public final class MusicDiagnosticExtension implements NadiaDiagnosticExtension 
                         PluginDiagnosticCategory.PLUGINS,
                         "Checks whether the JVM javax.sound.midi Sequencer is available for playback.",
                         this::probeSequencer
+                ),
+                PluginDiagnosticProbe.of(
+                        "music-audiveris-omr",
+                        "Music: Audiveris OMR Engine",
+                        PluginDiagnosticCategory.PLUGINS,
+                        "Checks whether Audiveris CLI is installed for deterministic PDF/image sheet music OMR (falls back to Vision AI when absent).",
+                        this::probeAudiveris
                 )
+        );
+    }
+
+    /** Probes for the optional Audiveris OMR CLI binary. */
+    private PluginDiagnosticResult probeAudiveris(NadiaPluginContext context) {
+        AudiverisOmrService omr = new AudiverisOmrService(context, MusicPlugin.getOrCreatePlaybackService(context));
+        Optional<Path> path = omr.resolveAudiverisPath();
+        if (path.isPresent()) {
+            return PluginDiagnosticResult.passed(
+                    "Audiveris OMR found at " + path.get(),
+                    "Deterministic PDF/image OMR -> MusicXML -> ABC conversion enabled."
+            );
+        }
+        return PluginDiagnosticResult.warning(
+                "Audiveris not found (automatically falling back to Vision AI via @Musician)",
+                "Install Audiveris (Windows/macOS/Linux) or set music.audiverisPath in Settings -> Properties for deterministic OMR."
         );
     }
 
