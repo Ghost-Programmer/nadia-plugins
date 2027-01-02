@@ -6,13 +6,14 @@ import com.nadia.app.plugin.api.ui.FxUi;
 import com.nadia.app.plugin.api.ui.PluginMarkdownRenderer;
 import com.nadia.plugin.music.MusicPlugin;
 import com.nadia.plugin.music.model.MidiInstrument;
+import com.nadia.plugin.music.service.AbcInstrumentPartExtractor;
 import com.nadia.plugin.music.service.AudiverisOmrService;
 import com.nadia.plugin.music.service.MusicPlaybackService;
+import com.nadia.plugin.music.service.MusicSheetPrinter;
 import com.nadia.plugin.music.service.MusicianPromptBuilder;
 import com.nadia.plugin.music.service.SheetMusicImportService;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
-import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -25,7 +26,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
@@ -145,8 +145,17 @@ public final class MusicStudioView extends VBox {
     /** Wall-clock start timestamp in milliseconds for the active composition request. */
     private long composingStartMillis;
 
-    /** Editable ABC notation code editor. */
-    private final TextArea abcEditor = new TextArea();
+    /** Full multi-instrument ABC notation score currently loaded in Music Studio. */
+    private String currentFullAbc = "";
+
+    /** Instrument parts extracted from {@link #currentFullAbc} for per-instrument viewing and printing. */
+    private List<AbcInstrumentPartExtractor.InstrumentPart> extractedParts = List.of();
+
+    /** Dropdown allowing users to view the Full Score or filter the live sheet music to a single instrument type/part. */
+    private final ComboBox<String> viewInstrumentCombo = new ComboBox<>();
+
+    /** Guard flag preventing re-entrant preview renders while repopulating {@link #viewInstrumentCombo}. */
+    private boolean updatingPartSelector = false;
 
     /** Live Markdown preview container rendering musical staves via {@link PluginMarkdownRenderer}. */
     private final VBox previewHost = new VBox(8);
@@ -186,9 +195,6 @@ public final class MusicStudioView extends VBox {
 
     /** Current zoom factor for {@link #originalSheetImageView}. */
     private double originalSheetZoom = 1.0;
-
-    /** Debounce timer preventing excessive WebView re-renders while typing ABC notation. */
-    private final PauseTransition previewDebounce = new PauseTransition(Duration.millis(350));
 
     /** Currently loaded {@code .abc} file on disk, or {@code null} for unsaved compositions. */
     private File currentFile;
@@ -230,24 +236,20 @@ public final class MusicStudioView extends VBox {
 
         VBox composerCard = buildComposerCard();
         initComposingIndicatorBar();
-        HBox toolbar = buildPlaybackAndFileToolbar();
+        FlowPane toolbar = buildPlaybackAndFileToolbar();
         initPlaybackProgressBanner();
-        SplitPane splitPane = buildEditorAndPreviewSplit();
-        VBox.setVgrow(splitPane, Priority.ALWAYS);
+        TabPane sheetTabs = buildSheetPreviewTabs();
+        VBox.setVgrow(sheetTabs, Priority.ALWAYS);
 
         statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
         updateDefaultStatus();
 
-        getChildren().addAll(composerCard, composingIndicatorBar, toolbar, playbackProgressBanner, splitPane, statusLabel);
-
-        previewDebounce.setOnFinished(_ -> renderSheetPreview());
-        abcEditor.textProperty().addListener((_, _, _) -> previewDebounce.playFromStart());
+        getChildren().addAll(composerCard, composingIndicatorBar, toolbar, playbackProgressBanner, sheetTabs, statusLabel);
 
         // Keep Music Studio synchronized when Musician tools update the active score
         MusicPlugin.setActiveScoreListener(updatedAbc -> Platform.runLater(() -> {
-            if (updatedAbc != null && !updatedAbc.isBlank() && !updatedAbc.equals(abcEditor.getText())) {
-                abcEditor.setText(updatedAbc);
-                renderSheetPreview();
+            if (updatedAbc != null && !updatedAbc.isBlank() && !updatedAbc.equals(currentFullAbc)) {
+                setActiveScore(updatedAbc);
             }
         }));
 
@@ -388,16 +390,27 @@ public final class MusicStudioView extends VBox {
     }
 
     /**
-     * Builds the playback, instrument override, and file I/O toolbar.
+     * Builds the playback, per-instrument view selector, print, and file I/O toolbar.
      *
-     * @return styled toolbar {@link HBox}
+     * @return styled wrapping toolbar {@link FlowPane}
      */
-    private HBox buildPlaybackAndFileToolbar() {
-        HBox bar = new HBox(8);
+    private FlowPane buildPlaybackAndFileToolbar() {
+        FlowPane bar = new FlowPane(8, 6);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(6, 10, 6, 10));
         bar.setStyle("-fx-background-color: -window-bg; -fx-border-color: -window-border; "
                 + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
+
+        viewInstrumentCombo.getStyleClass().add("settings-choice-box");
+        viewInstrumentCombo.getItems().add("Full Score (All Instruments)");
+        viewInstrumentCombo.setValue("Full Score (All Instruments)");
+        viewInstrumentCombo.setPrefWidth(235);
+        viewInstrumentCombo.setTooltip(new Tooltip("View the full score or isolate a single instrument part"));
+        viewInstrumentCombo.setOnAction(_ -> {
+            if (!updatingPartSelector) {
+                renderSheetPreview();
+            }
+        });
 
         playbackInstrumentCombo.getStyleClass().add("settings-choice-box");
         playbackInstrumentCombo.getItems().add("Score Default Instrument");
@@ -405,16 +418,20 @@ public final class MusicStudioView extends VBox {
             playbackInstrumentCombo.getItems().add(inst.toDisplayLabel());
         }
         playbackInstrumentCombo.setValue("Score Default Instrument");
-        playbackInstrumentCombo.setPrefWidth(265);
+        playbackInstrumentCombo.setPrefWidth(240);
         playbackInstrumentCombo.setTooltip(new Tooltip("Optional instrument override for playback & MIDI export"));
 
         applyPlayButtonStyle(false);
         playBtn.setOnAction(_ -> handlePlayOrStop());
 
-        Button sampleBtn = secondaryButton("Sample Tune", _ -> {
-            abcEditor.setText(SAMPLE_ABC);
-            renderSheetPreview();
-        });
+        Button printBtn = new Button("Print");
+        printBtn.setTooltip(new Tooltip("Print full score, a single instrument part, or separate sheets per instrument"));
+        printBtn.setStyle("-fx-background-color: rgba(16, 185, 129, 0.18); -fx-border-color: rgba(16, 185, 129, 0.50); "
+                + "-fx-border-width: 1px; -fx-text-fill: #6ee7b7; -fx-font-size: 11px; -fx-font-weight: bold; "
+                + "-fx-padding: 4px 10px; -fx-background-radius: 4px; -fx-cursor: hand;");
+        printBtn.setOnAction(_ -> handlePrintSheetMusic());
+
+        Button sampleBtn = secondaryButton("Sample Tune", _ -> setActiveScore(SAMPLE_ABC));
         importSheetBtn = new Button("Import PDF / Image");
         importSheetBtn.setTooltip(new Tooltip("Import sheet music from .pdf, .png, or .jpg and transcribe to ABC Notation via @Musician"));
         importSheetBtn.setStyle("-fx-background-color: rgba(99, 102, 241, 0.22); -fx-border-color: rgba(99, 102, 241, 0.55); "
@@ -426,13 +443,11 @@ public final class MusicStudioView extends VBox {
         Button saveMdBtn = secondaryButton("Save .md", _ -> handleSaveScore(true));
         Button exportMidBtn = secondaryButton("Export .mid", _ -> handleExportMidi());
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         bar.getChildren().addAll(
+                labeledControl("View:", viewInstrumentCombo),
                 labeledControl("Playback:", playbackInstrumentCombo),
                 playBtn,
-                spacer,
+                printBtn,
                 importSheetBtn,
                 sampleBtn,
                 loadBtn,
@@ -444,22 +459,12 @@ public final class MusicStudioView extends VBox {
     }
 
     /**
-     * Builds the editor + live sheet music preview {@link SplitPane}.
+     * Builds the full-width sheet music {@link TabPane} (Live Sheet Music Staves + Original Sheet Image).
+     * Raw ABC notation remains accessible via the {@code ABC Code} toggle inside the Live Sheet Music panel.
      *
-     * @return configured {@link SplitPane}
+     * @return configured {@link TabPane}
      */
-    private SplitPane buildEditorAndPreviewSplit() {
-        VBox editorPane = new VBox(6);
-        editorPane.setPadding(new Insets(8));
-        editorPane.setStyle("-fx-background-color: -window-bg;");
-        Label editorHeading = new Label("ABC Notation Source");
-        editorHeading.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
-        abcEditor.getStyleClass().add("settings-input");
-        abcEditor.setStyle("-fx-font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace; -fx-font-size: 12px;");
-        abcEditor.setWrapText(false);
-        VBox.setVgrow(abcEditor, Priority.ALWAYS);
-        editorPane.getChildren().addAll(editorHeading, abcEditor);
-
+    private TabPane buildSheetPreviewTabs() {
         VBox stavesWrapper = new VBox(6);
         stavesWrapper.setPadding(new Insets(8));
         stavesWrapper.setStyle("-fx-background-color: -window-bg;");
@@ -480,11 +485,134 @@ public final class MusicStudioView extends VBox {
 
         previewTabPane.getStyleClass().addAll("wave5-tab-pane", "settings-tab-pane");
         previewTabPane.getTabs().setAll(stavesTab, originalSheetTab);
+        return previewTabPane;
+    }
 
-        SplitPane split = new SplitPane(editorPane, previewTabPane);
-        split.getStyleClass().add("staff-config-split-pane");
-        split.setDividerPositions(0.42);
-        return split;
+    /**
+     * Updates the active full ABC score, extracts per-instrument parts into {@link #viewInstrumentCombo},
+     * and refreshes the live sheet music preview.
+     *
+     * @param fullAbc complete ABC notation score
+     */
+    private void setActiveScore(String fullAbc) {
+        currentFullAbc = fullAbc != null ? fullAbc.trim() : "";
+        extractedParts = AbcInstrumentPartExtractor.extractParts(currentFullAbc);
+
+        updatingPartSelector = true;
+        try {
+            String previousSelection = viewInstrumentCombo.getValue();
+            viewInstrumentCombo.getItems().clear();
+            viewInstrumentCombo.getItems().add("Full Score (All Instruments)");
+            for (AbcInstrumentPartExtractor.InstrumentPart part : extractedParts) {
+                viewInstrumentCombo.getItems().add(part.displayLabel());
+            }
+            if (previousSelection != null && viewInstrumentCombo.getItems().contains(previousSelection)) {
+                viewInstrumentCombo.setValue(previousSelection);
+            } else {
+                viewInstrumentCombo.setValue("Full Score (All Instruments)");
+            }
+        } finally {
+            updatingPartSelector = false;
+        }
+        renderSheetPreview();
+    }
+
+    /**
+     * Returns the ABC score matching the active {@link #viewInstrumentCombo} selection
+     * (either the full ensemble score or the isolated instrument part).
+     *
+     * @return ABC notation string to display or play
+     */
+    private String getActiveDisplayedAbc() {
+        String selected = viewInstrumentCombo.getValue();
+        if (selected != null && !"Full Score (All Instruments)".equals(selected)) {
+            for (AbcInstrumentPartExtractor.InstrumentPart part : extractedParts) {
+                if (selected.equals(part.displayLabel())) {
+                    return part.abcScore();
+                }
+            }
+        }
+        return currentFullAbc;
+    }
+
+    /**
+     * Opens a themed Print Sheet Music dialog allowing the user to print the full score,
+     * a single instrument part, or separate sheet music pages for every instrument in the score.
+     */
+    private void handlePrintSheetMusic() {
+        if (currentFullAbc == null || currentFullAbc.isBlank()) {
+            statusLabel.setText("No sheet music loaded to print.");
+            return;
+        }
+        Dialog<ButtonType> dialog = new Dialog<>();
+        FxUi.configureDialog(
+                dialog,
+                getScene() != null ? getScene().getWindow() : null,
+                getScene(),
+                "Print Sheet Music",
+                "Choose which instrument part(s) to print"
+        );
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        ComboBox<String> printScopeCombo = new ComboBox<>();
+        printScopeCombo.getStyleClass().add("settings-choice-box");
+        printScopeCombo.setPrefWidth(320);
+
+        String fullOpt = "Full Score (All Instruments Together)";
+        String allPartsOpt = "All Instrument Parts (Separate Pages per Instrument)";
+        printScopeCombo.getItems().add(fullOpt);
+        if (extractedParts.size() > 1) {
+            printScopeCombo.getItems().add(allPartsOpt);
+        }
+        for (AbcInstrumentPartExtractor.InstrumentPart part : extractedParts) {
+            printScopeCombo.getItems().add("Part: " + part.displayLabel());
+        }
+
+        // Default to currently viewed instrument part if user is viewing a single part
+        String currentView = viewInstrumentCombo.getValue();
+        if (currentView != null && !"Full Score (All Instruments)".equals(currentView)
+                && printScopeCombo.getItems().contains("Part: " + currentView)) {
+            printScopeCombo.setValue("Part: " + currentView);
+        } else {
+            printScopeCombo.setValue(fullOpt);
+        }
+
+        VBox content = new VBox(8);
+        content.setPadding(new Insets(12));
+        Label lbl = new Label("Print Scope / Instrument:");
+        lbl.setStyle("-fx-text-fill: -text-color; -fx-font-weight: bold;");
+        Label hint = new Label("Prints crisp vector musical staves. Selecting 'All Instrument Parts' starts each instrument on a new page.");
+        hint.setWrapText(true);
+        hint.setMaxWidth(340);
+        hint.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
+        content.getChildren().addAll(lbl, printScopeCombo, hint);
+
+        dialog.getDialogPane().setContent(content);
+        var res = dialog.showAndWait();
+        if (res.isEmpty() || res.get() != ButtonType.OK) {
+            return;
+        }
+
+        String choice = printScopeCombo.getValue();
+        List<AbcInstrumentPartExtractor.InstrumentPart> partsToPrint;
+        if (allPartsOpt.equals(choice)) {
+            partsToPrint = extractedParts;
+        } else if (choice != null && choice.startsWith("Part: ")) {
+            String targetLabel = choice.substring("Part: ".length());
+            partsToPrint = extractedParts.stream()
+                    .filter(p -> targetLabel.equals(p.displayLabel()))
+                    .toList();
+        } else {
+            partsToPrint = List.of(new AbcInstrumentPartExtractor.InstrumentPart(
+                    "ALL", "Full Score (All Instruments)", "", null, currentFullAbc));
+        }
+
+        statusLabel.setText("Preparing print job (" + choice + ")...");
+        MusicSheetPrinter.printParts(
+                partsToPrint,
+                getScene() != null ? getScene().getWindow() : null,
+                msg -> Platform.runLater(() -> statusLabel.setText(msg))
+        );
     }
 
     /**
@@ -720,9 +848,8 @@ public final class MusicStudioView extends VBox {
                         importSheetBtn.setDisable(false);
                     }
                     setComposingState(false, "");
-                    abcEditor.setText(res.abcNotation());
+                    setActiveScore(res.abcNotation());
                     MusicPlugin.updateActiveAbcScore(res.abcNotation());
-                    renderSheetPreview();
                     statusLabel.setText("Transcribed " + res.pagesTranscribed() + " page(s) from "
                             + filePath.getFileName() + " via " + res.engineUsed()
                             + ". Compare in Original Sheet Image tab or click Play!");
@@ -857,9 +984,8 @@ public final class MusicStudioView extends VBox {
                 Platform.runLater(() -> {
                     setComposingState(false, "");
                     if (finalAbc != null && !finalAbc.isBlank()) {
-                        abcEditor.setText(finalAbc);
+                        setActiveScore(finalAbc);
                         MusicPlugin.updateActiveAbcScore(finalAbc);
-                        renderSheetPreview();
                         statusLabel.setText("Musician composed new ABC score! Click Play to listen.");
                     } else if (!lastReply.isBlank()) {
                         String snippet = lastReply.replaceAll("\\s+", " ");
@@ -1026,9 +1152,9 @@ public final class MusicStudioView extends VBox {
             updateDefaultStatus();
             return;
         }
-        String abc = abcEditor.getText();
+        String abc = getActiveDisplayedAbc();
         if (abc == null || abc.isBlank()) {
-            statusLabel.setText("Enter or compose ABC notation before playing.");
+            statusLabel.setText("Compose or import ABC notation before playing.");
             return;
         }
         Integer programOverride = resolvePlaybackInstrumentOverride();
@@ -1064,7 +1190,7 @@ public final class MusicStudioView extends VBox {
      * Renders the current ABC editor text into {@link #previewHost} using Nadia's Markdown preview engine.
      */
     private void renderSheetPreview() {
-        String abc = abcEditor.getText();
+        String abc = getActiveDisplayedAbc();
         if (abc == null || abc.isBlank()) {
             previewHost.getChildren().clear();
             return;
@@ -1098,7 +1224,7 @@ public final class MusicStudioView extends VBox {
             return;
         }
         try {
-            String abc = abcEditor.getText().trim();
+            String abc = getActiveDisplayedAbc().trim();
             String content = asMarkdown ? "# Composition\n\n```abc\n" + abc + "\n```\n" : abc + "\n";
             Files.writeString(target.toPath(), content, StandardCharsets.UTF_8);
             if (!asMarkdown) {
@@ -1122,7 +1248,7 @@ public final class MusicStudioView extends VBox {
         }
         try {
             MusicPlaybackService.MidiConversionResult res = playbackService.exportToMidiFile(
-                    abcEditor.getText(), target.toPath(), resolvePlaybackInstrumentOverride());
+                    getActiveDisplayedAbc(), target.toPath(), resolvePlaybackInstrumentOverride());
             statusLabel.setText("Exported MIDI to " + target.getName() + " (" + res.engineSummary() + ")");
         } catch (Exception e) {
             statusLabel.setText("MIDI export failed: " + e.getMessage());
@@ -1135,9 +1261,8 @@ public final class MusicStudioView extends VBox {
             try {
                 String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
                 currentFile = file;
-                abcEditor.setText(content);
+                setActiveScore(content);
                 MusicPlugin.updateActiveAbcScore(content);
-                renderSheetPreview();
                 statusLabel.setText("Loaded " + file.getName());
                 return;
             } catch (Exception e) {
@@ -1145,8 +1270,7 @@ public final class MusicStudioView extends VBox {
             }
         }
         String existing = MusicPlugin.getActiveAbcScore();
-        abcEditor.setText(existing != null && !existing.isBlank() ? existing : SAMPLE_ABC);
-        renderSheetPreview();
+        setActiveScore(existing != null && !existing.isBlank() ? existing : SAMPLE_ABC);
     }
 
     /** Resolves the configured default prompt instrument from Nadia properties. */

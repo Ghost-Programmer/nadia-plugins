@@ -6,7 +6,7 @@ description = 'Music composition and playback plugin for Nadia featuring the Mus
 
 javafx {
     version = '23'
-    modules = [ 'javafx.controls' ]
+    modules = [ 'javafx.controls', 'javafx.web' ]
     configuration = 'compileOnly'
 }
 
