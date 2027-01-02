@@ -1,7 +1,7 @@
 ---
 name: AbcCompositionSkill
 description: Composing original music in valid ABC Notation (v2.1) with General MIDI %%MIDI program instrument assignments, multi-voice ensembles, key signatures, time signatures, and idiomatic ranges.
-tools: [listMidiInstruments, validateAbcNotation, saveAbcScore, openMusicStudio]
+tools: [listMidiInstruments, validateAbcNotation, saveAbcScore, importSheetMusic, openMusicStudio]
 ---
 
 # ABC Notation Composition Skill

@@ -9,6 +9,8 @@ import com.nadia.plugin.music.MusicPlugin;
 import com.nadia.plugin.music.model.MidiInstrument;
 import com.nadia.plugin.music.service.MusicPlaybackService;
 import com.nadia.plugin.music.service.MusicianPromptBuilder;
+import com.nadia.plugin.music.service.SheetMusicImportService;
+import com.nadia.plugin.music.service.VisionAbcTranscriber;
 import org.pf4j.Extension;
 
 import java.nio.charset.StandardCharsets;
@@ -307,6 +309,43 @@ public final class MusicToolExtension implements NadiaToolExtension {
             return "Exported MIDI file to " + target.toAbsolutePath() + " using " + result.engineSummary() + ".";
         } catch (Exception e) {
             return "Error exporting MIDI file: " + e.getMessage();
+        }
+    }
+
+    /**
+     * Imports a sheet music {@code .pdf}, {@code .png}, or {@code .jpg}/{@code .jpeg} file, rasterizes
+     * its pages, transcribes them into ABC Notation via {@code @Musician} Vision AI, and loads the
+     * resulting score into Music Studio.
+     *
+     * @param filePath           path to the {@code .pdf}, {@code .png}, or {@code .jpg} sheet music file
+     * @param pageRange          optional 1-based page range for PDFs (e.g., {@code "All"}, {@code "1-3"})
+     * @param instrumentOverride optional General MIDI instrument name or program number
+     * @return Markdown summary containing the transcribed fenced {@code ```abc} score
+     */
+    @NadiaTool(
+            name = "importSheetMusic",
+            description = "Reads a sheet music PDF (.pdf) or image (.png, .jpg, .jpeg), rasterizes pages, transcribes them to ABC Notation via Musician Vision AI, and loads the score into Music Studio.",
+            riskLevel = ToolRiskLevel.LOCAL_MUTATION
+    )
+    public String importSheetMusic(
+            @NadiaToolParam(description = "Absolute or project-relative path to a .pdf, .png, .jpg, or .jpeg sheet music file") String filePath,
+            @NadiaToolParam(description = "Optional 1-based PDF page range (e.g., 'All', '1-3', '1,3'); ignored for single images", required = false) String pageRange,
+            @NadiaToolParam(description = "Optional General MIDI instrument name or program number (0-127)", required = false) String instrumentOverride) {
+        try {
+            Path path = resolveScorePath(filePath);
+            SheetMusicImportService importService = new SheetMusicImportService();
+            MidiInstrument inst = (instrumentOverride != null && !instrumentOverride.isBlank())
+                    ? MidiInstrument.findByNameOrProgram(instrumentOverride).orElse(null)
+                    : null;
+            try (SheetMusicImportService.PreparedSheetPages prepared = importService.preparePages(path, pageRange)) {
+                VisionAbcTranscriber transcriber = new VisionAbcTranscriber(resolveContext(), resolvePlayback());
+                VisionAbcTranscriber.TranscriptionResult res = transcriber.transcribe(prepared, inst, null);
+                MusicPlugin.updateActiveAbcScore(res.abcNotation());
+                return "Transcribed " + res.pagesTranscribed() + " page(s) from `" + path.getFileName()
+                        + "` into ABC Notation:\n\n```abc\n" + res.abcNotation() + "\n```";
+            }
+        } catch (Exception e) {
+            return "Error importing sheet music: " + e.getMessage();
         }
     }
 

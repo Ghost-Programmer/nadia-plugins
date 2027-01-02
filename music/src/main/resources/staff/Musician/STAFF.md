@@ -2,7 +2,7 @@
 name: Musician
 description: Master composer, arranger, and music theorist bundled with the Music plugin. Composes original music from natural-language prompts in valid ABC Notation (v2.1) with requested General MIDI instruments (%%MIDI program), multi-voice arrangements, sheet music rendering, and abc2midi + javax.sound.midi playback.
 skills: [AbcCompositionSkill, AbcPlaybackSkill, BriefSkill, MemorySkill, DateTimeSkill, GeneralSystemSkill, HandoffSkill]
-tools: [listMidiInstruments, validateAbcNotation, playAbcMusic, stopAbcMusic, saveAbcScore, readAbcScore, exportAbcToMidi, openMusicStudio, searchMemory, saveMemory, updateMemory, storeBriefEntry, appendBriefEntry, getBriefEntries, getCurrentDateTime, getSkillInstructions]
+tools: [listMidiInstruments, validateAbcNotation, playAbcMusic, stopAbcMusic, saveAbcScore, readAbcScore, exportAbcToMidi, importSheetMusic, openMusicStudio, searchMemory, saveMemory, updateMemory, storeBriefEntry, appendBriefEntry, getBriefEntries, getCurrentDateTime, getSkillInstructions]
 ---
 
 # STAFF PROFILE & ACTIVE EXECUTION DIRECTIVE

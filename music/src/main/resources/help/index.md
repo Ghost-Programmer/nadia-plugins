@@ -8,8 +8,9 @@ Compose original music with the **Musician** staff specialist in **ABC Notation*
 - **Markdown Sheet Music Preview**: Any fenced ` ```abc ` block in Chat, Markdown Document Preview, or Music Studio renders as crisp SVG musical staves (powered by `abcjs`) with an inline Play/Stop button and instrument selector.
 - **Music Studio Workspace**: Dockable window (`♪ Music Studio`) featuring:
   - Prompt Composer with multi-instrument picker that embeds selected General MIDI instruments (`%%MIDI program <N>`) directly into the prompt sent to `@Musician`.
-  - Split ABC Notation code editor and live musical staves preview.
-  - Play/Stop via `abc2midi` + `javax.sound.midi` (with automatic pure-Java `javax.sound.midi` fallback if `abc2midi` is not installed).
+  - Split ABC Notation code editor, live pageable musical staves preview, and side-by-side **Original Sheet Image** tab for proofreading imported PDFs/images.
+  - **Import PDF / Image (`.pdf`, `.png`, `.jpg`)**: Rasterizes sheet music PDFs or images and transcribes them page-by-page into ABC Notation via `@Musician` Vision AI (supports drag-and-drop and `importSheetMusic` tool).
+  - Play/Stop via `abc2midi` + `javax.sound.midi` (with live progress bar and automatic pure-Java `javax.sound.midi` fallback if `abc2midi` is not installed).
   - Save `.abc`, Save `.md`, and Export `.mid`.
 
 ## Configuration

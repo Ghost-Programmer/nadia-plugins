@@ -2,11 +2,14 @@ package com.nadia.plugin.music.ui;
 
 import com.nadia.app.plugin.api.NadiaPluginContext;
 import com.nadia.app.plugin.api.PluginChatTurn;
+import com.nadia.app.plugin.api.ui.FxUi;
 import com.nadia.app.plugin.api.ui.PluginMarkdownRenderer;
 import com.nadia.plugin.music.MusicPlugin;
 import com.nadia.plugin.music.model.MidiInstrument;
 import com.nadia.plugin.music.service.MusicPlaybackService;
 import com.nadia.plugin.music.service.MusicianPromptBuilder;
+import com.nadia.plugin.music.service.SheetMusicImportService;
+import com.nadia.plugin.music.service.VisionAbcTranscriber;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
@@ -15,15 +18,24 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -139,6 +151,42 @@ public final class MusicStudioView extends VBox {
     /** Live Markdown preview container rendering musical staves via {@link PluginMarkdownRenderer}. */
     private final VBox previewHost = new VBox(8);
 
+    /** Right-hand preview TabPane switching between Live Sheet Music Staves and Original Imported Sheet Image. */
+    private final TabPane previewTabPane = new TabPane();
+
+    /** Tab displaying the original imported PDF page or PNG/JPG image for side-by-side proofreading. */
+    private Tab originalSheetTab;
+
+    /** ImageView rendering the active imported sheet music page. */
+    private final ImageView originalSheetImageView = new ImageView();
+
+    /** Label showing the active page index inside the Original Sheet Image tab. */
+    private final Label originalPageLabel = new Label("No sheet imported");
+
+    /** Button navigating to the previous original sheet page. */
+    private final Button originalPrevBtn = new Button("◀ Prev");
+
+    /** Button navigating to the next original sheet page. */
+    private final Button originalNextBtn = new Button("Next ▶");
+
+    /** Label showing current zoom percentage of the original sheet image. */
+    private final Label originalZoomLabel = new Label("100%");
+
+    /** Button importing a sheet music PDF/PNG/JPG file. */
+    private Button importSheetBtn;
+
+    /** Sheet music rasterizer &amp; image preparation service. */
+    private final SheetMusicImportService sheetImportService = new SheetMusicImportService();
+
+    /** Active prepared sheet pages kept for side-by-side review until replaced. */
+    private SheetMusicImportService.PreparedSheetPages activeImportedPages;
+
+    /** Current 0-based page index displayed in {@link #originalSheetImageView}. */
+    private int originalPageIndex = 0;
+
+    /** Current zoom factor for {@link #originalSheetImageView}. */
+    private double originalSheetZoom = 1.0;
+
     /** Debounce timer preventing excessive WebView re-renders while typing ABC notation. */
     private final PauseTransition previewDebounce = new PauseTransition(Duration.millis(350));
 
@@ -203,6 +251,7 @@ public final class MusicStudioView extends VBox {
             }
         }));
 
+        installDragAndDropSupport();
         loadInitialScore(initialFile);
     }
 
@@ -366,6 +415,12 @@ public final class MusicStudioView extends VBox {
             abcEditor.setText(SAMPLE_ABC);
             renderSheetPreview();
         });
+        importSheetBtn = new Button("Import PDF / Image");
+        importSheetBtn.setTooltip(new Tooltip("Import sheet music from .pdf, .png, or .jpg and transcribe to ABC Notation via @Musician"));
+        importSheetBtn.setStyle("-fx-background-color: rgba(99, 102, 241, 0.22); -fx-border-color: rgba(99, 102, 241, 0.55); "
+                + "-fx-border-width: 1px; -fx-text-fill: -title-color; -fx-font-size: 11px; -fx-font-weight: bold; "
+                + "-fx-padding: 4px 10px; -fx-background-radius: 4px; -fx-cursor: hand;");
+        importSheetBtn.setOnAction(_ -> handleImportSheetMusicPrompt(null));
         Button loadBtn = secondaryButton("Load .abc", _ -> handleLoadAbcFile());
         Button saveAbcBtn = secondaryButton("Save .abc", _ -> handleSaveScore(false));
         Button saveMdBtn = secondaryButton("Save .md", _ -> handleSaveScore(true));
@@ -378,6 +433,7 @@ public final class MusicStudioView extends VBox {
                 labeledControl("Playback:", playbackInstrumentCombo),
                 playBtn,
                 spacer,
+                importSheetBtn,
                 sampleBtn,
                 loadBtn,
                 saveAbcBtn,
@@ -404,23 +460,303 @@ public final class MusicStudioView extends VBox {
         VBox.setVgrow(abcEditor, Priority.ALWAYS);
         editorPane.getChildren().addAll(editorHeading, abcEditor);
 
-        VBox previewWrapper = new VBox(6);
-        previewWrapper.setPadding(new Insets(8));
-        previewWrapper.setStyle("-fx-background-color: -window-bg;");
-        Label previewHeading = new Label("Live Sheet Music Preview (Musical Staves)");
-        previewHeading.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+        VBox stavesWrapper = new VBox(6);
+        stavesWrapper.setPadding(new Insets(8));
+        stavesWrapper.setStyle("-fx-background-color: -window-bg;");
 
         previewHost.setFillWidth(true);
         ScrollPane previewScroll = new ScrollPane(previewHost);
         previewScroll.setFitToWidth(true);
         previewScroll.setStyle("-fx-background-color: -window-bg; -fx-background: -window-bg;");
         VBox.setVgrow(previewScroll, Priority.ALWAYS);
-        previewWrapper.getChildren().addAll(previewHeading, previewScroll);
+        stavesWrapper.getChildren().add(previewScroll);
 
-        SplitPane split = new SplitPane(editorPane, previewWrapper);
+        Tab stavesTab = new Tab("♪ Live Sheet Music (Staves)", stavesWrapper);
+        stavesTab.setClosable(false);
+
+        VBox originalSheetPane = buildOriginalSheetViewerPane();
+        originalSheetTab = new Tab("📄 Original Sheet Image", originalSheetPane);
+        originalSheetTab.setClosable(false);
+
+        previewTabPane.getStyleClass().addAll("wave5-tab-pane", "settings-tab-pane");
+        previewTabPane.getTabs().setAll(stavesTab, originalSheetTab);
+
+        SplitPane split = new SplitPane(editorPane, previewTabPane);
         split.getStyleClass().add("staff-config-split-pane");
         split.setDividerPositions(0.42);
         return split;
+    }
+
+    /**
+     * Builds the Phase 2 side-by-side Original Sheet Image viewer tab for visual proofreading
+     * against the ABC editor and rendered staves.
+     *
+     * @return configured original sheet viewer {@link VBox}
+     */
+    private VBox buildOriginalSheetViewerPane() {
+        VBox container = new VBox(8);
+        container.setPadding(new Insets(8));
+        container.setStyle("-fx-background-color: -window-bg;");
+
+        HBox navBar = new HBox(8);
+        navBar.setAlignment(Pos.CENTER_LEFT);
+        navBar.setPadding(new Insets(4, 8, 4, 8));
+        navBar.setStyle("-fx-background-color: -window-bg; -fx-border-color: -window-border; "
+                + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
+
+        originalPrevBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; "
+                + "-fx-font-size: 11px; -fx-padding: 3px 8px; -fx-background-radius: 4px; -fx-cursor: hand;");
+        originalPrevBtn.setDisable(true);
+        originalPrevBtn.setOnAction(_ -> showOriginalSheetPage(originalPageIndex - 1));
+
+        originalPageLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+
+        originalNextBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; "
+                + "-fx-font-size: 11px; -fx-padding: 3px 8px; -fx-background-radius: 4px; -fx-cursor: hand;");
+        originalNextBtn.setDisable(true);
+        originalNextBtn.setOnAction(_ -> showOriginalSheetPage(originalPageIndex + 1));
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button zoomOutBtn = secondaryButton("-", _ -> applyOriginalSheetZoom(originalSheetZoom - 0.2));
+        originalZoomLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
+        Button zoomInBtn = secondaryButton("+", _ -> applyOriginalSheetZoom(originalSheetZoom + 0.2));
+        Button resetZoomBtn = secondaryButton("100%", _ -> applyOriginalSheetZoom(1.0));
+
+        navBar.getChildren().addAll(
+                originalPrevBtn, originalPageLabel, originalNextBtn,
+                spacer, zoomOutBtn, originalZoomLabel, zoomInBtn, resetZoomBtn
+        );
+
+        originalSheetImageView.setPreserveRatio(true);
+        originalSheetImageView.setSmooth(true);
+        ScrollPane imageScroll = new ScrollPane(originalSheetImageView);
+        imageScroll.setPannable(true);
+        imageScroll.setStyle("-fx-background-color: -window-bg; -fx-background: -window-bg;");
+        VBox.setVgrow(imageScroll, Priority.ALWAYS);
+
+        container.getChildren().addAll(navBar, imageScroll);
+        return container;
+    }
+
+    /**
+     * Installs drag-and-drop handlers allowing users to drop {@code .pdf}, {@code .png}, or {@code .jpg}
+     * sheet music files directly onto Music Studio.
+     */
+    private void installDragAndDropSupport() {
+        setOnDragOver(event -> {
+            if (event.getDragboard().hasFiles()) {
+                boolean supported = event.getDragboard().getFiles().stream()
+                        .anyMatch(f -> SheetMusicImportService.isSupportedFile(f.toPath()));
+                if (supported) {
+                    event.acceptTransferModes(TransferMode.COPY);
+                }
+            }
+            event.consume();
+        });
+        setOnDragDropped(event -> {
+            boolean success = false;
+            if (event.getDragboard().hasFiles()) {
+                for (File f : event.getDragboard().getFiles()) {
+                    if (SheetMusicImportService.isSupportedFile(f.toPath())) {
+                        handleImportSheetMusicPrompt(f);
+                        success = true;
+                        break;
+                    }
+                }
+            }
+            event.setDropCompleted(success);
+            event.consume();
+        });
+    }
+
+    /**
+     * Prompts the user to pick a {@code .pdf}, {@code .png}, or {@code .jpg} sheet music file (if not
+     * already dropped), configure optional page range and instrument override, and transcribe it to ABC Notation.
+     *
+     * @param preselectedFile optional file from drag-and-drop, or {@code null} to open a {@link FileChooser}
+     */
+    private void handleImportSheetMusicPrompt(File preselectedFile) {
+        File chosen = preselectedFile;
+        if (chosen == null) {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Import Sheet Music (PDF, PNG, JPG)");
+            chooser.getExtensionFilters().addAll(
+                    new FileChooser.ExtensionFilter("Sheet Music Files (*.pdf, *.png, *.jpg, *.jpeg)", "*.pdf", "*.png", "*.jpg", "*.jpeg"),
+                    new FileChooser.ExtensionFilter("PDF Documents (*.pdf)", "*.pdf"),
+                    new FileChooser.ExtensionFilter("Images (*.png, *.jpg, *.jpeg)", "*.png", "*.jpg", "*.jpeg")
+            );
+            chosen = chooser.showOpenDialog(getScene() != null ? getScene().getWindow() : null);
+        }
+        if (chosen == null || !chosen.isFile()) {
+            return;
+        }
+        boolean isPdf = chosen.getName().toLowerCase().endsWith(".pdf");
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        FxUi.configureDialog(
+                dialog,
+                getScene() != null ? getScene().getWindow() : null,
+                getScene(),
+                "Import Sheet Music to ABC Notation",
+                "Transcribe " + chosen.getName() + " using @Musician Vision AI"
+        );
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(12));
+
+        TextField pageRangeField = new TextField("All");
+        pageRangeField.getStyleClass().add("settings-input");
+        pageRangeField.setPromptText("All or e.g. 1-3, 5");
+        pageRangeField.setDisable(!isPdf);
+
+        ComboBox<String> instCombo = new ComboBox<>();
+        instCombo.getStyleClass().add("settings-choice-box");
+        instCombo.getItems().add("Auto-detect from Sheet");
+        for (MidiInstrument inst : MidiInstrument.sortedByCategoryAndName()) {
+            instCombo.getItems().add(inst.toDisplayLabel());
+        }
+        instCombo.setValue("Auto-detect from Sheet");
+        instCombo.setPrefWidth(270);
+
+        Label pageLbl = new Label("PDF Page Range:");
+        pageLbl.setStyle("-fx-text-fill: -text-color;");
+        Label instLbl = new Label("Instrument:");
+        instLbl.setStyle("-fx-text-fill: -text-color;");
+        Label hintLbl = new Label("Pages are rendered at high resolution and transcribed page-by-page. The original sheet image will also load in the Original Sheet Image tab for side-by-side proofreading.");
+        hintLbl.setWrapText(true);
+        hintLbl.setMaxWidth(380);
+        hintLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
+
+        grid.add(pageLbl, 0, 0);
+        grid.add(pageRangeField, 1, 0);
+        grid.add(instLbl, 0, 1);
+        grid.add(instCombo, 1, 1);
+        grid.add(hintLbl, 0, 2, 2, 1);
+
+        dialog.getDialogPane().setContent(grid);
+        var result = dialog.showAndWait();
+        if (result.isEmpty() || result.get() != ButtonType.OK) {
+            return;
+        }
+
+        String pageRange = isPdf ? pageRangeField.getText().trim() : "1";
+        MidiInstrument overrideInst = "Auto-detect from Sheet".equals(instCombo.getValue())
+                ? null
+                : MidiInstrument.findByNameOrProgram(instCombo.getValue()).orElse(null);
+
+        startSheetMusicImport(chosen.toPath(), pageRange, overrideInst);
+    }
+
+    /**
+     * Runs PDF/image preparation and page-by-page Vision LLM transcription on a virtual thread.
+     */
+    private void startSheetMusicImport(Path filePath, String pageRange, MidiInstrument overrideInst) {
+        NadiaPluginContext ctx = pluginContext != null ? pluginContext : MusicPlugin.getCurrentPluginContext();
+        if (ctx == null) {
+            showComposeFeedbackError("Nadia plugin context unavailable — cannot reach @Musician staff.");
+            return;
+        }
+        if (importSheetBtn != null) {
+            importSheetBtn.setDisable(true);
+        }
+        setComposingState(true, "Sheet Import: " + filePath.getFileName());
+        statusLabel.setText("Preparing sheet music pages from " + filePath.getFileName() + "...");
+
+        Thread.ofVirtual().name("music-studio-sheet-import").start(() -> {
+            try {
+                SheetMusicImportService.PreparedSheetPages prepared = sheetImportService.preparePages(filePath, pageRange);
+                Platform.runLater(() -> loadPreparedPagesIntoViewer(prepared));
+
+                VisionAbcTranscriber transcriber = new VisionAbcTranscriber(ctx, playbackService);
+                VisionAbcTranscriber.TranscriptionResult res = transcriber.transcribe(
+                        prepared,
+                        overrideInst,
+                        (curPage, total) -> Platform.runLater(() -> {
+                            String msg = "♪ Transcribing page " + curPage + " of " + total
+                                    + " (" + filePath.getFileName() + ")...";
+                            composingIndicatorLabel.setText(msg);
+                            statusLabel.setText(msg);
+                        })
+                );
+
+                Platform.runLater(() -> {
+                    if (importSheetBtn != null) {
+                        importSheetBtn.setDisable(false);
+                    }
+                    setComposingState(false, "");
+                    abcEditor.setText(res.abcNotation());
+                    MusicPlugin.updateActiveAbcScore(res.abcNotation());
+                    renderSheetPreview();
+                    String warnSuffix = res.warnings().isEmpty() ? "" : " (" + res.warnings().size() + " warning(s))";
+                    statusLabel.setText("Transcribed " + res.pagesTranscribed() + " page(s) from "
+                            + filePath.getFileName() + warnSuffix + ". Compare in Original Sheet Image tab or click Play!");
+                });
+            } catch (Throwable t) {
+                logger.error("[MusicStudioView] Sheet music import failed: {}", t.getMessage(), t);
+                String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+                Platform.runLater(() -> {
+                    if (importSheetBtn != null) {
+                        importSheetBtn.setDisable(false);
+                    }
+                    setComposingState(false, "");
+                    showComposeFeedbackError("Sheet music import failed: " + msg);
+                });
+            }
+        });
+    }
+
+    /**
+     * Loads rasterized/prepared sheet music pages into the side-by-side Original Sheet Image tab.
+     */
+    private void loadPreparedPagesIntoViewer(SheetMusicImportService.PreparedSheetPages prepared) {
+        if (activeImportedPages != null && activeImportedPages != prepared) {
+            activeImportedPages.close();
+        }
+        activeImportedPages = prepared;
+        originalSheetZoom = 1.0;
+        originalZoomLabel.setText("100%");
+        showOriginalSheetPage(0);
+    }
+
+    /**
+     * Displays the specified 0-based page inside the Original Sheet Image viewer tab.
+     */
+    private void showOriginalSheetPage(int index) {
+        if (activeImportedPages == null || activeImportedPages.pageImages().isEmpty()) {
+            originalSheetImageView.setImage(null);
+            originalPageLabel.setText("No sheet imported");
+            originalPrevBtn.setDisable(true);
+            originalNextBtn.setDisable(true);
+            return;
+        }
+        List<Path> pages = activeImportedPages.pageImages();
+        originalPageIndex = Math.max(0, Math.min(pages.size() - 1, index));
+        Path imgPath = pages.get(originalPageIndex);
+        Image img = new Image(imgPath.toUri().toString(), false);
+        originalSheetImageView.setImage(img);
+        applyOriginalSheetZoom(originalSheetZoom);
+        originalPageLabel.setText("Page " + (originalPageIndex + 1) + " / " + pages.size()
+                + " — " + activeImportedPages.sourceFile().getFileName());
+        originalPrevBtn.setDisable(originalPageIndex <= 0);
+        originalNextBtn.setDisable(originalPageIndex >= pages.size() - 1);
+    }
+
+    /**
+     * Applies zoom scaling to the original sheet image viewer.
+     */
+    private void applyOriginalSheetZoom(double newZoom) {
+        originalSheetZoom = Math.max(0.4, Math.min(3.0, newZoom));
+        originalZoomLabel.setText(Math.round(originalSheetZoom * 100) + "%");
+        Image img = originalSheetImageView.getImage();
+        if (img != null && img.getWidth() > 0) {
+            double baseWidth = Math.min(760.0, img.getWidth());
+            originalSheetImageView.setFitWidth(baseWidth * originalSheetZoom);
+        }
     }
 
     /**

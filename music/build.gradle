@@ -12,6 +12,8 @@ javafx {
 
 dependencies {
     compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    compileOnly 'org.apache.pdfbox:pdfbox:3.0.3'
+    testImplementation 'org.apache.pdfbox:pdfbox:3.0.3'
     testImplementation 'org.openjfx:javafx-controls:23:win'
     testImplementation 'org.openjfx:javafx-graphics:23:win'
     testImplementation 'org.openjfx:javafx-base:23:win'
