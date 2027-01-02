@@ -111,6 +111,7 @@ public class GenealogyWindowView extends BorderPane {
     private final FilteredList<GedcomPerson> filteredPeople = new FilteredList<>(allPeople, p -> true);
 
     private final TextField filterField = new TextField();
+    private final Label dirCountBadge = new Label("0");
     private final ListView<GedcomPerson> directoryList = new ListView<>(filteredPeople);
     private final GenealogyTreeCanvas treeCanvas = new GenealogyTreeCanvas();
     private final GenealogyPersonDetailPanel detailPanel = new GenealogyPersonDetailPanel();
@@ -321,17 +322,50 @@ public class GenealogyWindowView extends BorderPane {
         leftPane.setPrefWidth(275);
         leftPane.setStyle("-fx-background-color: -panel-bg; -fx-border-color: -window-border; -fx-border-width: 0 1 0 0;");
 
+        HBox dirHeader = new HBox(8);
+        dirHeader.setAlignment(Pos.CENTER_LEFT);
         Label dirTitle = new Label("People Directory");
         dirTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+        HBox.setHgrow(dirTitle, Priority.ALWAYS);
+        dirTitle.setMaxWidth(Double.MAX_VALUE);
 
-        filterField.setPromptText("Filter name, year, or birthplace...");
+        dirCountBadge.setStyle(
+                "-fx-background-color: -header-bg;"
+                        + "-fx-text-fill: -accent-color;"
+                        + "-fx-font-size: 11px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-padding: 2 8;"
+                        + "-fx-background-radius: 10;"
+                        + "-fx-border-color: -window-border;"
+                        + "-fx-border-radius: 10;"
+        );
+        dirHeader.getChildren().addAll(dirTitle, dirCountBadge);
+
+        filterField.setPromptText("🔍 Filter name, year, or birthplace...");
+        filterField.setStyle(
+                "-fx-background-color: -input-bg;"
+                        + "-fx-text-fill: -text-color;"
+                        + "-fx-prompt-text-fill: -text-muted;"
+                        + "-fx-border-color: -input-border;"
+                        + "-fx-border-radius: 6;"
+                        + "-fx-background-radius: 6;"
+                        + "-fx-padding: 6 10;"
+                        + "-fx-font-size: 12px;"
+        );
         filterField.textProperty().addListener((obs, oldV, newV) -> applyDirectoryFilter(newV));
 
         directoryList.setCellFactory(lv -> new PersonDirectoryCell());
-        directoryList.setStyle("-fx-background-color: transparent; -fx-control-inner-background: -panel-bg;");
+        directoryList.setStyle(
+                "-fx-background-color: -panel-bg;"
+                        + "-fx-control-inner-background: -panel-bg;"
+                        + "-fx-control-inner-background-alt: -panel-bg;"
+                        + "-fx-background-insets: 0;"
+                        + "-fx-padding: 2 0 2 0;"
+                        + "-fx-border-color: transparent;"
+        );
         VBox.setVgrow(directoryList, Priority.ALWAYS);
 
-        leftPane.getChildren().addAll(dirTitle, filterField, directoryList);
+        leftPane.getChildren().addAll(dirHeader, filterField, directoryList);
 
         // Right Panel sizing
         detailPanel.setMinWidth(270);
@@ -353,6 +387,17 @@ public class GenealogyWindowView extends BorderPane {
                     || p.getBirthPlace().toLowerCase(Locale.ROOT).contains(q)
                     || p.getId().toLowerCase(Locale.ROOT).contains(q);
         });
+        updateDirectoryCountBadge();
+    }
+
+    private void updateDirectoryCountBadge() {
+        int total = allPeople.size();
+        int shown = filteredPeople.size();
+        if (shown == total) {
+            dirCountBadge.setText(String.format("%,d", total));
+        } else {
+            dirCountBadge.setText(String.format("%,d / %,d", shown, total));
+        }
     }
 
     private void selectPerson(String personId, boolean centerTree) {
@@ -864,26 +909,40 @@ public class GenealogyWindowView extends BorderPane {
     }
 
     /**
-     * Custom {@link ListCell} displaying each individual as {@code Last Name, First Name},
-     * birth/death years, and birthplace.
+     * Custom {@link ListCell} displaying each individual as a themed card with
+     * {@code Last Name, First Name}, birth/death years, and birthplace.
      */
     private static final class PersonDirectoryCell extends ListCell<GedcomPerson> {
-        private final VBox root = new VBox(2);
+        private final VBox card = new VBox(3);
+        private final HBox topRow = new HBox(6);
         private final Label nameLabel = new Label();
         private final Label yearsLabel = new Label();
         private final Label placeLabel = new Label();
 
         PersonDirectoryCell() {
-            root.setPadding(new Insets(5, 6, 5, 6));
+            setStyle("-fx-background-color: transparent; -fx-padding: 3 2 3 2;");
+            card.setPadding(new Insets(7, 9, 7, 10));
+            topRow.setAlignment(Pos.CENTER_LEFT);
+
             nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12.5px; -fx-text-fill: -text-color;");
+            nameLabel.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(nameLabel, Priority.ALWAYS);
+
             yearsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
+            topRow.getChildren().addAll(nameLabel, yearsLabel);
+
             placeLabel.setStyle("-fx-font-size: 10.5px; -fx-text-fill: -text-muted;");
-            root.getChildren().addAll(nameLabel, yearsLabel, placeLabel);
+            placeLabel.setMaxWidth(220);
+
+            card.getChildren().addAll(topRow, placeLabel);
+
+            selectedProperty().addListener((obs, oldSel, newSel) -> applyCardStyle(getItem(), newSel));
         }
 
         @Override
         protected void updateItem(GedcomPerson p, boolean empty) {
             super.updateItem(p, empty);
+            setStyle("-fx-background-color: transparent; -fx-padding: 3 2 3 2;");
             if (empty || p == null) {
                 setGraphic(null);
                 setText(null);
@@ -899,7 +958,37 @@ public class GenealogyWindowView extends BorderPane {
                     placeLabel.setVisible(false);
                     placeLabel.setManaged(false);
                 }
-                setGraphic(root);
+                applyCardStyle(p, isSelected());
+                setGraphic(card);
+            }
+        }
+
+        private void applyCardStyle(GedcomPerson p, boolean selected) {
+            if (p == null) return;
+            String accent = switch (p.getSex() != null ? p.getSex().toUpperCase() : "U") {
+                case "M" -> "#3b82f6";
+                case "F" -> "#ec4899";
+                case "X" -> "#a855f7";
+                default -> "#64748b";
+            };
+            if (selected) {
+                card.setStyle(
+                        "-fx-background-color: -header-bg;"
+                                + "-fx-background-radius: 7;"
+                                + "-fx-border-color: -accent-color, " + accent + ";"
+                                + "-fx-border-width: 1.5, 0 0 0 4;"
+                                + "-fx-border-radius: 7, 7;"
+                );
+                nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12.5px; -fx-text-fill: -accent-color;");
+            } else {
+                card.setStyle(
+                        "-fx-background-color: -input-bg;"
+                                + "-fx-background-radius: 7;"
+                                + "-fx-border-color: -input-border, " + accent + ";"
+                                + "-fx-border-width: 1, 0 0 0 3.5;"
+                                + "-fx-border-radius: 7, 7;"
+                );
+                nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12.5px; -fx-text-fill: -text-color;");
             }
         }
     }
