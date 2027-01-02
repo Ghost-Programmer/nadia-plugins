@@ -7,13 +7,17 @@ import com.nadia.plugin.music.MusicPlugin;
 import com.nadia.plugin.music.model.MidiInstrument;
 import com.nadia.plugin.music.service.MusicPlaybackService;
 import com.nadia.plugin.music.service.MusicianPromptBuilder;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
@@ -111,6 +115,18 @@ public final class MusicStudioView extends VBox {
     /** Status bar label showing composition, playback, and file save updates. */
     private final Label statusLabel = new Label();
 
+    /** Visual composing banner shown while {@code @Musician} is generating ABC notation. */
+    private final HBox composingIndicatorBar = new HBox(8);
+
+    /** Live text inside {@link #composingIndicatorBar} showing instruments and elapsed seconds. */
+    private final Label composingIndicatorLabel = new Label();
+
+    /** One-second timer updating the elapsed composing duration while a request is in flight. */
+    private Timeline composingElapsedTimer;
+
+    /** Wall-clock start timestamp in milliseconds for the active composition request. */
+    private long composingStartMillis;
+
     /** Editable ABC notation code editor. */
     private final TextArea abcEditor = new TextArea();
 
@@ -147,6 +163,7 @@ public final class MusicStudioView extends VBox {
         promptInstruments.add(defaultInst);
 
         VBox composerCard = buildComposerCard();
+        initComposingIndicatorBar();
         HBox toolbar = buildPlaybackAndFileToolbar();
         SplitPane splitPane = buildEditorAndPreviewSplit();
         VBox.setVgrow(splitPane, Priority.ALWAYS);
@@ -154,7 +171,7 @@ public final class MusicStudioView extends VBox {
         statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
         updateDefaultStatus();
 
-        getChildren().addAll(composerCard, toolbar, splitPane, statusLabel);
+        getChildren().addAll(composerCard, composingIndicatorBar, toolbar, splitPane, statusLabel);
 
         previewDebounce.setOnFinished(_ -> renderSheetPreview());
         abcEditor.textProperty().addListener((_, _, _) -> previewDebounce.playFromStart());
@@ -407,10 +424,11 @@ public final class MusicStudioView extends VBox {
                 tempoCombo.getValue()
         );
 
-        composeBtn.setDisable(true);
-        statusLabel.setText("Sending prompt to @Musician with "
-                + (promptInstruments.isEmpty() ? "composer's choice instruments" : promptInstruments.size() + " selected instrument(s)")
-                + "...");
+        String instrumentSummary = promptInstruments.isEmpty()
+                ? "composer's choice"
+                : promptInstruments.stream().map(MidiInstrument::getDisplayName).reduce((a, b) -> a + ", " + b).orElse("");
+        setComposingState(true, instrumentSummary);
+        statusLabel.setText("Sending prompt to @Musician (" + instrumentSummary + ")...");
 
         Thread.ofVirtual().name("music-studio-compose").start(() -> {
             try {
@@ -429,7 +447,7 @@ public final class MusicStudioView extends VBox {
                         .orElse("");
 
                 Platform.runLater(() -> {
-                    composeBtn.setDisable(false);
+                    setComposingState(false, "");
                     var extracted = MusicianPromptBuilder.extractAbcFromResponse(combinedReply);
                     if (extracted.isPresent()) {
                         abcEditor.setText(extracted.get());
@@ -444,11 +462,63 @@ public final class MusicStudioView extends VBox {
                 });
             } catch (Exception e) {
                 Platform.runLater(() -> {
-                    composeBtn.setDisable(false);
+                    setComposingState(false, "");
                     statusLabel.setText("Error contacting Musician: " + e.getMessage());
                 });
             }
         });
+    }
+
+    /**
+     * Initializes the hidden composing progress banner displayed while {@code @Musician} is generating music.
+     */
+    private void initComposingIndicatorBar() {
+        ProgressIndicator spinner = new ProgressIndicator(ProgressIndicator.INDETERMINATE_PROGRESS);
+        spinner.setPrefSize(16, 16);
+        spinner.setMinSize(16, 16);
+        spinner.setMaxSize(16, 16);
+        spinner.setStyle("-fx-progress-color: -accent-color;");
+
+        composingIndicatorLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -title-color;");
+        composingIndicatorBar.setAlignment(Pos.CENTER_LEFT);
+        composingIndicatorBar.setPadding(new Insets(7, 12, 7, 12));
+        composingIndicatorBar.setStyle("-fx-background-color: rgba(99, 102, 241, 0.14); "
+                + "-fx-border-color: rgba(99, 102, 241, 0.45); -fx-border-width: 1px; "
+                + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
+        composingIndicatorBar.getChildren().setAll(spinner, composingIndicatorLabel);
+        composingIndicatorBar.setVisible(false);
+        composingIndicatorBar.setManaged(false);
+    }
+
+    /**
+     * Toggles the live composing indicator banner, button label, and elapsed-time ticker.
+     *
+     * @param composing         {@code true} while a composition request is in progress
+     * @param instrumentSummary human-readable summary of the instruments included in the prompt
+     */
+    private void setComposingState(boolean composing, String instrumentSummary) {
+        if (composingElapsedTimer != null) {
+            composingElapsedTimer.stop();
+            composingElapsedTimer = null;
+        }
+        composeBtn.setDisable(composing);
+        composeBtn.setText(composing ? "Composing..." : "♪ Compose with Musician");
+        composingIndicatorBar.setVisible(composing);
+        composingIndicatorBar.setManaged(composing);
+
+        if (composing) {
+            composingStartMillis = System.currentTimeMillis();
+            String instPart = (instrumentSummary != null && !instrumentSummary.isBlank())
+                    ? " for " + instrumentSummary
+                    : "";
+            composingIndicatorLabel.setText("♪ Musician is composing" + instPart + "... (0s)");
+            composingElapsedTimer = new Timeline(new KeyFrame(Duration.seconds(1), _ -> {
+                long elapsedSec = Math.max(0L, (System.currentTimeMillis() - composingStartMillis) / 1000L);
+                composingIndicatorLabel.setText("♪ Musician is composing" + instPart + "... (" + elapsedSec + "s)");
+            }));
+            composingElapsedTimer.setCycleCount(Animation.INDEFINITE);
+            composingElapsedTimer.play();
+        }
     }
 
     /**
