@@ -113,6 +113,23 @@ class MusicPluginTest {
         assertTrue(strings.contains("Violin"));
         assertTrue(strings.contains("%%MIDI program 40"));
 
+        // Verify expanded Percussion catalog and alphabetical category -> name ordering
+        List<MidiInstrument> percussion = MidiInstrument.filterByCategory("Percussion");
+        assertTrue(percussion.size() >= 14);
+        assertTrue(percussion.contains(MidiInstrument.TAIKO_DRUM));
+        assertTrue(percussion.contains(MidiInstrument.XYLOPHONE));
+        assertTrue(percussion.contains(MidiInstrument.TUBULAR_BELLS));
+        assertTrue(percussion.contains(MidiInstrument.STEEL_DRUMS));
+
+        List<MidiInstrument> sorted = MidiInstrument.sortedByCategoryAndName();
+        for (int i = 1; i < sorted.size(); i++) {
+            MidiInstrument prev = sorted.get(i - 1);
+            MidiInstrument curr = sorted.get(i);
+            int catCmp = prev.getCategory().compareToIgnoreCase(curr.getCategory());
+            assertTrue(catCmp < 0 || (catCmp == 0 && prev.getDisplayName().compareToIgnoreCase(curr.getDisplayName()) <= 0),
+                    "Expected sorted by category then name: " + prev + " before " + curr);
+        }
+
         String validation = tools.validateAbcNotation(VALID_ABC);
         assertTrue(validation.contains("valid"));
         assertTrue(validation.contains("Celtic Sunrise"));

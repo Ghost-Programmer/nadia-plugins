@@ -378,6 +378,47 @@ public final class MusicPlaybackService {
     }
 
     /**
+     * Returns the current playback position in microseconds, or {@code 0} when idle.
+     *
+     * @return current position in microseconds
+     */
+    public long getMicrosecondPosition() {
+        synchronized (playbackLock) {
+            if (activeSequencer != null && activeSequencer.isOpen()) {
+                return Math.max(0L, activeSequencer.getMicrosecondPosition());
+            }
+            return 0L;
+        }
+    }
+
+    /**
+     * Returns the total duration of the loaded MIDI sequence in microseconds, or {@code 0} when idle.
+     *
+     * @return total sequence duration in microseconds
+     */
+    public long getMicrosecondLength() {
+        synchronized (playbackLock) {
+            if (activeSequencer != null && activeSequencer.isOpen()) {
+                return Math.max(0L, activeSequencer.getMicrosecondLength());
+            }
+            return 0L;
+        }
+    }
+
+    /**
+     * Formats microseconds as {@code m:ss}.
+     *
+     * @param microseconds duration in microseconds
+     * @return formatted {@code m:ss} timestamp
+     */
+    public static String formatMicroseconds(long microseconds) {
+        long totalSeconds = Math.max(0L, microseconds / 1_000_000L);
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        return minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+    }
+
+    /**
      * Starts a compiled MIDI {@link Sequence} on the default {@link Sequencer}.
      *
      * @param sequence   MIDI sequence to play

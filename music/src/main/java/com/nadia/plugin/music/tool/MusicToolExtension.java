@@ -75,7 +75,7 @@ public final class MusicToolExtension implements NadiaToolExtension {
             riskLevel = ToolRiskLevel.READ_ONLY
     )
     public String listMidiInstruments(
-            @NadiaToolParam(description = "Optional category filter (Piano, Strings, Guitar, Bass, Brass, Reed, Pipe, Organ, Synth, Ensemble, Ethnic, Percussive)", required = false) String category) {
+            @NadiaToolParam(description = "Optional category filter (Bass, Brass, Ensemble, Ethnic, Guitar, Organ, Percussion, Piano, Strings, Synth, Woodwind)", required = false) String category) {
         List<MidiInstrument> instruments = MidiInstrument.filterByCategory(category);
         if (instruments.isEmpty()) {
             return "No General MIDI instruments matched category '" + category + "'.";

@@ -14,9 +14,9 @@ import java.util.regex.Pattern;
  */
 public final class MusicianPromptBuilder {
 
-    /** Matches a fenced ABC code block ({@code ```abc ... ```}) inside a Markdown response. */
+    /** Matches a fenced ABC code block ({@code ```abc ... ```} or {@code ~~~abc ... ~~~}) inside a Markdown response. */
     private static final Pattern FENCED_ABC_PATTERN =
-            Pattern.compile("(?is)```(?:abc|abcnotation|abc-notation|music|sheetmusic)?\\s*\\r?\\n(.*?)\\r?\\n```");
+            Pattern.compile("(?is)(?:```|~~~)(?:\\s*(?:abc|abcnotation|abc-notation|music|sheetmusic|text))?\\s*\\r?\\n(.*?)\\s*(?:```|~~~)");
 
     /** Matches an unfenced ABC block starting at {@code X:<digits>}. */
     private static final Pattern RAW_ABC_START_PATTERN = Pattern.compile("(?m)^\\s*X\\s*:\\s*\\d+.*");
@@ -126,8 +126,24 @@ public final class MusicianPromptBuilder {
         Matcher raw = RAW_ABC_START_PATTERN.matcher(markdownResponse);
         if (raw.find()) {
             String tail = markdownResponse.substring(raw.start()).trim();
+            // Stop before trailing prose separated by a blank line once K: has appeared
             if (tail.contains("K:")) {
-                return Optional.of(tail);
+                String[] lines = tail.split("\\r?\\n");
+                StringBuilder abc = new StringBuilder();
+                boolean seenKey = false;
+                for (String line : lines) {
+                    if (line.trim().startsWith("K:")) {
+                        seenKey = true;
+                    }
+                    if (seenKey && line.trim().isEmpty()) {
+                        break;
+                    }
+                    if (!abc.isEmpty()) {
+                        abc.append('\n');
+                    }
+                    abc.append(line);
+                }
+                return Optional.of(abc.toString().trim());
             }
         }
         return Optional.empty();

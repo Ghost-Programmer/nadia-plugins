@@ -17,6 +17,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
@@ -29,6 +30,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -58,6 +61,9 @@ import java.util.UUID;
  * and MIDI playback execute asynchronously on virtual threads.</p>
  */
 public final class MusicStudioView extends VBox {
+
+    /** SLF4J logger for Music Studio composition and playback diagnostics. */
+    private static final Logger logger = LoggerFactory.getLogger(MusicStudioView.class);
 
     /** Starter sample ABC score shown when no file is open yet. */
     private static final String SAMPLE_ABC = """
@@ -142,6 +148,18 @@ public final class MusicStudioView extends VBox {
     /** Active playback indicator for this view. */
     private boolean playing = false;
 
+    /** Playback progress banner shown while Music Studio is playing MIDI audio. */
+    private final HBox playbackProgressBanner = new HBox(8);
+
+    /** Linear MIDI playback progress bar ({@code 0.0..1.0}). */
+    private final ProgressBar playbackProgressBar = new ProgressBar(0.0);
+
+    /** Live elapsed / total playback timestamp label ({@code m:ss / m:ss}). */
+    private final Label playbackTimeLabel = new Label("0:00 / 0:00");
+
+    /** Periodic 100ms timer updating {@link #playbackProgressBar} during playback. */
+    private Timeline playbackProgressTimer;
+
     /**
      * Constructs a new {@code MusicStudioView}.
      *
@@ -165,13 +183,14 @@ public final class MusicStudioView extends VBox {
         VBox composerCard = buildComposerCard();
         initComposingIndicatorBar();
         HBox toolbar = buildPlaybackAndFileToolbar();
+        initPlaybackProgressBanner();
         SplitPane splitPane = buildEditorAndPreviewSplit();
         VBox.setVgrow(splitPane, Priority.ALWAYS);
 
         statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -text-muted;");
         updateDefaultStatus();
 
-        getChildren().addAll(composerCard, composingIndicatorBar, toolbar, splitPane, statusLabel);
+        getChildren().addAll(composerCard, composingIndicatorBar, toolbar, playbackProgressBanner, splitPane, statusLabel);
 
         previewDebounce.setOnFinished(_ -> renderSheetPreview());
         abcEditor.textProperty().addListener((_, _, _) -> previewDebounce.playFromStart());
@@ -218,11 +237,11 @@ public final class MusicStudioView extends VBox {
         instLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -text-color;");
 
         addInstrumentCombo.getStyleClass().add("settings-choice-box");
-        for (MidiInstrument inst : MidiInstrument.values()) {
+        for (MidiInstrument inst : MidiInstrument.sortedByCategoryAndName()) {
             addInstrumentCombo.getItems().add(inst.toDisplayLabel());
         }
         addInstrumentCombo.setValue(MidiInstrument.VIOLIN.toDisplayLabel());
-        addInstrumentCombo.setPrefWidth(220);
+        addInstrumentCombo.setPrefWidth(270);
 
         Button addInstBtn = new Button("+ Add Instrument");
         addInstBtn.setStyle("-fx-background-color: -window-border; -fx-text-fill: -text-color; "
@@ -248,8 +267,8 @@ public final class MusicStudioView extends VBox {
 
         refreshInstrumentChips();
 
-        // Musical parameters + Compose action row
-        HBox paramsRow = new HBox(8);
+        // Musical parameters + Compose action row (wrapping FlowPane so Compose button is never clipped)
+        FlowPane paramsRow = new FlowPane(10, 6);
         paramsRow.setAlignment(Pos.CENTER_LEFT);
 
         styleCombo.getStyleClass().add("settings-choice-box");
@@ -272,9 +291,7 @@ public final class MusicStudioView extends VBox {
         tempoCombo.setValue("Auto");
         tempoCombo.setTooltip(new Tooltip("Tempo (BPM)"));
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
+        composeBtn.setMinWidth(Region.USE_PREF_SIZE);
         composeBtn.setStyle("-fx-background-color: -accent-color; -fx-text-fill: #ffffff; "
                 + "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 6px 14px; -fx-background-radius: 6px; -fx-cursor: hand;");
         composeBtn.setOnAction(_ -> handleComposeWithMusician());
@@ -284,7 +301,6 @@ public final class MusicStudioView extends VBox {
                 labeledControl("Key:", keyCombo),
                 labeledControl("Meter:", meterCombo),
                 labeledControl("BPM:", tempoCombo),
-                spacer,
                 composeBtn
         );
 
@@ -336,11 +352,11 @@ public final class MusicStudioView extends VBox {
 
         playbackInstrumentCombo.getStyleClass().add("settings-choice-box");
         playbackInstrumentCombo.getItems().add("Score Default Instrument");
-        for (MidiInstrument inst : MidiInstrument.values()) {
+        for (MidiInstrument inst : MidiInstrument.sortedByCategoryAndName()) {
             playbackInstrumentCombo.getItems().add(inst.toDisplayLabel());
         }
         playbackInstrumentCombo.setValue("Score Default Instrument");
-        playbackInstrumentCombo.setPrefWidth(215);
+        playbackInstrumentCombo.setPrefWidth(265);
         playbackInstrumentCombo.setTooltip(new Tooltip("Optional instrument override for playback & MIDI export"));
 
         applyPlayButtonStyle(false);
@@ -411,8 +427,9 @@ public final class MusicStudioView extends VBox {
      * Compiles the instrument-enriched prompt and submits it asynchronously to the {@code Musician} staff member.
      */
     private void handleComposeWithMusician() {
-        if (pluginContext == null) {
-            statusLabel.setText("Nadia plugin context unavailable — cannot reach Musician staff.");
+        NadiaPluginContext ctx = pluginContext != null ? pluginContext : MusicPlugin.getCurrentPluginContext();
+        if (ctx == null) {
+            showComposeFeedbackError("Nadia plugin context unavailable — cannot reach @Musician staff.");
             return;
         }
         String compiledPrompt = MusicianPromptBuilder.buildCompositionPrompt(
@@ -433,40 +450,87 @@ public final class MusicStudioView extends VBox {
         Thread.ofVirtual().name("music-studio-compose").start(() -> {
             try {
                 String sessionId = "music-studio-" + UUID.randomUUID();
-                List<PluginChatTurn> turns = pluginContext.submitChatQuery(
+                List<String> streamedReplies = new ArrayList<>();
+                List<PluginChatTurn> turns = ctx.submitChatQuery(
                         sessionId,
                         compiledPrompt,
-                        List.of(),
+                        null,
                         "Musician",
-                        null
+                        (_, reply) -> {
+                            if (reply != null && !reply.isBlank()) {
+                                streamedReplies.add(reply);
+                            }
+                        }
                 );
-                String combinedReply = turns.stream()
-                        .map(PluginChatTurn::text)
-                        .filter(r -> r != null && !r.isBlank())
-                        .reduce((a, b) -> b)
-                        .orElse("");
+
+                // Collect all non-blank replies (returned turns + streamed listener callbacks) and search newest-first for ABC
+                List<String> allReplies = new ArrayList<>();
+                if (turns != null) {
+                    for (PluginChatTurn turn : turns) {
+                        if (turn != null && turn.text() != null && !turn.text().isBlank()) {
+                            allReplies.add(turn.text());
+                        }
+                    }
+                }
+                if (allReplies.isEmpty()) {
+                    allReplies.addAll(streamedReplies);
+                }
+
+                String extractedAbc = null;
+                for (int i = allReplies.size() - 1; i >= 0; i--) {
+                    var opt = MusicianPromptBuilder.extractAbcFromResponse(allReplies.get(i));
+                    if (opt.isPresent()) {
+                        extractedAbc = opt.get();
+                        break;
+                    }
+                }
+                final String finalAbc = extractedAbc;
+                final String lastReply = allReplies.isEmpty() ? "" : allReplies.get(allReplies.size() - 1);
 
                 Platform.runLater(() -> {
                     setComposingState(false, "");
-                    var extracted = MusicianPromptBuilder.extractAbcFromResponse(combinedReply);
-                    if (extracted.isPresent()) {
-                        abcEditor.setText(extracted.get());
-                        MusicPlugin.updateActiveAbcScore(extracted.get());
+                    if (finalAbc != null && !finalAbc.isBlank()) {
+                        abcEditor.setText(finalAbc);
+                        MusicPlugin.updateActiveAbcScore(finalAbc);
                         renderSheetPreview();
                         statusLabel.setText("Musician composed new ABC score! Click Play to listen.");
-                    } else if (!combinedReply.isBlank()) {
-                        statusLabel.setText("Musician replied, but no ```abc block was detected. Check chat logs.");
+                    } else if (!lastReply.isBlank()) {
+                        String snippet = lastReply.replaceAll("\\s+", " ");
+                        if (snippet.length() > 140) {
+                            snippet = snippet.substring(0, 140) + "...";
+                        }
+                        showComposeFeedbackError("Musician replied without an ABC block: " + snippet);
                     } else {
-                        statusLabel.setText("Musician returned an empty response. Verify an AI model is configured.");
+                        showComposeFeedbackError("Musician returned an empty response. Verify an AI model is configured in Settings.");
                     }
                 });
-            } catch (Exception e) {
+            } catch (Throwable t) {
+                logger.error("[MusicStudioView] Failed to compose with Musician: {}", t.getMessage(), t);
+                String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
                 Platform.runLater(() -> {
                     setComposingState(false, "");
-                    statusLabel.setText("Error contacting Musician: " + e.getMessage());
+                    showComposeFeedbackError("Error contacting @Musician: " + msg);
                 });
             }
         });
+    }
+
+    /**
+     * Displays a visible error message in both the status bar and the composing banner so failures
+     * are never silently hidden.
+     *
+     * @param message human-readable error message
+     */
+    private void showComposeFeedbackError(String message) {
+        statusLabel.setText(message);
+        composingIndicatorLabel.setText("⚠ " + message);
+        composingIndicatorLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #f87171;");
+        composingIndicatorBar.setStyle("-fx-background-color: rgba(239, 68, 68, 0.14); "
+                + "-fx-border-color: rgba(239, 68, 68, 0.5); -fx-border-width: 1px; "
+                + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
+        composingIndicatorBar.getChildren().setAll(composingIndicatorLabel);
+        composingIndicatorBar.setVisible(true);
+        composingIndicatorBar.setManaged(true);
     }
 
     /**
@@ -507,6 +571,10 @@ public final class MusicStudioView extends VBox {
         composingIndicatorBar.setManaged(composing);
 
         if (composing) {
+            // Restore spinner & accent styling in case a previous error message was shown
+            initComposingIndicatorBar();
+            composingIndicatorBar.setVisible(true);
+            composingIndicatorBar.setManaged(true);
             composingStartMillis = System.currentTimeMillis();
             String instPart = (instrumentSummary != null && !instrumentSummary.isBlank())
                     ? " for " + instrumentSummary
@@ -522,6 +590,64 @@ public final class MusicStudioView extends VBox {
     }
 
     /**
+     * Initializes the hidden playback progress strip shown beneath the toolbar while MIDI playback is active.
+     */
+    private void initPlaybackProgressBanner() {
+        Label icon = new Label("♪ Playing");
+        icon.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6ee7b7;");
+
+        playbackProgressBar.setMaxWidth(Double.MAX_VALUE);
+        playbackProgressBar.setPrefHeight(9);
+        playbackProgressBar.setStyle("-fx-accent: #10b981;");
+        HBox.setHgrow(playbackProgressBar, Priority.ALWAYS);
+
+        playbackTimeLabel.setStyle("-fx-font-family: 'Consolas', 'Courier New', monospace; "
+                + "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6ee7b7;");
+
+        playbackProgressBanner.setAlignment(Pos.CENTER_LEFT);
+        playbackProgressBanner.setPadding(new Insets(5, 12, 5, 12));
+        playbackProgressBanner.setStyle("-fx-background-color: rgba(16, 185, 129, 0.12); "
+                + "-fx-border-color: rgba(16, 185, 129, 0.45); -fx-border-width: 1px; "
+                + "-fx-border-radius: 6px; -fx-background-radius: 6px;");
+        playbackProgressBanner.getChildren().setAll(icon, playbackProgressBar, playbackTimeLabel);
+        playbackProgressBanner.setVisible(false);
+        playbackProgressBanner.setManaged(false);
+    }
+
+    /**
+     * Shows or hides the playback progress banner and manages its 100ms position polling timer.
+     *
+     * @param active {@code true} while playback is running
+     */
+    private void setPlaybackProgressActive(boolean active) {
+        if (playbackProgressTimer != null) {
+            playbackProgressTimer.stop();
+            playbackProgressTimer = null;
+        }
+        playbackProgressBanner.setVisible(active);
+        playbackProgressBanner.setManaged(active);
+        if (!active) {
+            playbackProgressBar.setProgress(0.0);
+            playbackTimeLabel.setText("0:00 / 0:00");
+            return;
+        }
+        playbackProgressBar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+        playbackTimeLabel.setText("0:00 / 0:00");
+        playbackProgressTimer = new Timeline(new KeyFrame(Duration.millis(100), _ -> {
+            long len = playbackService.getMicrosecondLength();
+            long pos = playbackService.getMicrosecondPosition();
+            if (len > 0L) {
+                double ratio = Math.max(0.0, Math.min(1.0, (double) pos / (double) len));
+                playbackProgressBar.setProgress(ratio);
+                playbackTimeLabel.setText(MusicPlaybackService.formatMicroseconds(pos)
+                        + " / " + MusicPlaybackService.formatMicroseconds(len));
+            }
+        }));
+        playbackProgressTimer.setCycleCount(Animation.INDEFINITE);
+        playbackProgressTimer.play();
+    }
+
+    /**
      * Toggles MIDI playback of the current ABC editor text using {@code abc2midi} and {@code javax.sound.midi}.
      */
     private void handlePlayOrStop() {
@@ -529,6 +655,7 @@ public final class MusicStudioView extends VBox {
             playbackService.stop();
             playing = false;
             applyPlayButtonStyle(false);
+            setPlaybackProgressActive(false);
             updateDefaultStatus();
             return;
         }
@@ -540,6 +667,7 @@ public final class MusicStudioView extends VBox {
         Integer programOverride = resolvePlaybackInstrumentOverride();
         playing = true;
         applyPlayButtonStyle(true);
+        setPlaybackProgressActive(true);
         statusLabel.setText("Converting ABC to MIDI...");
 
         playbackService.playAsync(
@@ -553,11 +681,13 @@ public final class MusicStudioView extends VBox {
                 () -> Platform.runLater(() -> {
                     playing = false;
                     applyPlayButtonStyle(false);
+                    setPlaybackProgressActive(false);
                     updateDefaultStatus();
                 }),
                 err -> Platform.runLater(() -> {
                     playing = false;
                     applyPlayButtonStyle(false);
+                    setPlaybackProgressActive(false);
                     statusLabel.setText("Playback error: " + err);
                 })
         );
