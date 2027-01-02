@@ -1,0 +1,20 @@
+plugins {
+    id 'org.openjfx.javafxplugin'
+}
+
+description = 'Music composition and playback plugin for Nadia featuring the Musician staff specialist, ABC Notation sheet music studio, instrument-aware prompt composer, and abc2midi + javax.sound.midi playback.'
+
+javafx {
+    version = '23'
+    modules = [ 'javafx.controls' ]
+    configuration = 'compileOnly'
+}
+
+dependencies {
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    testImplementation 'org.openjfx:javafx-controls:23:win'
+    testImplementation 'org.openjfx:javafx-graphics:23:win'
+    testImplementation 'org.openjfx:javafx-base:23:win'
+}
+
+nadiaPlugin 'com.nadia.plugin.music.MusicPlugin'
